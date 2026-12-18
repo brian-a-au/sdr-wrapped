@@ -14,9 +14,11 @@ sdr-wrapped is a static web page. It turns SDR snapshots into shareable "year in
 
 It reads cja_auto_sdr JSON output, aa_auto_sdr snapshots and aa_auto_sdr JSON output (the same components in another shape), and sdr-grader JSON output.
 
-The work is done in phases, one branch and one pull request each. The owner reviews and merges. Phase 1 was the skeleton, the readers and the fixtures. Phase 2 added cards 1 to 6. Phase 3 draws each card as a 1080 by 1080 image, adds the summary card, and lets the person download the images as PNG files. Phase 4 adds the two cards that compare files, the family grew and the glow-up, and what the person chooses before sharing: the year, the name on the cards, builders by name, and a switch on a card that hides a component's name. Phase 5 tried the page on real files on the owner's computer, kept outside the repository, and fixed what they showed.
+The work is done in phases, one branch and one pull request each. The owner reviews and merges. Phase 1 was the skeleton, the readers and the fixtures. Phase 2 added cards 1 to 6. Phase 3 draws each card as a 1080 by 1080 image, adds the summary card, and lets the person download the images as PNG files. Phase 4 adds the two cards that compare files, the family grew and the glow-up, and what the person chooses before sharing: the year, the name on the cards, builders by name, and a switch on a card that hides a component's name. Phase 5 tried the page on real files on the owner's computer, kept outside the repository, and fixed what they showed. Phase 7 gave the page and the cards the look of design direction 2.
 
 The plan of record and the mockup are in `docs/plans/` on the owner's computer. That folder is git-ignored on purpose. Follow the plan. If part of it looks wrong, say why before you change course.
+
+The look follows design direction 2, "calm and data-first", which the owner chose in phase 7. Its page is `docs/plans/design/direction-2.html`, with a screenshot beside it. It takes the place of the mockup for layout and colors. The mockup still sets the wording. Where direction 2 made up a number or a word, the cards keep their own words from `src/cards/text.ts`.
 
 ## Data rules
 
@@ -104,7 +106,7 @@ Run `npm run check:all` before each push. The pre-push hook (`.githooks/pre-push
 - Plain words and short sentences in docs, comments and messages.
 - Write "e.g.," with a comma after it.
 - UI text in sentence case. Never "successfully" or "please".
-- Match the mockup's layout, colors and wording.
+- Match design direction 2 for layout and colors, and the mockup for wording.
 
 ### Git and GitHub
 
