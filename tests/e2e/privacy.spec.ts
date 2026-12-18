@@ -119,7 +119,7 @@ test("the name on the cards can be changed, and an empty field gives the name fr
   const headers = await page
     .locator("#card-list article svg")
     .evaluateAll((images) => images.map((image) => image.querySelectorAll("text")[1]?.textContent));
-  expect(headers.slice(0, 8)).toEqual(Array.from({ length: 8 }, () => "OUR CJA"));
+  expect(headers.slice(1)).toEqual(Array.from({ length: 8 }, () => "OUR CJA"));
   expect((await drawn(page, "Summary")).replaceAll(/\s+/g, " ")).toContain(`Our CJA, ${cja.year}`);
   expect(await everyImage(page)).not.toContain(cja.implementation.name);
   expect((await everyImage(page)).toUpperCase()).not.toContain(cja.implementation.name.toUpperCase());

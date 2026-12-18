@@ -37,7 +37,7 @@ test("the policy stops a request to another site, an inline script and an inline
     const color = getComputedStyle(box).color;
     return { sent, title: document.title, color };
   });
-  expect(result).toEqual({ sent: "stopped", title: "sdr-wrapped", color: "rgb(18, 24, 38)" });
+  expect(result).toEqual({ sent: "stopped", title: "sdr-wrapped", color: "rgb(20, 24, 38)" });
 
   await expect
     .poll(() => outside.violations.map((violation) => violation.replace(/(-elem|-attr)? .*$/, "")).toSorted())

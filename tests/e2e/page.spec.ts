@@ -40,15 +40,15 @@ test("shows nothing about files, and no cards, before a file is loaded", async (
   await expect(page.locator("#status")).toHaveText("");
 });
 
-test("uses the mockup's colors", async ({ page }) => {
+test("uses the design's colors", async ({ page }) => {
   await page.goto("./");
   const color = (selector: string, property: string) =>
     page.locator(selector).evaluate((node, name) => getComputedStyle(node).getPropertyValue(name), property);
-  expect(await color("body", "background-color")).toBe("rgb(244, 241, 234)");
-  expect(await color("body", "color")).toBe("rgb(18, 24, 38)");
-  expect(await color("#privacy", "background-color")).toBe("rgb(18, 24, 38)");
-  expect(await color("#privacy-title", "color")).toBe("rgb(198, 242, 78)");
-  expect(await color("#choose-files", "background-color")).toBe("rgb(18, 24, 38)");
+  expect(await color("body", "background-color")).toBe("rgb(241, 241, 233)");
+  expect(await color("body", "color")).toBe("rgb(20, 24, 38)");
+  expect(await color("#privacy", "background-color")).toBe("rgb(20, 24, 38)");
+  expect(await color("#privacy-title", "color")).toBe("rgb(200, 241, 105)");
+  expect(await color("#choose-files", "background-color")).toBe("rgb(20, 24, 38)");
   expect(await color("#drop-zone", "border-top-style")).toBe("dashed");
 });
 

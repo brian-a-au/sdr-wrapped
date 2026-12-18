@@ -48,9 +48,13 @@ const WIDTH = SIZE - 2 * PAD;
 /** The least space between the footnote and the credit beside it. */
 const FOOT_GAP = 40;
 
+/** Space Grotesk at a medium weight, as the design sets its headings and big numbers. */
 function heading(size: number): Font {
-  return { family: "heading", size, weight: 700 };
+  return { family: "heading", size, weight: 500 };
 }
+
+/** Headings and big numbers sit a little tighter than the font's own spacing: a share of the size. */
+const TIGHT = -0.02;
 
 function body(size: number, weight: 400 | 600 = 400): Font {
   return { family: "body", size, weight };
@@ -96,20 +100,36 @@ const GROUP_GAP = 24;
 /** The sizes of a label beside a big number, largest first. */
 const ROW_LABEL_SIZES = [34, 30, 26, 22] as const;
 
+/**
+ * The sizes of the big numbers, largest first, by how many there are. Fewer numbers get more
+ * room, so a card with one number has no empty space.
+ */
+const NUMBER_SIZES: Readonly<Record<number, readonly number[]>> = {
+  1: [300, 250, 200, 150],
+  2: [190, 160, 130, 100],
+  3: [150, 120, 96, 72],
+};
+/** The sizes of the label under a number that stands alone, largest first. */
+const ALONE_LABEL_SIZES = [48, 42, 36, 30] as const;
+
 function yearInNumbers(measure: Measure, words: YearInNumbersWords, context: SceneContext): Scene {
   const theme = INK;
-  const title = text(measure, words.title, { font: heading(72), fill: theme.text, maxWidth: WIDTH, lineHeight: 1 });
+  const title = text(measure, words.title, { spacing: TIGHT, font: heading(72), fill: theme.text, maxWidth: WIDTH, lineHeight: 1 });
+  const alone = words.rows.length === 1;
+  const sizes = NUMBER_SIZES[words.rows.length] ?? NUMBER_SIZES[3] ?? [];
+  const numberWidth = words.rows.length === 2 ? 460 : 400;
   const numbers = words.rows.map((line) => {
     const big = fit(measure, line.big, {
+      spacing: TIGHT,
       font: heading(0),
-      sizes: [150, 120, 96, 72],
+      sizes,
       fill: COLORS.lime,
-      maxWidth: 400,
+      maxWidth: alone ? WIDTH : numberWidth,
       maxLines: 1,
       lineHeight: 0.95,
     });
     // The numbers share a column, so the labels start in one line.
-    return within(big, Math.max(350, big.width), big.height);
+    return alone ? big : within(big, Math.max(350, big.width), big.height);
   });
   const rowsAt = (size: number) =>
     column(
@@ -118,13 +138,18 @@ function yearInNumbers(measure: Measure, words: YearInNumbersWords, context: Sce
         column(
           words.rows.map((line, index) => {
             const number = numbers[index] ?? shape(350, 0, {});
+            const rule = shape(WIDTH, 2, { fill: COLORS.ruleOnInk });
+            if (alone) {
+              const label = text(measure, line.label, { font: body(size), fill: theme.text, maxWidth: WIDTH, maxLines: 3 });
+              return column([rule, number, label], 24);
+            }
             const label = text(measure, line.label, {
               font: body(size),
               fill: theme.text,
               maxWidth: WIDTH - number.width - 28,
               maxLines: 3,
             });
-            return column([shape(WIDTH, 2, { fill: COLORS.ruleOnInk }), row([number, label], 28)], 20);
+            return column([rule, row([number, label], 28)], 20);
           }),
           20,
         ),
@@ -134,7 +159,8 @@ function yearInNumbers(measure: Measure, words: YearInNumbersWords, context: Sce
   // Labels of three lines make tall rows. They get smaller until the rows leave room for the top and the bottom line.
   const room =
     SIZE - 2 * PAD - header(measure, theme, context).height - footer(measure, theme, words.footnote, CREDIT, WIDTH).height - 2 * GROUP_GAP;
-  const size = ROW_LABEL_SIZES.find((candidate) => rowsAt(candidate).height <= room) ?? ROW_LABEL_SIZES.at(-1) ?? 22;
+  const labelSizes = alone ? ALONE_LABEL_SIZES : ROW_LABEL_SIZES;
+  const size = labelSizes.find((candidate) => rowsAt(candidate).height <= room) ?? labelSizes.at(-1) ?? 22;
   return card(measure, words.key, theme, context, words.footnote, [rowsAt(size)]);
 }
 
@@ -190,6 +216,8 @@ function chart(measure: Measure, words: BusiestMonthWords): Block {
       const floor = Math.round(y + CHART_HEIGHT - letterHeight - BAR_LABEL_GAP);
       const left = (index: number) => x + index * (barWidth + BAR_GAP);
       return [
+        // The line the bars stand on, under them.
+        ...shape(WIDTH, 2, { fill: COLORS.ink }).draw(x, floor),
         ...bars.flatMap((bar, index) => (bar.height === 0 ? [] : bar.draw(left(index), floor - bar.height))),
         ...values.flatMap((value, index) => value.draw(left(index), floor - (bars[index]?.height ?? 0) - BAR_LABEL_GAP - value.height)),
         ...letters.flatMap((letter, index) => letter.draw(left(index), floor + BAR_LABEL_GAP)),
@@ -203,7 +231,15 @@ function busiestMonth(measure: Measure, words: BusiestMonthWords, context: Scene
   const top = column(
     [
       text(measure, words.lead, { font: body(36), fill: theme.text, maxWidth: WIDTH }),
-      fit(measure, words.month, { font: heading(0), sizes: [150, 120], fill: theme.text, maxWidth: WIDTH, maxLines: 1, lineHeight: 0.95 }),
+      fit(measure, words.month, {
+        spacing: TIGHT,
+        font: heading(0),
+        sizes: [150, 120],
+        fill: theme.text,
+        maxWidth: WIDTH,
+        maxLines: 1,
+        lineHeight: 0.95,
+      }),
       text(measure, words.detail, { font: body(34), fill: COLORS.softOnPaper, maxWidth: WIDTH, maxLines: 2 }),
     ],
     20,
@@ -219,10 +255,23 @@ function topBuilders(measure: Measure, words: TopBuildersWords, context: SceneCo
   const theme = LIME;
   const width = WIDTH - DISC - DISC_GAP;
   const rows = words.rows.map((line) => {
-    const rank = text(measure, line.rank, { font: heading(44), fill: COLORS.lime, maxWidth: DISC, maxLines: 1, lineHeight: 1 });
+    const rank = text(measure, line.rank, {
+      spacing: TIGHT,
+      font: heading(44),
+      fill: COLORS.lime,
+      maxWidth: DISC,
+      maxLines: 1,
+      lineHeight: 1,
+    });
     const disc = layers(shape(DISC, DISC, { fill: COLORS.ink, radii: DISC / 2 }), within(rank, DISC, DISC, "center", "center"));
     const count = text(measure, line.count, { font: body(32, 600), fill: theme.text, maxWidth: width / 2, maxLines: 1 });
-    const name = text(measure, line.builder, { font: heading(48), fill: theme.text, maxWidth: width - count.width - 24, maxLines: 1 });
+    const name = text(measure, line.builder, {
+      spacing: TIGHT,
+      font: heading(48),
+      fill: theme.text,
+      maxWidth: width - count.width - 24,
+      maxLines: 1,
+    });
     const track = layers(
       shape(width, TRACK, { fill: COLORS.trackOnLime, radii: TRACK / 2 }),
       shape(Math.max(TRACK, width * line.share), TRACK, { fill: COLORS.ink, radii: TRACK / 2 }),
@@ -231,7 +280,7 @@ function topBuilders(measure: Measure, words: TopBuildersWords, context: SceneCo
   });
   const top = column(
     [
-      text(measure, words.title, { font: heading(96), fill: theme.text, maxWidth: WIDTH, lineHeight: 1 }),
+      text(measure, words.title, { spacing: TIGHT, font: heading(96), fill: theme.text, maxWidth: WIDTH, lineHeight: 1 }),
       text(measure, words.lead, { font: body(34), fill: theme.sub, maxWidth: WIDTH, maxLines: 2 }),
     ],
     16,
@@ -250,6 +299,7 @@ function vintage(measure: Measure, words: VintageWords, context: SceneContext): 
       ? []
       : [
           fit(measure, words.component, {
+            spacing: TIGHT,
             font: heading(0),
             sizes: [72, 60, 48],
             fill: COLORS.ink,
@@ -269,7 +319,14 @@ function vintage(measure: Measure, words: VintageWords, context: SceneContext): 
   });
   const top = column([text(measure, words.lead, { font: body(36, 600), fill: theme.text, maxWidth: WIDTH }), award], 16);
 
-  const year = text(measure, words.year, { font: heading(190), fill: theme.text, maxWidth: WIDTH, maxLines: 1, lineHeight: 0.9 });
+  const year = text(measure, words.year, {
+    spacing: TIGHT,
+    font: heading(190),
+    fill: theme.text,
+    maxWidth: WIDTH,
+    maxLines: 1,
+    lineHeight: 0.9,
+  });
   const detail = text(measure, words.detail, {
     font: body(34),
     fill: theme.text,
@@ -287,6 +344,7 @@ function mostComplex(measure: Measure, words: MostComplexWords, context: SceneCo
       ? []
       : [
           fit(measure, words.component, {
+            spacing: TIGHT,
             font: heading(0),
             sizes: [76, 64, 52],
             fill: theme.text,
@@ -306,7 +364,7 @@ function mostComplex(measure: Measure, words: MostComplexWords, context: SceneCo
 
   const score = row(
     [
-      text(measure, words.score, { font: heading(190), fill: COLORS.coral, maxWidth: WIDTH, maxLines: 1, lineHeight: 0.9 }),
+      text(measure, words.score, { spacing: TIGHT, font: heading(190), fill: COLORS.coral, maxWidth: WIDTH, maxLines: 1, lineHeight: 0.9 }),
       text(measure, words.outOf, { font: body(44), fill: theme.sub, maxWidth: WIDTH / 2, maxLines: 1 }),
     ],
     16,
@@ -323,6 +381,7 @@ function mostComplex(measure: Measure, words: MostComplexWords, context: SceneCo
     boxed(text(measure, chip, { font: body(24), fill: theme.text, maxWidth: WIDTH - 2 * (chipPadX + chipBorder), maxLines: 1 }), {
       padX: chipPadX,
       padY: 10,
+      fill: COLORS.chipFillOnInk,
       stroke: COLORS.chipOnInk,
       strokeWidth: chipBorder,
       radii: SIZE,
@@ -346,6 +405,7 @@ function namingStyle(measure: Measure, words: NamingStyleWords, context: SceneCo
     [
       text(measure, words.lead, { font: body(36), fill: theme.text, maxWidth: WIDTH }),
       fit(measure, words.label, {
+        spacing: TIGHT,
         font: heading(0),
         sizes: [128, 104, 88],
         fill: theme.text,
@@ -377,6 +437,7 @@ function namingStyle(measure: Measure, words: NamingStyleWords, context: SceneCo
         column(
           [
             fit(measure, stat.big, {
+              spacing: TIGHT,
               font: heading(0),
               sizes: [72, 60, 48],
               fill: theme.text,
@@ -422,7 +483,7 @@ function tile(measure: Measure, words: SummaryWords["tiles"][number], colors: Ti
   const room = height - 2 * TILE_PAD;
   const label = text(measure, words.label, { font: body(22, 600), fill: colors.sub, maxWidth, maxLines: 1, spacing: 0.04 });
   const small = text(measure, words.small, { font: body(22), fill: colors.sub, maxWidth, maxLines: 2 });
-  const bigStyle = { font: { family: "heading", weight: 700 }, fill: colors.big, maxWidth, lineHeight: 1 } as const;
+  const bigStyle = { font: { family: "heading", weight: 500 }, spacing: TIGHT, fill: colors.big, maxWidth, lineHeight: 1 } as const;
   // On one line when that leaves the text large enough, else on two.
   const oneLine = textWidth(measure, words.big, heading(TILE_ONE_LINE.at(-1) ?? 0)) <= maxWidth;
   const big = oneLine
@@ -468,6 +529,7 @@ function summary(measure: Measure, words: SummaryWords): Scene {
       fit(measure, words.title, {
         // The year stays when a long name is cut.
         tail: `, ${words.year}`,
+        spacing: TIGHT,
         font: heading(0),
         sizes: [104, 88, 72, 60],
         fill: theme.text,
@@ -491,7 +553,7 @@ function changeBox(measure: Measure, words: Row, width: number, colors: { big: s
   const inner = width - 2 * 32;
   return column(
     [
-      text(measure, words.big, { font: heading(64), fill: colors.big, maxWidth: inner, maxLines: 1, lineHeight: 1 }),
+      text(measure, words.big, { spacing: TIGHT, font: heading(64), fill: colors.big, maxWidth: inner, maxLines: 1, lineHeight: 1 }),
       text(measure, words.label, { font: body(24), fill: colors.label, maxWidth: inner, maxLines: 3 }),
     ],
     8,
@@ -502,7 +564,15 @@ function familyGrew(measure: Measure, words: FamilyGrewWords, context: SceneCont
   const theme = LIME;
   const top = column(
     [
-      fit(measure, words.title, { font: heading(0), sizes: [96, 80, 64], fill: theme.text, maxWidth: WIDTH, maxLines: 2, lineHeight: 1 }),
+      fit(measure, words.title, {
+        spacing: TIGHT,
+        font: heading(0),
+        sizes: [96, 80, 64],
+        fill: theme.text,
+        maxWidth: WIDTH,
+        maxLines: 2,
+        lineHeight: 1,
+      }),
       text(measure, words.lead, { font: body(34), fill: theme.sub, maxWidth: WIDTH, maxLines: 2 }),
     ],
     16,
@@ -512,7 +582,15 @@ function familyGrew(measure: Measure, words: FamilyGrewWords, context: SceneCont
   const room = (WIDTH - pointer.width - 2 * ARROW_GAP) / 2;
   const count = (line: Row, fill: string) =>
     column([
-      fit(measure, line.big, { font: heading(0), sizes: [150, 120, 96, 72], fill, maxWidth: room, maxLines: 1, lineHeight: 0.9 }),
+      fit(measure, line.big, {
+        spacing: TIGHT,
+        font: heading(0),
+        sizes: [150, 120, 96, 72],
+        fill,
+        maxWidth: room,
+        maxLines: 1,
+        lineHeight: 0.9,
+      }),
       text(measure, line.label, { font: body(26), fill: theme.sub, maxWidth: room, maxLines: 1 }),
     ]);
   const counts = row([count(words.before, COLORS.softOnPaper), pointer, count(words.after, theme.text)], ARROW_GAP, "center");
@@ -533,6 +611,8 @@ function familyGrew(measure: Measure, words: FamilyGrewWords, context: SceneCont
   return card(measure, words.key, theme, context, words.footnote, [top, counts, boxes]);
 }
 
+/** The space on each side of a grade, inside its pill. */
+const PILL_PAD_X = 44;
 const SCORE_NAME = 290;
 const SCORE_DELTA = 110;
 const SCORE_GAP = 20;
@@ -569,12 +649,24 @@ function glowUp(measure: Measure, words: GlowUpWords, context: SceneContext): Sc
   const theme = INK;
   const pointer = arrow(100, COLORS.lime);
   const room = (WIDTH - pointer.width - 2 * ARROW_GAP) / 2;
-  const grade = (content: string, fill: string) =>
-    fit(measure, content, { font: heading(0), sizes: [170, 130, 100, 72], fill, maxWidth: room, maxLines: 1, lineHeight: 0.9 });
+  // Each grade sits on a pill: the earlier one on paper, the later one on lime.
+  const grade = (content: string, ground: string) =>
+    boxed(
+      fit(measure, content, {
+        spacing: TIGHT,
+        font: heading(0),
+        sizes: [150, 120, 96, 72],
+        fill: COLORS.ink,
+        maxWidth: room - 2 * PILL_PAD_X,
+        maxLines: 1,
+        lineHeight: 0.9,
+      }),
+      { padX: PILL_PAD_X, padY: 24, fill: ground, radii: SIZE },
+    );
   const top = column(
     [
       text(measure, words.title, { font: body(36), fill: theme.text, maxWidth: WIDTH, maxLines: 1 }),
-      row([grade(words.before, COLORS.mutedOnInk), pointer, grade(words.after, COLORS.lime)], ARROW_GAP, "center"),
+      row([grade(words.before, COLORS.paper), pointer, grade(words.after, COLORS.lime)], ARROW_GAP, "center"),
       text(measure, words.detail, { font: body(34), fill: theme.text, maxWidth: WIDTH, maxLines: 2 }),
     ],
     10,

@@ -76,6 +76,9 @@ test("a file the page cannot use gets a plain message", async ({ page }) => {
   ]);
 
   await expect(page.locator("#files-summary")).toHaveText("Read 0 of 5 files.");
+  // A file was not read, so the list opens by itself to say why.
+  await expect(page.getByRole("button", { name: "What was read" })).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator("#files")).toBeVisible();
   await expect(page.locator("#chips")).toBeHidden();
   expect(await rows(page)).toEqual([
     ["no-time.json", "Left out", "This grade has no real snapshot time, so it was left out."],
@@ -123,7 +126,8 @@ test("text from a file is shown as text, never run as HTML", async ({ page }) =>
   await expect(page.locator("#files .file-name").first()).toHaveText(name);
   await expect(page.locator("#files .file-name").last()).toHaveText("<i>bad</i>.json");
   await expect(page.locator("#loaded").locator("img, script, i, b")).toHaveCount(0);
-  // The only drawings are the card images the page makes itself.
-  await expect(page.locator("#loaded svg:not(.card-image)")).toHaveCount(0);
+  // The only drawings are the card images the page makes itself, and the arrow of the list of files.
+  await expect(page.locator("#loaded svg:not(.card-image)")).toHaveCount(1);
+  await expect(page.locator("#files-toggle svg")).toHaveCount(1);
   await expect(page).toHaveTitle("sdr-wrapped");
 });

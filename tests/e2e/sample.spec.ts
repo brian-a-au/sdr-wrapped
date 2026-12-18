@@ -25,6 +25,16 @@ test("the sample data loads the made-up CJA year and lists what was read", async
   await expect(page.locator("#status")).toHaveText(`Done. ${total} of ${total} read.`);
   await expect(page.locator("#problem")).toBeHidden();
 
+  // Every file was read, so the list is folded shut behind one line, and opens and shuts again.
+  const toggle = page.getByRole("button", { name: "What was read" });
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator("#files")).toBeHidden();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator("#files")).toBeVisible();
+  await toggle.click();
+  await expect(page.locator("#files")).toBeHidden();
+
   const list = await rows(page);
   expect(list).toHaveLength(total);
   expect(list.every(([, label]) => label === "Read")).toBe(true);
@@ -63,15 +73,15 @@ test("the AA sample loads the made-up AA year, with its cards", async ({ page })
   expect(list.every(([, label]) => label === "Read")).toBe(true);
 
   await expect(page.locator("#card-list article h3")).toHaveText([
+    "Summary",
     "Your year in numbers",
     "Busiest month",
     "Top builders",
     "Vintage award",
     "Your naming style",
     "The family grew",
-    "Summary",
   ]);
-  await expect(page.locator("#card-list article").first().locator("p").first()).toHaveText(`${aa.segments.created} segments created`);
+  await expect(page.locator("#card-list article").nth(1).locator("p").first()).toHaveText(`${aa.segments.created} segments created`);
   await expect(page.locator("body")).not.toContainText(aa.implementation.id);
 });
 

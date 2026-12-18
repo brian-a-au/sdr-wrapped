@@ -26,7 +26,7 @@
       </nav>
     </header>
 
-    <main class="page">
+    <main id="page" class="page">
       <div class="hero">
         <h1>Your <span id="year">2026</span> implementation, wrapped.</h1>
         <p class="lede">Drop the Adobe Analytics (AA) or Customer Journey Analytics (CJA) SDR snapshots you already save. Get a set of cards about your team's year, ready to share.</p>
@@ -81,18 +81,29 @@
             </button>
           </div>
           <div class="cards-head">
-            <h2 id="cards-title">Your cards</h2>
+            <div>
+              <h2 id="cards-title">Your cards</h2>
+              <p id="cards-note" class="cards-note"></p>
+            </div>
             <button type="button" id="download-all" class="button button-solid">Download all as PNG</button>
           </div>
-          <p id="cards-note" class="cards-note"></p>
           <div id="card-list" class="card-list"></div>
         </div>
-        <div class="files-head">
-          <h2 id="files-title">What was read</h2>
-          <button type="button" id="start-over" class="button button-small">Start over</button>
+        <div class="ledger">
+          <div class="files-head">
+            <h2 id="files-title" class="files-title">
+              <button type="button" id="files-toggle" class="files-toggle" aria-expanded="false" aria-controls="files">
+                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M9 6l6 6-6 6" />
+                </svg>
+                What was read
+              </button>
+            </h2>
+            <p id="files-summary" class="files-summary"></p>
+            <button type="button" id="start-over" class="button button-link">Start over</button>
+          </div>
+          <ul id="files" class="files" hidden></ul>
         </div>
-        <p id="files-summary" class="files-summary"></p>
-        <ul id="files" class="files"></ul>
       </section>
 
       <p id="how" class="footnote">
