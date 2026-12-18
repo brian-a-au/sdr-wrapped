@@ -1,0 +1,470 @@
+/**
+ * The scene of each card: where every word and shape goes on the 1080 by 1080 image. The
+ * sizes, gaps and colors are the mockup's.
+ *
+ * A scene takes the words of a card as they are. It works out no number and chooses no word,
+ * so the image says what the text of the card says. Text that is too long for its place is
+ * made smaller, then cut with three dots. It never runs off the image.
+ */
+import type { NamingStyle } from "../cards/naming-rules.ts";
+import {
+  type BusiestMonthWords,
+  type CardWords,
+  CREDIT,
+  type MostComplexWords,
+  type NamingStyleWords,
+  type SummaryWords,
+  type TopBuildersWords,
+  type VintageWords,
+  type YearInNumbersWords,
+} from "../cards/text.ts";
+import { type Block, boxed, column, ends, fit, flow, layers, row, shape, spread, text, textWidth, within } from "./layout.ts";
+import { COLORS, type Font, type Measure, type Scene, SIZE } from "./scene.ts";
+
+/** What every card shows besides its own words. */
+export interface SceneContext {
+  year: number;
+  /** The name of the data view or report suite, for the top right corner. Never its ID. */
+  implementation: string;
+}
+
+interface Theme {
+  background: string;
+  text: string;
+  /** Small text: the header and the footnote. */
+  sub: string;
+}
+
+const INK: Theme = { background: COLORS.ink, text: COLORS.paper, sub: COLORS.onInk };
+const PAPER: Theme = { background: COLORS.paper, text: COLORS.ink, sub: COLORS.onPaper };
+const LIME: Theme = { background: COLORS.lime, text: COLORS.ink, sub: COLORS.onLime };
+const CORAL: Theme = { background: COLORS.coral, text: COLORS.ink, sub: COLORS.onCoral };
+
+const PAD = 88;
+const WIDTH = SIZE - 2 * PAD;
+/** The least space between the footnote and the credit beside it. */
+const FOOT_GAP = 40;
+
+function heading(size: number): Font {
+  return { family: "heading", size, weight: 700 };
+}
+
+function body(size: number, weight: 400 | 600 = 400): Font {
+  return { family: "body", size, weight };
+}
+
+/** The year on the left and the implementation's name on the right, in small capitals. */
+function header(measure: Measure, theme: Theme, context: SceneContext): Block {
+  const style = { font: body(26, 600), fill: theme.sub, spacing: 0.08 };
+  const left = text(measure, `SDR WRAPPED ${context.year}`, { ...style, maxWidth: WIDTH });
+  const right = text(measure, context.implementation.toUpperCase(), { ...style, maxWidth: WIDTH - left.width - FOOT_GAP, maxLines: 1 });
+  return ends(left, right, WIDTH);
+}
+
+/** What was counted on the left, and where the image came from on the right, with their last lines level. */
+function footer(measure: Measure, theme: Theme, footnote: string, credit: string, width: number): Block {
+  const right = text(measure, credit, { font: body(22, 600), fill: theme.text, maxWidth: width, maxLines: 1 });
+  const left = text(measure, footnote, {
+    font: body(22),
+    fill: theme.sub,
+    maxWidth: Math.max(120, width - right.width - FOOT_GAP),
+    maxLines: 3,
+  });
+  const height = Math.max(left.height, right.height);
+  return {
+    width,
+    height,
+    baseline: height - left.height + left.baseline,
+    draw: (x, y) => [...left.draw(x, y + height - left.height), ...right.draw(x + width - right.width, y + height - right.height)],
+  };
+}
+
+/** The groups of a card from top to bottom, with the space shared between them. */
+function scene(key: string, theme: Theme, pad: number, groups: readonly Block[]): Scene {
+  return { key, background: theme.background, items: spread(groups, SIZE - 2 * pad).draw(pad, pad) };
+}
+
+function card(measure: Measure, key: string, theme: Theme, context: SceneContext, footnote: string, groups: readonly Block[]): Scene {
+  return scene(key, theme, PAD, [header(measure, theme, context), ...groups, footer(measure, theme, footnote, CREDIT, WIDTH)]);
+}
+
+function yearInNumbers(measure: Measure, words: YearInNumbersWords, context: SceneContext): Scene {
+  const theme = INK;
+  const rows = words.rows.map((line) => {
+    const big = fit(measure, line.big, {
+      font: heading(0),
+      sizes: [150, 120, 96, 72],
+      fill: COLORS.lime,
+      maxWidth: 400,
+      maxLines: 1,
+      lineHeight: 0.95,
+    });
+    // The numbers share a column, so the labels start in one line.
+    const number = within(big, Math.max(350, big.width), big.height);
+    const label = text(measure, line.label, { font: body(34), fill: theme.text, maxWidth: WIDTH - number.width - 28, maxLines: 3 });
+    return column([shape(WIDTH, 2, { fill: COLORS.ruleOnInk }), row([number, label], 28)], 20);
+  });
+  const title = text(measure, words.title, { font: heading(72), fill: theme.text, maxWidth: WIDTH, lineHeight: 1 });
+  return card(measure, words.key, theme, context, words.footnote, [column([title, column(rows, 20)], 36)]);
+}
+
+const COMPACT = new Intl.NumberFormat("en-US", { notation: "compact", maximumSignificantDigits: 3 });
+const COMPACT_FROM = 10_000;
+
+/** A count that fits over a bar: whole up to 9,999, then short, e.g., "12.3K". */
+function barValue(value: number): string {
+  return value < COMPACT_FROM ? value.toLocaleString("en-US") : COMPACT.format(value);
+}
+
+const CHART_HEIGHT = 330;
+const BAR_HEIGHT = 230;
+const BAR_GAP = 14;
+const BAR_LABEL_GAP = 10;
+
+/** One bar for each month, its count above it and the month's letter below it. */
+function chart(measure: Measure, words: BusiestMonthWords): Block {
+  const count = Math.max(1, words.bars.length);
+  const barWidth = (WIDTH - BAR_GAP * (count - 1)) / count;
+  const most = Math.max(1, ...words.bars.map((bar) => bar.value));
+  return {
+    width: WIDTH,
+    height: CHART_HEIGHT,
+    baseline: CHART_HEIGHT,
+    draw: (x, y) => {
+      const bars: Block[] = [];
+      const values: Block[] = [];
+      const letters: Block[] = [];
+      let letterHeight = 0;
+      for (const bar of words.bars) {
+        const letter = text(measure, bar.letter, { font: body(20), fill: COLORS.onPaper, maxWidth: barWidth, maxLines: 1 });
+        letterHeight = Math.max(letterHeight, letter.height);
+        letters.push(within(letter, barWidth, letter.height, "center"));
+        const value = text(measure, barValue(bar.value), {
+          font: body(20, 600),
+          fill: bar.top ? COLORS.ink : COLORS.onPaper,
+          maxWidth: barWidth,
+          maxLines: 1,
+        });
+        values.push(within(value, barWidth, value.height, "center"));
+        bars.push(
+          shape(barWidth, Math.round((bar.value / most) * BAR_HEIGHT), {
+            fill: bar.top ? COLORS.coral : COLORS.bar,
+            radii: [10, 10, 0, 0],
+          }),
+        );
+      }
+      // The line the bars stand on, at a whole pixel so every bar ends on it.
+      const floor = Math.round(y + CHART_HEIGHT - letterHeight - BAR_LABEL_GAP);
+      const left = (index: number) => x + index * (barWidth + BAR_GAP);
+      return [
+        ...bars.flatMap((bar, index) => (bar.height === 0 ? [] : bar.draw(left(index), floor - bar.height))),
+        ...values.flatMap((value, index) => value.draw(left(index), floor - (bars[index]?.height ?? 0) - BAR_LABEL_GAP - value.height)),
+        ...letters.flatMap((letter, index) => letter.draw(left(index), floor + BAR_LABEL_GAP)),
+      ];
+    },
+  };
+}
+
+function busiestMonth(measure: Measure, words: BusiestMonthWords, context: SceneContext): Scene {
+  const theme = PAPER;
+  const top = column(
+    [
+      text(measure, words.lead, { font: body(36), fill: theme.text, maxWidth: WIDTH }),
+      fit(measure, words.month, { font: heading(0), sizes: [150, 120], fill: theme.text, maxWidth: WIDTH, maxLines: 1, lineHeight: 0.95 }),
+      text(measure, words.detail, { font: body(34), fill: COLORS.softOnPaper, maxWidth: WIDTH, maxLines: 2 }),
+    ],
+    20,
+  );
+  return card(measure, words.key, theme, context, words.footnote, [top, chart(measure, words)]);
+}
+
+const DISC = 84;
+const DISC_GAP = 28;
+const TRACK = 20;
+
+function topBuilders(measure: Measure, words: TopBuildersWords, context: SceneContext): Scene {
+  const theme = LIME;
+  const width = WIDTH - DISC - DISC_GAP;
+  const rows = words.rows.map((line) => {
+    const rank = text(measure, line.rank, { font: heading(44), fill: COLORS.lime, maxWidth: DISC, maxLines: 1, lineHeight: 1 });
+    const disc = layers(shape(DISC, DISC, { fill: COLORS.ink, radii: DISC / 2 }), within(rank, DISC, DISC, "center", "center"));
+    const count = text(measure, line.count, { font: body(32, 600), fill: theme.text, maxWidth: width / 2, maxLines: 1 });
+    const name = text(measure, line.builder, { font: heading(48), fill: theme.text, maxWidth: width - count.width - 24, maxLines: 1 });
+    const track = layers(
+      shape(width, TRACK, { fill: COLORS.trackOnLime, radii: TRACK / 2 }),
+      shape(Math.max(TRACK, width * line.share), TRACK, { fill: COLORS.ink, radii: TRACK / 2 }),
+    );
+    return row([disc, column([ends(name, count, width), track], 10)], DISC_GAP, "center");
+  });
+  const top = column(
+    [
+      text(measure, words.title, { font: heading(96), fill: theme.text, maxWidth: WIDTH, lineHeight: 1 }),
+      text(measure, words.lead, { font: body(34), fill: theme.sub, maxWidth: WIDTH, maxLines: 2 }),
+    ],
+    16,
+  );
+  return card(measure, words.key, theme, context, words.footnote, [top, column(rows, 28)]);
+}
+
+function vintage(measure: Measure, words: VintageWords, context: SceneContext): Scene {
+  const theme = CORAL;
+  const border = 4;
+  const padX = 48;
+  const inner = WIDTH - 2 * (padX + border);
+  const kind = text(measure, words.kind, { font: body(26, 600), fill: COLORS.onPaper, maxWidth: inner, maxLines: 1, spacing: 0.06 });
+  const name =
+    words.component === null
+      ? []
+      : [
+          fit(measure, words.component, {
+            font: heading(0),
+            sizes: [72, 60, 48],
+            fill: COLORS.ink,
+            maxWidth: inner,
+            maxLines: 3,
+            lineHeight: 1.05,
+          }),
+        ];
+  const award = boxed(column([kind, ...name], 14), {
+    width: WIDTH,
+    padX,
+    padY: 44,
+    fill: COLORS.paper,
+    stroke: COLORS.ink,
+    strokeWidth: border,
+    radii: 28,
+  });
+  const top = column([text(measure, words.lead, { font: body(36, 600), fill: theme.text, maxWidth: WIDTH }), award], 16);
+
+  const year = text(measure, words.year, { font: heading(190), fill: theme.text, maxWidth: WIDTH, maxLines: 1, lineHeight: 0.9 });
+  const detail = text(measure, words.detail, {
+    font: body(34),
+    fill: theme.text,
+    maxWidth: WIDTH - year.width - 32,
+    maxLines: 5,
+    lineHeight: 1.25,
+  });
+  return card(measure, words.key, theme, context, words.footnote, [top, row([year, detail], 32)]);
+}
+
+function mostComplex(measure: Measure, words: MostComplexWords, context: SceneContext): Scene {
+  const theme = INK;
+  const name =
+    words.component === null
+      ? []
+      : [
+          fit(measure, words.component, {
+            font: heading(0),
+            sizes: [76, 64, 52],
+            fill: theme.text,
+            maxWidth: WIDTH,
+            maxLines: 3,
+            lineHeight: 1.05,
+          }),
+        ];
+  const top = column(
+    [
+      text(measure, words.lead, { font: body(36), fill: theme.text, maxWidth: WIDTH }),
+      ...name,
+      text(measure, words.kind, { font: body(26, 600), fill: theme.sub, maxWidth: WIDTH, maxLines: 1, spacing: 0.06 }),
+    ],
+    18,
+  );
+
+  const score = row(
+    [
+      text(measure, words.score, { font: heading(190), fill: COLORS.coral, maxWidth: WIDTH, maxLines: 1, lineHeight: 0.9 }),
+      text(measure, words.outOf, { font: body(44), fill: theme.sub, maxWidth: WIDTH / 2, maxLines: 1 }),
+    ],
+    16,
+  );
+  const thick = 22;
+  const filled = WIDTH * Math.max(0, Math.min(1, words.share));
+  const track = layers(
+    shape(WIDTH, thick, { fill: COLORS.ruleOnInk, radii: thick / 2 }),
+    ...(filled === 0 ? [] : [shape(Math.max(thick, filled), thick, { fill: COLORS.coral, radii: thick / 2 })]),
+  );
+  const chipPadX = 20;
+  const chipBorder = 2;
+  const chips = words.chips.map((chip) =>
+    boxed(text(measure, chip, { font: body(24), fill: theme.text, maxWidth: WIDTH - 2 * (chipPadX + chipBorder), maxLines: 1 }), {
+      padX: chipPadX,
+      padY: 10,
+      stroke: COLORS.chipOnInk,
+      strokeWidth: chipBorder,
+      radii: SIZE,
+    }),
+  );
+  const bottom = column([score, track, ...(chips.length === 0 ? [] : [flow(chips, WIDTH, 12, 12, 2)])], 22);
+  return card(measure, words.key, theme, context, words.footnote, [top, bottom]);
+}
+
+/** The ground and the text color of the made-up example of each naming style. */
+const EXAMPLE_COLORS: Readonly<Record<NamingStyle, readonly [string, string]>> = {
+  snake: [COLORS.lime, COLORS.ink],
+  spaces: [COLORS.coral, COLORS.ink],
+  pascal: [COLORS.ink, COLORS.paper],
+  kebab: [COLORS.chip, COLORS.ink],
+};
+
+function namingStyle(measure: Measure, words: NamingStyleWords, context: SceneContext): Scene {
+  const theme = PAPER;
+  const top = column(
+    [
+      text(measure, words.lead, { font: body(36), fill: theme.text, maxWidth: WIDTH }),
+      fit(measure, words.label, {
+        font: heading(0),
+        sizes: [128, 104, 88],
+        fill: theme.text,
+        maxWidth: WIDTH,
+        maxLines: 2,
+        lineHeight: 0.95,
+      }),
+      text(measure, words.blurb, { font: body(32), fill: COLORS.softOnPaper, maxWidth: WIDTH, maxLines: 3 }),
+    ],
+    14,
+  );
+  const examples = words.examples.map((example) => {
+    const [ground, color] = EXAMPLE_COLORS[example.style];
+    const label = text(measure, example.text, {
+      font: { family: "mono", size: 28, weight: 400 },
+      fill: color,
+      maxWidth: WIDTH - 36,
+      maxLines: 1,
+    });
+    return boxed(label, { padX: 18, padY: 10, fill: ground, radii: 12 });
+  });
+
+  const gap = 20;
+  const statWidth = (WIDTH - gap * Math.max(0, words.stats.length - 1)) / Math.max(1, words.stats.length);
+  const stats = words.stats.map((stat) =>
+    column(
+      [
+        shape(statWidth, 4, { fill: COLORS.ink }),
+        column(
+          [
+            fit(measure, stat.big, {
+              font: heading(0),
+              sizes: [72, 60, 48],
+              fill: theme.text,
+              maxWidth: statWidth,
+              maxLines: 1,
+              lineHeight: 1,
+            }),
+            text(measure, stat.label, { font: body(24), fill: COLORS.softOnPaper, maxWidth: statWidth, maxLines: 3 }),
+          ],
+          4,
+        ),
+      ],
+      14,
+    ),
+  );
+  const groups = [top, ...(examples.length === 0 ? [] : [flow(examples, WIDTH, 12, 12, 2)]), row(stats, gap, "start")];
+  return card(measure, words.key, theme, context, words.footnote, groups);
+}
+
+interface TileColors {
+  ground: string;
+  big: string;
+  sub: string;
+}
+
+const TILE_INK: TileColors = { ground: COLORS.ink, big: COLORS.lime, sub: COLORS.onInk };
+const TILE_PAPER: TileColors = { ground: COLORS.paper, big: COLORS.ink, sub: COLORS.onPaper };
+const TILE_LIME: TileColors = { ground: COLORS.lime, big: COLORS.ink, sub: COLORS.onLime };
+/** The colors of the summary's tiles, in order, as on the mockup. */
+const TILE_COLORS: readonly TileColors[] = [TILE_INK, TILE_PAPER, TILE_LIME, TILE_PAPER, TILE_LIME, TILE_INK];
+
+const SUMMARY_PAD = 80;
+const SUMMARY_WIDTH = SIZE - 2 * SUMMARY_PAD;
+const SUMMARY_GAP = 32;
+const TILE_GAP = 18;
+const TILE_PAD = 26;
+/** The sizes of the big text of a tile, largest first: on one line, and on two. */
+const TILE_ONE_LINE = [96, 72, 56, 52, 44] as const;
+const TILE_TWO_LINES = [56, 52, 44, 36, 30] as const;
+
+function tile(measure: Measure, words: SummaryWords["tiles"][number], colors: TileColors, width: number, height: number): Block {
+  const maxWidth = width - 2 * TILE_PAD;
+  const room = height - 2 * TILE_PAD;
+  const label = text(measure, words.label, { font: body(22, 600), fill: colors.sub, maxWidth, maxLines: 1, spacing: 0.04 });
+  const small = text(measure, words.small, { font: body(22), fill: colors.sub, maxWidth, maxLines: 2 });
+  const bigStyle = { font: { family: "heading", weight: 700 }, fill: colors.big, maxWidth, lineHeight: 1 } as const;
+  // On one line when that leaves the text large enough, else on two.
+  const oneLine = words.big.split(/\s+/).length < 3 && textWidth(measure, words.big, heading(TILE_ONE_LINE.at(-1) ?? 0)) <= maxWidth;
+  const big = oneLine
+    ? fit(measure, words.big, { ...bigStyle, sizes: TILE_ONE_LINE, maxLines: 1 })
+    : fit(measure, words.big, { ...bigStyle, sizes: TILE_TWO_LINES, maxLines: 2, maxHeight: room - label.height - small.height - 2 * 8 });
+  return boxed(within(spread([label, big, small], room), maxWidth, room), {
+    width,
+    padX: TILE_PAD,
+    padY: TILE_PAD,
+    fill: colors.ground,
+    radii: 24,
+  });
+}
+
+/** The tiles in one row of up to three, or in two rows. The tiles of a row share its width. */
+function tiles(measure: Measure, words: SummaryWords["tiles"], height: number): Block {
+  const firstRow = words.length <= 3 ? words.length : Math.ceil(words.length / 2);
+  const rows = [words.slice(0, firstRow), words.slice(firstRow)].filter((tilesOfRow) => tilesOfRow.length > 0);
+  const rowHeight = (height - TILE_GAP * (rows.length - 1)) / Math.max(1, rows.length);
+  let index = 0;
+  return column(
+    rows.map((tilesOfRow) => {
+      const width = (SUMMARY_WIDTH - TILE_GAP * (tilesOfRow.length - 1)) / tilesOfRow.length;
+      return row(
+        tilesOfRow.map((one) => {
+          const colors = TILE_COLORS[index % TILE_COLORS.length] ?? TILE_INK;
+          index += 1;
+          return tile(measure, one, colors, width, rowHeight);
+        }),
+        TILE_GAP,
+        "start",
+      );
+    }),
+    TILE_GAP,
+  );
+}
+
+function summary(measure: Measure, words: SummaryWords): Scene {
+  const theme = CORAL;
+  const top = column(
+    [
+      text(measure, words.eyebrow, { font: body(26, 600), fill: theme.sub, maxWidth: SUMMARY_WIDTH, maxLines: 1, spacing: 0.08 }),
+      fit(measure, words.title, {
+        font: heading(0),
+        sizes: [104, 88, 72, 60],
+        fill: theme.text,
+        maxWidth: SUMMARY_WIDTH,
+        maxLines: 2,
+        lineHeight: 0.95,
+      }),
+    ],
+    8,
+  );
+  const foot = footer(measure, theme, words.footnote, words.credit, SUMMARY_WIDTH);
+  const height = SUMMARY_WIDTH - top.height - foot.height - 2 * SUMMARY_GAP;
+  return scene(words.key, theme, SUMMARY_PAD, [top, tiles(measure, words.tiles, height), foot]);
+}
+
+/** The scene of one card, or of the summary. */
+export function cardScene(words: CardWords | SummaryWords, context: SceneContext, measure: Measure): Scene {
+  switch (words.key) {
+    case "year-in-numbers":
+      return yearInNumbers(measure, words, context);
+    case "busiest-month":
+      return busiestMonth(measure, words, context);
+    case "top-builders":
+      return topBuilders(measure, words, context);
+    case "vintage":
+      return vintage(measure, words, context);
+    case "most-complex":
+      return mostComplex(measure, words, context);
+    case "naming-style":
+      return namingStyle(measure, words, context);
+    case "summary":
+    default:
+      return summary(measure, words);
+  }
+}
