@@ -16,9 +16,42 @@ const FONTS: readonly Font[] = [
   { family: "body", size: 26, weight: 600 },
 ];
 
-/** Loads the page's own font files, so that text is measured and drawn with them and not with a stand-in. */
+/** A text whose width differs between the page's fonts and the browser's stand-ins. */
+const SAMPLE = "SDR WRAPPED 2026 Wavy Tower 148";
+/** How long to wait between two tries, and for how long in all, in milliseconds. */
+const RETRY = 50;
+const MOST_WAIT = 10_000;
+
+function pause(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, RETRY));
+}
+
+/** True when a canvas measures the font with its own file, not with the stand-in after it in the list. */
+function inUse(pen: CanvasRenderingContext2D, font: Font): boolean {
+  const css = fontCss(font);
+  pen.font = css;
+  const own = pen.measureText(SAMPLE).width;
+  // The same font with the page's own family taken off the front of the list.
+  pen.font = css.replace(/^(\d+ \d+px )("[^"]+"|[^,]+),\s*/, "$1");
+  return own !== pen.measureText(SAMPLE).width;
+}
+
+/**
+ * Loads the page's own font files, so that text is measured and drawn with them and not with a stand-in.
+ *
+ * Two things can make the browser answer too soon. Before the style sheet that names the fonts is in
+ * use, `document.fonts.load` finds no font and resolves at once. And WebKit can go on measuring a canvas
+ * with the stand-in for a moment after a font has loaded. So this tries again until every font is found
+ * and a canvas measures with it. After ten seconds it gives up, and the cards use the stand-in.
+ */
 export async function loadFonts(): Promise<void> {
-  await Promise.all(FONTS.map((font) => document.fonts.load(fontCss(font))));
+  const pen = context(document.createElement("canvas"));
+  const until = performance.now() + MOST_WAIT;
+  while (performance.now() < until) {
+    const found = await Promise.all(FONTS.map((font) => document.fonts.load(fontCss(font))));
+    if (found.every((faces) => faces.length > 0) && FONTS.every((font) => inUse(pen, font))) return;
+    await pause();
+  }
 }
 
 function context(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
