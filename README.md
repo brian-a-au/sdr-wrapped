@@ -4,7 +4,7 @@ Turn the Adobe Analytics (AA) or Customer Journey Analytics (CJA) SDR snapshots 
 
 sdr-wrapped is a static web page. You drop files on it, and it reads them in your browser tab. Nothing is uploaded, and nothing is kept after you reload.
 
-**Status:** early. The page reads your files, shows up to eight cards and a summary as images, and saves them as PNG files. You choose the year, the name on the cards and which names are shown.
+**Status:** early. The page reads your files, shows up to eight cards and a summary as images, and saves them as PNG files. You choose the year, the name on the cards and which names are shown. It has been tried on real aa_auto_sdr and sdr-grader files, on the owner's computer only.
 
 ## What it reads
 
