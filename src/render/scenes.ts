@@ -1,6 +1,6 @@
 /**
  * The scene of each card: where every word and shape goes on the 1080 by 1080 image. The
- * sizes, gaps and colors are the mockup's.
+ * sizes, gaps and colors follow design direction 2.
  *
  * A scene takes the words of a card as they are. It works out no number and chooses no word,
  * so the image says what the text of the card says. Text that is too long for its place is
