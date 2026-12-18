@@ -5,17 +5,33 @@
 import "./styles.css";
 import { droppedFiles } from "./page/dropped.ts";
 import { sampleSources } from "./page/sample.ts";
+import { saveAll } from "./page/cards-view.ts";
 import { element, showLoaded, showStatus } from "./page/view.ts";
 import { buildModel } from "./read/build-model.ts";
 import type { FileReading } from "./read/model.ts";
 import { type FileSource, readSources } from "./read/read-all.ts";
+import { loadFonts } from "./render/canvas.ts";
 
 const dropZone = element("drop-zone");
 const fileInput = element("file-input");
-const buttons = [element("choose-files"), element("try-sample-cja"), element("try-sample-aa"), element("start-over")];
+const buttons = [
+  element("choose-files"),
+  element("try-sample-cja"),
+  element("try-sample-aa"),
+  element("start-over"),
+  element("download-all"),
+];
+
+/**
+ * The card images are laid out with the page's own fonts, so the fonts are fetched as the page
+ * opens. If one does not load, the cards are still drawn, with the browser's stand-in font.
+ */
+const fonts = loadFonts().catch(() => {});
 
 /** Every file read since the page loaded or since "Start over". */
 let held: FileReading[] = [];
+/** True while the page holds its own sample data and nothing else. */
+let onlySample = false;
 let busy = false;
 
 function setBusy(value: boolean): void {
@@ -24,7 +40,7 @@ function setBusy(value: boolean): void {
 }
 
 /** Reads the files and adds them to the ones the page holds. */
-async function add(getSources: () => Promise<FileSource[]>, replace = false): Promise<void> {
+async function add(getSources: () => Promise<FileSource[]>, sample = false): Promise<void> {
   if (busy) return;
   setBusy(true);
   try {
@@ -34,10 +50,15 @@ async function add(getSources: () => Promise<FileSource[]>, replace = false): Pr
       showStatus("No files were found in what you dropped.");
       return;
     }
-    if (replace) held = [];
-    held = [...held, ...(await readSources(sources, held.length))];
+    // A sample takes the place of what was loaded. A file of the person's own that is read on top of it makes the data theirs.
+    if (sample) held = [];
+    const added = await readSources(sources, held.length);
+    if (sample) onlySample = true;
+    else if (added.some((file) => file.status === "read")) onlySample = false;
+    held = [...held, ...added];
     const loaded = buildModel(held);
-    showLoaded(loaded);
+    await fonts;
+    showLoaded(loaded, onlySample);
     const read = loaded.files.filter((file) => file.status === "read").length;
     showStatus(
       loaded.ok
@@ -64,8 +85,19 @@ fileInput.addEventListener("change", () => {
 element("try-sample-cja").addEventListener("click", () => void add(() => sampleSources("cja"), true));
 element("try-sample-aa").addEventListener("click", () => void add(() => sampleSources("aa"), true));
 
+element("download-all").addEventListener("click", () => {
+  if (busy) return;
+  setBusy(true);
+  showStatus("Making the images.");
+  saveAll()
+    .then((count) => showStatus(`Done. ${count.toLocaleString("en-US")} ${count === 1 ? "image" : "images"} saved in one file.`))
+    .catch(() => showStatus("The images could not be made. Reload the page and try again."))
+    .finally(() => setBusy(false));
+});
+
 element("start-over").addEventListener("click", () => {
   held = [];
+  onlySample = false;
   showLoaded(null);
   showStatus("");
 });

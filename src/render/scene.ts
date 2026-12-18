@@ -1,0 +1,129 @@
+/**
+ * A card image as a scene: a ground color and a list of shapes and lines of text, each at its
+ * place. The page draws a scene twice: as SVG to show it, and on a canvas to make the PNG.
+ * Both draw the same list, so the image that is downloaded is the image that was shown.
+ */
+
+/** Every image is a square of this many pixels, which LinkedIn and Slack both show well. */
+export const SIZE = 1080;
+
+/** The mockup's colors. */
+export const COLORS = {
+  ink: "#121826",
+  paper: "#F4F1EA",
+  lime: "#C6F24E",
+  coral: "#FF6B4A",
+  /** Small text on ink. */
+  onInk: "#C9C3B4",
+  /** Small text on paper. */
+  onPaper: "#4A5060",
+  /** Body text on paper. */
+  softOnPaper: "#3A4256",
+  /** Small text on lime. */
+  onLime: "#2E3648",
+  /** Small text on coral. */
+  onCoral: "#2A1A16",
+  /** A thin line, or an empty track, on ink. */
+  ruleOnInk: "#2E3648",
+  /** The border of a chip on ink. */
+  chipOnInk: "#4A5468",
+  /** A bar of the chart that is not the busiest month. */
+  bar: "#C9C3B4",
+  /** A plain chip on paper. */
+  chip: "#E6E1D4",
+  /** An empty track on lime: ink at 15%. */
+  trackOnLime: "rgba(18,24,38,0.15)",
+} as const;
+
+export type FontFamily = "heading" | "body" | "mono";
+
+export interface Font {
+  family: FontFamily;
+  /** In pixels of the image. */
+  size: number;
+  weight: 400 | 600 | 700;
+}
+
+/**
+ * The fonts as CSS writes them. Space Grotesk and Inter are the page's own files. The
+ * monospace font is the one the computer has, since the page ships none and fetches none.
+ */
+export const FONT_FAMILIES: Readonly<Record<FontFamily, string>> = {
+  heading: '"Space Grotesk", sans-serif',
+  body: "Inter, system-ui, sans-serif",
+  mono: 'ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace',
+};
+
+/** How far each font reaches above and below the baseline, as a share of its size. */
+export const FONT_METRICS: Readonly<Record<FontFamily, { ascent: number; descent: number }>> = {
+  heading: { ascent: 0.984, descent: 0.292 },
+  body: { ascent: 0.969, descent: 0.242 },
+  mono: { ascent: 0.93, descent: 0.236 },
+};
+
+/** A font in the short form that a canvas and `document.fonts` take. */
+export function fontCss(font: Font): string {
+  return `${font.weight} ${font.size}px ${FONT_FAMILIES[font.family]}`;
+}
+
+/** One line of text. `x` is its left end and `y` its baseline. */
+export interface TextItem {
+  kind: "text";
+  text: string;
+  x: number;
+  y: number;
+  font: Font;
+  fill: string;
+  /** Extra space between letters, in pixels. */
+  spacing: number;
+}
+
+/** A filled or outlined shape, as an SVG path, with the box it fills. */
+export interface ShapeItem {
+  kind: "shape";
+  d: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  fill: string | null;
+  stroke: string | null;
+  strokeWidth: number;
+}
+
+export type Item = TextItem | ShapeItem;
+
+export interface Scene {
+  /** Which card this is, e.g., "busiest-month". */
+  key: string;
+  background: string;
+  /** In the order they are drawn: a later item is on top. */
+  items: Item[];
+}
+
+/** The width of a text in a font, without extra space between letters. The browser measures; tests use a stand-in. */
+export type Measure = (text: string, font: Font) => number;
+
+/** Rounds to a hundredth of a pixel, so a scene has no long tails of digits. */
+export function round(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+/** The corner radii of a rectangle: one for all, or top left, top right, bottom right, bottom left. */
+export type Radii = number | readonly [number, number, number, number];
+
+/** A rectangle with round corners as an SVG path. No corner is rounder than the rectangle allows. */
+export function roundedRect(x: number, y: number, width: number, height: number, radii: Radii = 0): string {
+  const most = Math.min(width, height) / 2;
+  const fitted = (radius: number) => round(Math.max(0, Math.min(radius, most)));
+  const [topLeft, topRight, bottomRight, bottomLeft] = typeof radii === "number" ? [radii, radii, radii, radii] : radii;
+  const [left, top, right, bottom] = [round(x), round(y), round(x + width), round(y + height)];
+  const corner = (radius: number, toX: number, toY: number) =>
+    radius === 0 ? "" : ` A${radius} ${radius} 0 0 1 ${round(toX)} ${round(toY)}`;
+  return (
+    `M${round(left + fitted(topLeft))} ${top} L${round(right - fitted(topRight))} ${top}${corner(fitted(topRight), right, top + fitted(topRight))}` +
+    ` L${right} ${round(bottom - fitted(bottomRight))}${corner(fitted(bottomRight), right - fitted(bottomRight), bottom)}` +
+    ` L${round(left + fitted(bottomLeft))} ${bottom}${corner(fitted(bottomLeft), left, bottom - fitted(bottomLeft))}` +
+    ` L${left} ${round(top + fitted(topLeft))}${corner(fitted(topLeft), left + fitted(topLeft), top)} Z`
+  );
+}

@@ -21,7 +21,8 @@ interface Budget {
 }
 
 const BUDGETS: Budget[] = [
-  { what: "Script", matches: (file) => file.endsWith(".js"), measure: "gzip", limit: 15 * KB },
+  // The script lays out and draws the card images, and writes the PNG and zip files, with no library.
+  { what: "Script", matches: (file) => file.endsWith(".js"), measure: "gzip", limit: 25 * KB },
   { what: "Styles", matches: (file) => file.endsWith(".css"), measure: "gzip", limit: 4 * KB },
   { what: "Page", matches: (file) => file.endsWith(".html"), measure: "gzip", limit: 4 * KB },
   { what: "Fonts", matches: (file) => file.endsWith(".woff2"), measure: "raw", limit: 80 * KB },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardsNote, chipsFor, fileRows, formatDay, summaryLine } from "../../src/page/describe.ts";
+import { cardsNote, chipsFor, imageName, fileRows, formatDay, summaryLine } from "../../src/page/describe.ts";
 import { buildModel } from "../../src/read/build-model.ts";
 import type { Loaded, Model } from "../../src/read/model.ts";
 import { readFile } from "../../src/read/read-file.ts";
@@ -167,7 +167,15 @@ describe("summaryLine", () => {
 
 describe("cardsNote", () => {
   it("says how many cards there are, and for which year", () => {
-    expect(cardsNote(6, 2026)).toBe("6 cards for 2026, as plain text for now.");
-    expect(cardsNote(1, 2025)).toBe("1 card for 2025, as plain text for now.");
+    expect(cardsNote(6, 2026)).toBe("6 cards and a summary for 2026. Each is a 1080 by 1080 image.");
+    expect(cardsNote(1, 2025)).toBe("1 card and a summary for 2025. Each is a 1080 by 1080 image.");
+  });
+});
+
+describe("imageName", () => {
+  it("names a file by the year and the card, with the cards in order", () => {
+    expect(imageName(2026, "year-in-numbers", 0)).toBe("sdr-wrapped-2026-1-year-in-numbers.png");
+    expect(imageName(2026, "naming-style", 4)).toBe("sdr-wrapped-2026-5-naming-style.png");
+    expect(imageName(2025, "summary", 5)).toBe("sdr-wrapped-2025-summary.png");
   });
 });

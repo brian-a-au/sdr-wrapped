@@ -21,7 +21,7 @@ test("the sample data shows the six cards, with the mockup's words", async ({ pa
   await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
 
   await expect(page.getByRole("heading", { level: 2, name: "Your cards" })).toBeVisible();
-  await expect(page.locator("#cards-note")).toHaveText(`6 cards for ${cja.year}, as plain text for now.`);
+  await expect(page.locator("#cards-note")).toHaveText(`6 cards and a summary for ${cja.year}. Each is a 1080 by 1080 image.`);
   expect(await cardNames(page)).toEqual([
     "Your year in numbers",
     "Busiest month",
@@ -29,6 +29,7 @@ test("the sample data shows the six cards, with the mockup's words", async ({ pa
     "Vintage award",
     "Most complex",
     "Your naming style",
+    "Summary",
   ]);
 
   expect(await linesOf(page, "Your year in numbers")).toEqual([
@@ -94,7 +95,7 @@ test("the sample data shows the six cards, with the mockup's words", async ({ pa
 test("the cards show no ID and no owner name", async ({ page }) => {
   await page.goto("./");
   await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
-  await expect(page.locator("#card-list article")).toHaveCount(6);
+  await expect(page.locator("#card-list article")).toHaveCount(7);
   const body = page.locator("body");
   await expect(body).not.toContainText(cja.implementation.id);
   for (const builder of cja.builders) await expect(body).not.toContainText(builder.name);
@@ -107,8 +108,15 @@ test("an AA year shows five cards, with counts from segments and no owner number
     Array.from({ length: 12 }, (_, month) => fixture("aa", `aa-snapshot-2026-${String(month + 1).padStart(2, "0")}.json`)),
   );
 
-  await expect(page.locator("#cards-note")).toHaveText(`5 cards for ${aa.year}, as plain text for now.`);
-  expect(await cardNames(page)).toEqual(["Your year in numbers", "Busiest month", "Top builders", "Vintage award", "Your naming style"]);
+  await expect(page.locator("#cards-note")).toHaveText(`5 cards and a summary for ${aa.year}. Each is a 1080 by 1080 image.`);
+  expect(await cardNames(page)).toEqual([
+    "Your year in numbers",
+    "Busiest month",
+    "Top builders",
+    "Vintage award",
+    "Your naming style",
+    "Summary",
+  ]);
 
   const numbers = await linesOf(page, "Your year in numbers");
   expect(numbers[0]).toBe(`${aa.segments.created} segments created`);
@@ -127,7 +135,7 @@ test("an AA year shows five cards, with counts from segments and no owner number
 test("one snapshot is enough for the cards, with no change since January", async ({ page }) => {
   await page.goto("./");
   await chooseFiles(page, [fixture("cja", "cja-sdr-2026-12.json")]);
-  await expect(page.locator("#card-list article")).toHaveCount(6);
+  await expect(page.locator("#card-list article")).toHaveCount(7);
   expect(await linesOf(page, "Your year in numbers")).toEqual([
     `${cja.built.created} segments and calculated metrics created`,
     `${cja.built.edited} edits to the ones you already had`,
@@ -143,7 +151,7 @@ test("there are no cards for grades alone, for a mixed set, or after Start over"
   await expect(page.locator("article")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
-  await expect(page.locator("#card-list article")).toHaveCount(6);
+  await expect(page.locator("#card-list article")).toHaveCount(7);
 
   await chooseFiles(page, [fixture("aa", "aa-snapshot-2026-01.json")]);
   await expect(page.locator("#problem")).toBeVisible();
@@ -151,7 +159,7 @@ test("there are no cards for grades alone, for a mixed set, or after Start over"
   await expect(page.locator("article")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
-  await expect(page.locator("#card-list article")).toHaveCount(6);
+  await expect(page.locator("#card-list article")).toHaveCount(7);
   await page.getByRole("button", { name: "Start over" }).click();
   await expect(page.locator("article")).toHaveCount(0);
 });
@@ -184,6 +192,6 @@ test("the cards fit a narrow screen with no sideways scroll", async ({ page }) =
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("./");
   await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
-  await expect(page.locator("#card-list article")).toHaveCount(6);
+  await expect(page.locator("#card-list article")).toHaveCount(7);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });

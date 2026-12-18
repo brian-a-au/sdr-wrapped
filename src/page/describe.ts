@@ -2,6 +2,7 @@
  * The words the page shows for what it read. These are plain functions with no DOM, so unit
  * tests can check every word. Nothing here shows an ID.
  */
+import { SIZE } from "../render/scene.ts";
 import type { FileReading, Grade, Model, Snapshot } from "../read/model.ts";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -110,5 +111,13 @@ export function summaryLine(files: readonly FileReading[]): string {
 
 /** The line under "Your cards". */
 export function cardsNote(cards: number, year: number): string {
-  return `${cards} ${cards === 1 ? "card" : "cards"} for ${year}, as plain text for now.`;
+  return `${cards} ${cards === 1 ? "card" : "cards"} and a summary for ${year}. Each is a ${SIZE} by ${SIZE} image.`;
+}
+
+/**
+ * The file name of a card's image, e.g., "sdr-wrapped-2026-2-busiest-month.png". It holds the
+ * year and the card, and nothing from the files: no name and no ID of the implementation.
+ */
+export function imageName(year: number, key: string, index: number): string {
+  return key === "summary" ? `sdr-wrapped-${year}-summary.png` : `sdr-wrapped-${year}-${index + 1}-${key}.png`;
 }

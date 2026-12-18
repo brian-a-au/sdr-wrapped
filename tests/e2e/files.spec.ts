@@ -122,6 +122,8 @@ test("text from a file is shown as text, never run as HTML", async ({ page }) =>
   await expect(page.locator("#chips > *").nth(1)).toHaveText(markup);
   await expect(page.locator("#files .file-name").first()).toHaveText(name);
   await expect(page.locator("#files .file-name").last()).toHaveText("<i>bad</i>.json");
-  await expect(page.locator("#loaded").locator("img, script, svg, i, b")).toHaveCount(0);
+  await expect(page.locator("#loaded").locator("img, script, i, b")).toHaveCount(0);
+  // The only drawings are the card images the page makes itself.
+  await expect(page.locator("#loaded svg:not(.card-image)")).toHaveCount(0);
   await expect(page).toHaveTitle("sdr-wrapped");
 });

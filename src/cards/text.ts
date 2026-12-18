@@ -17,8 +17,86 @@ import type { DatedFamily } from "./year-view.ts";
 
 export type CardKey = "year-in-numbers" | "busiest-month" | "top-builders" | "vintage" | "most-complex" | "naming-style";
 
+/** A big number or word, and the small text that says what it is. */
+export interface Row {
+  big: string;
+  label: string;
+}
+
+interface Common<K extends CardKey | "summary"> {
+  key: K;
+  /** The card's name on the page. */
+  name: string;
+  /** The small line that says what was counted. */
+  footnote: string;
+}
+
+export interface YearInNumbersWords extends Common<"year-in-numbers"> {
+  title: string;
+  rows: Row[];
+}
+
+export interface BusiestMonthWords extends Common<"busiest-month"> {
+  lead: string;
+  month: string;
+  detail: string;
+  /** The chart in one sentence, for people who cannot see it. */
+  chartLabel: string;
+  /** One bar for each month. `top` marks the busiest month. */
+  bars: Array<{ letter: string; short: string; value: number; top: boolean }>;
+}
+
+export interface TopBuildersWords extends Common<"top-builders"> {
+  title: string;
+  lead: string;
+  /** `share` is this builder's count as a share of the first builder's, from 0 to 1. */
+  rows: Array<{ rank: string; builder: string; count: string; share: number }>;
+}
+
+export interface VintageWords extends Common<"vintage"> {
+  lead: string;
+  kind: string;
+  /** The component's name. Null when the file has none. */
+  component: string | null;
+  year: string;
+  detail: string;
+}
+
+export interface MostComplexWords extends Common<"most-complex"> {
+  lead: string;
+  component: string | null;
+  kind: string;
+  score: string;
+  outOf: string;
+  /** The score as a share of the highest score, from 0 to 1. */
+  share: number;
+  chips: string[];
+}
+
+export interface NamingStyleWords extends Common<"naming-style"> {
+  lead: string;
+  label: string;
+  blurb: string;
+  /** One made-up name for each style in use. A real component name is never shown here. */
+  examples: Array<{ style: NamingStyle; text: string }>;
+  stats: Row[];
+}
+
+export type CardWords = YearInNumbersWords | BusiestMonthWords | TopBuildersWords | VintageWords | MostComplexWords | NamingStyleWords;
+
+/** The summary: one tile for each of up to six cards, on one image. */
+export interface SummaryWords extends Common<"summary"> {
+  eyebrow: string;
+  /** The name of the implementation. The image shows it with the year after it. */
+  title: string;
+  year: string;
+  tiles: Array<{ label: string; big: string; small: string }>;
+  /** Where the image came from, with the page's address. */
+  credit: string;
+}
+
 export interface CardText {
-  key: CardKey;
+  key: CardKey | "summary";
   /** The card's name on the page. */
   name: string;
   /** The words on the card, top to bottom. */
@@ -31,6 +109,11 @@ export interface TextOptions {
   /** Show owner names on the top builders card. Off unless the person turns it on. */
   showNames?: boolean;
 }
+
+/** The line at the foot of every card. */
+export const CREDIT = "Made with sdr-wrapped";
+/** Where the page will live once it is public. The summary card shows it as text. Nothing is fetched from it. */
+const PAGE_ADDRESS = "brian-a-au.github.io/sdr-wrapped";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const NUMBER_WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
@@ -65,19 +148,19 @@ function longDay(iso: string): string {
   return `${MONTHS[Number(iso.slice(5, 7)) - 1] ?? ""} ${Number(iso.slice(8, 10))}, ${iso.slice(0, 4)}`;
 }
 
-function yearInNumbersText(card: YearInNumbersCard): CardText {
-  const lines = [
-    `${number(card.created)} ${families(card.counted, card.created)} created`,
-    card.edited === 1 ? "1 edit to one you already had" : `${number(card.edited)} edits to the ones you already had`,
+function yearInNumbersWords(card: YearInNumbersCard): YearInNumbersWords {
+  const rows: Row[] = [
+    { big: number(card.created), label: `${families(card.counted, card.created)} created` },
+    { big: number(card.edited), label: card.edited === 1 ? "edit to one you already had" : "edits to the ones you already had" },
   ];
   if (card.change) {
     // The change compares snapshots by count, so it has both families even when only one has dates.
     const { count, sinceMonth } = card.change;
     const month = MONTHS[sinceMonth] ?? "";
     const things = families(BOTH, Math.abs(count));
-    if (count > 0) lines.push(`+${number(count)} more ${things} than in ${month}`);
-    else if (count < 0) lines.push(`${number(-count)} fewer ${things} than in ${month}`);
-    else lines.push(`The same number of ${families(BOTH)} as in ${month}`);
+    if (count > 0) rows.push({ big: `+${number(count)}`, label: `more ${things} than in ${month}` });
+    else if (count < 0) rows.push({ big: number(-count), label: `fewer ${things} than in ${month}` });
+    else rows.push({ big: "+0", label: `${families(BOTH)}, the same number as in ${month}` });
   }
   // A year with no snapshot of its own is read from the first snapshot taken after it.
   const snapshots =
@@ -86,44 +169,56 @@ function yearInNumbersText(card: YearInNumbersCard): CardText {
     card.counted.length === BOTH.length
       ? `${capital(families(BOTH))}, ${snapshots}.`
       : `Created and edited count ${families(card.counted)} only. ${capital(snapshots)}.`;
-  return { key: "year-in-numbers", name: "Your year in numbers", lines, footnote };
+  return { key: "year-in-numbers", name: "Your year in numbers", title: "Your year in numbers", rows, footnote };
 }
 
-function busiestMonthText(card: BusiestMonthCard): CardText {
+function createsAndEdits(count: number): string {
+  return count === 1 ? "1 create or edit" : `${number(count)} creates and edits`;
+}
+
+function busiestMonthWords(card: BusiestMonthCard): BusiestMonthWords {
   const at = (month: number) => `${MONTHS[month] ?? ""} at ${number(card.months[month] ?? 0)}`;
-  const most = card.months[card.busiest] ?? 0;
   const lowest = card.quietest === card.busiest ? "" : `, lowest in ${at(card.quietest)}`;
   return {
     key: "busiest-month",
     name: "Busiest month",
-    lines: [
-      "Your busiest month was",
-      MONTHS[card.busiest] ?? "",
-      `${most === 1 ? "1 create or edit" : `${number(most)} creates and edits`}. Something was launching.`,
-      `Creates and edits by month: highest in ${at(card.busiest)}${lowest}.`,
-      card.months.map((count, month) => `${(MONTHS[month] ?? "").slice(0, 3)} ${number(count)}`).join(", "),
-    ],
+    lead: "Your busiest month was",
+    month: MONTHS[card.busiest] ?? "",
+    detail: `${createsAndEdits(card.months[card.busiest] ?? 0)}. Something was launching.`,
+    chartLabel: `Creates and edits by month: highest in ${at(card.busiest)}${lowest}.`,
+    bars: card.months.map((value, month) => {
+      const name = MONTHS[month] ?? "";
+      return { letter: name.charAt(0), short: name.slice(0, 3), value, top: month === card.busiest };
+    }),
     footnote: `${capital(families(card.counted))}, by created and modified dates.`,
   };
 }
 
-function topBuildersText(card: TopBuildersCard, options: TextOptions): CardText {
-  // An AA owner is a number, and an ID never goes on a card.
+/** "Builder 1", or the owner's name when names are on. An AA owner is a number, and an ID never goes on a card. */
+function builderName(card: TopBuildersCard, index: number, options: TextOptions): string {
+  const owner = card.builders[index]?.owner;
+  return options.showNames === true && card.ownersAreNames && owner !== undefined ? owner : `Builder ${index + 1}`;
+}
+
+function topBuildersWords(card: TopBuildersCard, options: TextOptions): TopBuildersWords {
   const named = options.showNames === true && card.ownersAreNames;
+  const most = card.builders[0]?.created ?? 0;
   return {
     key: "top-builders",
     name: "Top builders",
-    lines: [
-      card.builders.length === 1 ? "The person who made the most this year." : "The people who made the most this year.",
-      ...card.builders.map(
-        (builder, index) => `${index + 1}. ${named ? builder.owner : `Builder ${index + 1}`}, ${number(builder.created)} created`,
-      ),
-    ],
+    title: "Top builders",
+    lead: card.builders.length === 1 ? "The person who made the most this year." : "The people who made the most this year.",
+    rows: card.builders.map((builder, index) => ({
+      rank: String(index + 1),
+      builder: builderName(card, index, options),
+      count: `${number(builder.created)} created`,
+      share: most === 0 ? 0 : builder.created / most,
+    })),
     footnote: `${capital(families(card.counted))} by owner.${named ? "" : " Names hidden."}`,
   };
 }
 
-function vintageText(card: VintageCard): CardText {
+function vintageWords(card: VintageCard): VintageWords {
   const day = longDay(card.lastChanged);
   const since = card.neverEdited ? `Created ${day}, and not changed since.` : `Last changed ${day}.`;
   const years =
@@ -131,18 +226,17 @@ function vintageText(card: VintageCard): CardText {
   return {
     key: "vintage",
     name: "Vintage award",
-    lines: [
-      "The vintage award goes to",
-      familyLabel(card.family),
-      ...(card.name === null ? [] : [card.name]),
-      card.lastChanged.slice(0, 4),
-      `${since}${years}`,
-    ],
+    lead: "The vintage award goes to",
+    kind: familyLabel(card.family),
+    component: card.name,
+    year: card.lastChanged.slice(0, 4),
+    detail: `${since}${years}`,
     footnote: `Oldest ${families(card.counted, 1)} nobody changed this year.`,
   };
 }
 
 const MOST_FUNCTIONS = 4;
+const MAX_SCORE = 100;
 
 /**
  * cja_auto_sdr's name for a function, in the page's sentence case, e.g., "Segment Filter" as
@@ -156,17 +250,23 @@ function functionName(name: string): string {
     .join(" ");
 }
 
-function mostComplexText(card: MostComplexCard): CardText {
-  const lines = [
-    "Your most complex build this year",
-    ...(card.name === null ? [] : [card.name]),
-    familyLabel(card.family),
-    `${Math.round(card.score)} / 100 complexity`,
-  ];
-  lines.push(...card.functionsUsed.slice(0, MOST_FUNCTIONS).map(functionName));
+function mostComplexWords(card: MostComplexCard): MostComplexWords {
+  const chips = card.functionsUsed.slice(0, MOST_FUNCTIONS).map(functionName);
   if (card.metricReferences !== null && card.metricReferences > 0)
-    lines.push(`${number(card.metricReferences)} ${card.metricReferences === 1 ? "metric" : "metrics"}`);
-  return { key: "most-complex", name: "Most complex", lines, footnote: "Highest score created or edited this year, from cja_auto_sdr." };
+    chips.push(`${number(card.metricReferences)} ${card.metricReferences === 1 ? "metric" : "metrics"}`);
+  const score = Math.round(card.score);
+  return {
+    key: "most-complex",
+    name: "Most complex",
+    lead: "Your most complex build this year",
+    component: card.name,
+    kind: familyLabel(card.family),
+    score: String(score),
+    outOf: `/ ${MAX_SCORE} complexity`,
+    share: score / MAX_SCORE,
+    chips,
+    footnote: "Highest score created or edited this year, from cja_auto_sdr.",
+  };
 }
 
 /** "v2", "v2 or final", "v2, final or old". */
@@ -174,17 +274,21 @@ function orList(words: readonly string[]): string {
   return words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} or ${words.at(-1) ?? ""}`;
 }
 
-function versionLine(card: NamingStyleCard): string {
-  const subject = card.versionEndings === 1 ? "1 name ends" : `${number(card.versionEndings)} names end`;
-  return `${subject} in ${card.endingsFound.length === 0 ? "a version word" : orList(card.endingsFound)}`;
+function versionRow(card: NamingStyleCard): Row {
+  const verb = card.versionEndings === 1 ? "name ends" : "names end";
+  return {
+    big: number(card.versionEndings),
+    label: `${verb} in ${card.endingsFound.length === 0 ? "a version word" : orList(card.endingsFound)}`,
+  };
 }
 
 function namingBlurb(card: NamingStyleCard): string {
+  const version = versionRow(card);
   const blurbs: Record<NamingLabel, string> = {
     Librarian: "Described, tagged and easy to find. Everything is on its shelf.",
     Purist: "One style, used almost everywhere. Easy on the eyes.",
     "Chaotic Neutral": `${capital(inWords(card.styles.length))} casing ${card.styles.length === 1 ? "style" : "styles"}, ${inWords(card.separators)} ${card.separators === 1 ? "separator" : "separators"}, and the confidence to use them all.`,
-    "Version Collector": `${versionLine(card)}. Every draft gets to stay.`,
+    "Version Collector": `${version.big} ${version.label}. Every draft gets to stay.`,
     Minimalist: "Few descriptions, and names that speak for themselves.",
     Easygoing: "A little of everything, and nothing to extremes.",
   };
@@ -194,27 +298,141 @@ function namingBlurb(card: NamingStyleCard): string {
 /** The order of the examples on the mockup. */
 const EXAMPLE_ORDER: readonly NamingStyle[] = ["snake", "spaces", "pascal", "kebab"];
 
-function namingStyleText(card: NamingStyleCard): CardText {
-  const lines = ["Your naming style is", card.label, namingBlurb(card)];
-  // The examples are made-up names in the styles in use. Real component names stay off this card.
-  const examples = EXAMPLE_ORDER.filter((style) => card.styles.includes(style)).map((style) => EXAMPLE_OF[style]);
-  if (examples.length > 0) lines.push(examples.join(", "));
-  lines.push(`${card.describedPercent}% have a description`, `${card.taggedPercent}% have a tag`);
-  if (card.versionEndings > 0) lines.push(versionLine(card));
+function namingStyleWords(card: NamingStyleCard): NamingStyleWords {
+  const stats: Row[] = [
+    { big: `${card.describedPercent}%`, label: "have a description" },
+    { big: `${card.taggedPercent}%`, label: "have a tag" },
+  ];
+  if (card.versionEndings > 0) stats.push(versionRow(card));
   const share = NAMING_RULES.librarianShare;
-  const footnote =
-    card.label === "Librarian" ? `Librarians describe and tag ${share}% or more.` : `Room to grow: Librarians describe and tag ${share}%.`;
-  return { key: "naming-style", name: "Your naming style", lines, footnote };
+  return {
+    key: "naming-style",
+    name: "Your naming style",
+    lead: "Your naming style is",
+    label: card.label,
+    blurb: namingBlurb(card),
+    examples: EXAMPLE_ORDER.filter((style) => card.styles.includes(style)).map((style) => ({ style, text: EXAMPLE_OF[style] })),
+    stats,
+    footnote:
+      card.label === "Librarian"
+        ? `Librarians describe and tag ${share}% or more.`
+        : `Room to grow: Librarians describe and tag ${share}%.`,
+  };
 }
 
-/** The words of every card that has its input, in the order of the cards. */
-export function cardTexts(cards: Cards, options: TextOptions = {}): CardText[] {
+/** The words of every card that has its input, in the order of the cards, in the parts an image is drawn from. */
+export function cardWords(cards: Cards, options: TextOptions = {}): CardWords[] {
   return [
-    cards.yearInNumbers && yearInNumbersText(cards.yearInNumbers),
-    cards.busiestMonth && busiestMonthText(cards.busiestMonth),
-    cards.topBuilders && topBuildersText(cards.topBuilders, options),
-    cards.vintage && vintageText(cards.vintage),
-    cards.mostComplex && mostComplexText(cards.mostComplex),
-    cards.namingStyle && namingStyleText(cards.namingStyle),
-  ].filter((text) => text !== null);
+    cards.yearInNumbers && yearInNumbersWords(cards.yearInNumbers),
+    cards.busiestMonth && busiestMonthWords(cards.busiestMonth),
+    cards.topBuilders && topBuildersWords(cards.topBuilders, options),
+    cards.vintage && vintageWords(cards.vintage),
+    cards.mostComplex && mostComplexWords(cards.mostComplex),
+    cards.namingStyle && namingStyleWords(cards.namingStyle),
+  ].filter((words) => words !== null);
+}
+
+export interface SummaryOptions extends TextOptions {
+  /** The name in the title, e.g., the data view's name. */
+  implementationName: string;
+  /** True for the page's own sample data. The summary then says so. */
+  sample: boolean;
+}
+
+const MOST_TILES = 6;
+
+/** The summary of the cards that have their input, or null when there is none. */
+export function summaryWords(cards: Cards, options: SummaryOptions): SummaryWords | null {
+  const tiles: SummaryWords["tiles"] = [];
+  const { yearInNumbers, busiestMonth, topBuilders, namingStyle, vintage, mostComplex } = cards;
+  if (yearInNumbers) {
+    // "calc metrics" is short for the small tile. The card itself spells it out.
+    const one = yearInNumbers.created === 1;
+    const counted =
+      yearInNumbers.counted.length === BOTH.length
+        ? one
+          ? "segment or calc metric"
+          : "segments and calc metrics"
+        : families(yearInNumbers.counted, yearInNumbers.created);
+    tiles.push({ label: "CREATED", big: number(yearInNumbers.created), small: counted });
+  }
+  if (busiestMonth) {
+    tiles.push({
+      label: "BUSIEST MONTH",
+      big: MONTHS[busiestMonth.busiest] ?? "",
+      small: createsAndEdits(busiestMonth.months[busiestMonth.busiest] ?? 0),
+    });
+  }
+  const first = topBuilders?.builders[0];
+  if (topBuilders && first)
+    tiles.push({ label: "TOP BUILDER", big: builderName(topBuilders, 0, options), small: `${number(first.created)} created` });
+  if (namingStyle) tiles.push({ label: "NAMING STYLE", big: namingStyle.label, small: `${namingStyle.describedPercent}% described` });
+  if (vintage) {
+    const years = vintage.fullYears;
+    const small = years === 0 ? "the longest without an edit" : `${number(years)} ${years === 1 ? "year" : "years"} without an edit`;
+    tiles.push({ label: "VINTAGE AWARD", big: `Since ${vintage.lastChanged.slice(0, 4)}`, small });
+  }
+  if (mostComplex) tiles.push({ label: "MOST COMPLEX", big: `${Math.round(mostComplex.score)} / ${MAX_SCORE}`, small: "complexity score" });
+  if (tiles.length === 0) return null;
+
+  const snapshots = yearInNumbers?.snapshots ?? 0;
+  const from = snapshots === 0 ? "" : `From ${number(snapshots)} ${snapshots === 1 ? "snapshot" : "snapshots"}.`;
+  return {
+    key: "summary",
+    name: "Summary",
+    eyebrow: "SDR WRAPPED",
+    title: options.implementationName,
+    year: String(cards.year),
+    tiles: tiles.slice(0, MOST_TILES),
+    footnote: options.sample ? "Sample data." : from,
+    credit: `${CREDIT} · ${PAGE_ADDRESS}`,
+  };
+}
+
+function rowLine(row: Row): string {
+  return `${row.big} ${row.label}`;
+}
+
+/** The words of one card as plain lines, top to bottom, for people who cannot see the image. */
+export function linesOf(words: CardWords | SummaryWords): string[] {
+  switch (words.key) {
+    case "year-in-numbers":
+      return words.rows.map(rowLine);
+    case "busiest-month":
+      return [
+        words.lead,
+        words.month,
+        words.detail,
+        words.chartLabel,
+        words.bars.map((bar) => `${bar.short} ${number(bar.value)}`).join(", "),
+      ];
+    case "top-builders":
+      return [words.lead, ...words.rows.map((row) => `${row.rank}. ${row.builder}, ${row.count}`)];
+    case "vintage":
+      return [words.lead, words.kind, ...(words.component === null ? [] : [words.component]), words.year, words.detail];
+    case "most-complex":
+      return [
+        words.lead,
+        ...(words.component === null ? [] : [words.component]),
+        words.kind,
+        `${words.score} ${words.outOf}`,
+        ...words.chips,
+      ];
+    case "naming-style":
+      return [
+        words.lead,
+        words.label,
+        words.blurb,
+        ...(words.examples.length === 0 ? [] : [words.examples.map((example) => example.text).join(", ")]),
+        ...words.stats.map(rowLine),
+      ];
+    case "summary":
+    default:
+      return [`${words.title}, ${words.year}`, ...words.tiles.map((tile) => `${tile.label}: ${tile.big}, ${tile.small}`)];
+  }
+}
+
+/** The words of every card that has its input, as plain lines. */
+export function cardTexts(cards: Cards, options: TextOptions = {}): CardText[] {
+  return cardWords(cards, options).map((words) => ({ key: words.key, name: words.name, lines: linesOf(words), footnote: words.footnote }));
 }

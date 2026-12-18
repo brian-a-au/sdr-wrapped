@@ -1,0 +1,454 @@
+/**
+ * The card images as scenes: what is drawn and where. The checks here use a stand-in for the
+ * browser's text measuring. The browser tests check the same things with the real fonts.
+ */
+import { describe, expect, it } from "vitest";
+import { buildCards } from "../../src/cards/index.ts";
+import { cardWords, type CardWords, summaryWords, type SummaryWords } from "../../src/cards/text.ts";
+import { textWidth } from "../../src/render/layout.ts";
+import { COLORS, type Scene, type ShapeItem, SIZE, type TextItem } from "../../src/render/scene.ts";
+import { cardScene } from "../../src/render/scenes.ts";
+import { expectedCounts, loadFixtures, modelOf } from "./helpers/fixtures.ts";
+import { measure } from "./helpers/measure.ts";
+
+const { cja, aa } = expectedCounts();
+const YEAR = 2026;
+
+function scenesOf(folder: "cja" | "aa", implementation: string): Scene[] {
+  const cards = buildCards(modelOf(loadFixtures(folder)), YEAR);
+  const summary = summaryWords(cards, { implementationName: implementation, sample: true });
+  const all: Array<CardWords | SummaryWords> = [...cardWords(cards), ...(summary ? [summary] : [])];
+  return all.map((one) => cardScene(one, { year: YEAR, implementation }, measure));
+}
+
+const cjaScenes = scenesOf("cja", cja.implementation.name);
+const aaScenes = scenesOf("aa", aa.implementation.name);
+
+function texts(scene: Scene): TextItem[] {
+  return scene.items.filter((item): item is TextItem => item.kind === "text");
+}
+
+function shapes(scene: Scene): ShapeItem[] {
+  return scene.items.filter((item): item is ShapeItem => item.kind === "shape");
+}
+
+function words(scene: Scene): string {
+  return texts(scene)
+    .map((item) => item.text)
+    .join(" ");
+}
+
+interface Box {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+/** The ink of a line of text, a little smaller than its line box. */
+function boxOf(item: TextItem): Box {
+  return {
+    left: item.x,
+    right: item.x + textWidth(measure, item.text, item.font, item.spacing),
+    top: item.y - item.font.size * 0.7,
+    bottom: item.y + item.font.size * 0.1,
+  };
+}
+
+function overlap(a: Box, b: Box): boolean {
+  return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+}
+
+function luminance(hex: string): number {
+  const channel = (index: number) => {
+    const value = Number.parseInt(hex.slice(1 + index * 2, 3 + index * 2), 16) / 255;
+    return value <= 0.039_28 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(0) + 0.7152 * channel(1) + 0.0722 * channel(2);
+}
+
+function contrast(a: string, b: string): number {
+  const [light, dark] = [luminance(a), luminance(b)].toSorted((x, y) => y - x);
+  return ((light ?? 0) + 0.05) / ((dark ?? 0) + 0.05);
+}
+
+/** The color under a text: the last solid shape drawn before it that holds its start, else the ground. */
+function groundOf(scene: Scene, item: TextItem): string {
+  const before = scene.items.slice(0, scene.items.indexOf(item));
+  const y = item.y - item.font.size * 0.3;
+  const under = before.findLast(
+    (shape): shape is ShapeItem =>
+      shape.kind === "shape" &&
+      shape.fill?.startsWith("#") === true &&
+      shape.x <= item.x &&
+      item.x <= shape.x + shape.width &&
+      shape.y <= y &&
+      y <= shape.y + shape.height,
+  );
+  return under?.fill ?? scene.background;
+}
+
+/** Everything a scene must hold to, whatever is on it. */
+function checkScene(scene: Scene): void {
+  // The summary has a padding of 80, and the cards one of 88.
+  const edge = scene.key === "summary" ? 79 : 87;
+  for (const item of texts(scene)) {
+    const box = boxOf(item);
+    expect(item.text.trim(), "no empty text").not.toBe("");
+    expect(box.left, `left of "${item.text}"`).toBeGreaterThanOrEqual(edge);
+    expect(box.right, `right of "${item.text}"`).toBeLessThanOrEqual(SIZE - edge);
+    expect(box.top, `top of "${item.text}"`).toBeGreaterThanOrEqual(edge);
+    expect(box.bottom, `bottom of "${item.text}"`).toBeLessThanOrEqual(SIZE - edge);
+    expect(item.font.size, `size of "${item.text}"`).toBeGreaterThanOrEqual(20);
+    expect(contrast(item.fill, groundOf(scene, item)), `contrast of "${item.text}"`).toBeGreaterThanOrEqual(4.5);
+  }
+  for (const shape of shapes(scene)) {
+    expect(shape.x).toBeGreaterThanOrEqual(edge);
+    expect(shape.x + shape.width).toBeLessThanOrEqual(SIZE - edge);
+    expect(shape.y).toBeGreaterThanOrEqual(edge);
+    expect(shape.y + shape.height).toBeLessThanOrEqual(SIZE - edge);
+    expect(shape.d).not.toContain("NaN");
+  }
+  const boxes = texts(scene).map((item) => [item.text, boxOf(item)] as const);
+  for (const [index, [text, box]] of boxes.entries()) {
+    for (const [otherText, other] of boxes.slice(index + 1)) {
+      expect(overlap(box, other), `"${text}" and "${otherText}" overlap`).toBe(false);
+    }
+  }
+}
+
+describe("the scenes of the CJA year", () => {
+  it("are the six cards and the summary, each on its own ground", () => {
+    expect(cjaScenes.map((scene) => [scene.key, scene.background])).toEqual([
+      ["year-in-numbers", COLORS.ink],
+      ["busiest-month", COLORS.paper],
+      ["top-builders", COLORS.lime],
+      ["vintage", COLORS.coral],
+      ["most-complex", COLORS.ink],
+      ["naming-style", COLORS.paper],
+      ["summary", COLORS.coral],
+    ]);
+  });
+
+  it("keep every text inside the image, apart from the others, and easy to read", () => {
+    for (const scene of cjaScenes) checkScene(scene);
+  });
+
+  it("carry the year, the name of the implementation and where the image came from", () => {
+    for (const scene of cjaScenes.slice(0, 6)) {
+      expect(words(scene)).toContain(`SDR WRAPPED ${YEAR}`);
+      expect(words(scene)).toContain(cja.implementation.name.toUpperCase());
+      expect(words(scene)).toContain("Made with sdr-wrapped");
+    }
+    expect(words(cjaScenes[6]!).replaceAll(/\s+/g, " ")).toContain(`${cja.implementation.name}, ${YEAR}`);
+    expect(words(cjaScenes[6]!)).toContain("Made with sdr-wrapped · brian-a-au.github.io/sdr-wrapped");
+  });
+
+  it("draw the words of each card", () => {
+    const [numbers, busiest, builders, vintage, complex, naming, summary] = cjaScenes.map(words);
+    for (const text of [
+      "Your year in numbers",
+      String(cja.built.created),
+      String(cja.built.edited),
+      `+${cja.built.change}`,
+      "edits to the ones you already had",
+    ]) {
+      expect(numbers).toContain(text);
+    }
+    for (const text of ["Your busiest month was", cja.built.busiestMonth.name, "Something was launching.", "J F M A M J J A S O N D"])
+      expect(busiest).toContain(text);
+    for (const text of ["Top builders", "Builder 1", "Builder 3", `${cja.builders[0].created} created`, "Names hidden."])
+      expect(builders).toContain(text);
+    for (const text of ["The vintage award goes to", "SEGMENT", cja.oldest.name, "2019"]) expect(vintage).toContain(text);
+    for (const text of [
+      cja.mostComplex.name,
+      "CALCULATED METRIC",
+      String(cja.mostComplex.score),
+      "/ 100 complexity",
+      "Rolling window",
+      "6 metrics",
+    ]) {
+      expect(complex).toContain(text);
+    }
+    for (const text of ["Your naming style is", "Chaotic", "page_name", "PageName", `${cja.naming.describedPercent}%`, "have a tag"])
+      expect(naming).toContain(text);
+    for (const text of ["CREATED", "BUSIEST MONTH", "TOP BUILDER", "NAMING STYLE", "VINTAGE AWARD", "MOST COMPLEX", "Sample data."])
+      expect(summary).toContain(text);
+  });
+
+  it("draw one bar for each month, as tall as its count, with the busiest in coral", () => {
+    const bars = shapes(cjaScenes[1]!).filter((shape) => shape.fill === COLORS.coral || shape.fill === COLORS.bar);
+    expect(bars).toHaveLength(12);
+    const counts: number[] = cja.built.activityByMonth;
+    const most = Math.max(...counts);
+    expect(bars.map((bar) => bar.height)).toEqual(counts.map((count) => Math.round((count / most) * 230)));
+    expect(bars.map((bar) => bar.fill === COLORS.coral)).toEqual(counts.map((count) => count === most));
+    // The bars stand on one line.
+    expect(new Set(bars.map((bar) => bar.y + bar.height)).size).toBe(1);
+  });
+
+  it("draw each builder's bar as a share of the first", () => {
+    const fills = shapes(cjaScenes[2]!).filter((shape) => shape.fill === COLORS.ink && shape.height === 20);
+    const [first, second, third] = cja.builders;
+    expect(fills).toHaveLength(3);
+    expect(fills[1]!.width / fills[0]!.width).toBeCloseTo(second.created / first.created, 2);
+    expect(fills[2]!.width / fills[0]!.width).toBeCloseTo(third.created / first.created, 2);
+  });
+
+  it("show no ID and no owner", () => {
+    const all = cjaScenes.map(words).join(" ");
+    expect(all).not.toContain(cja.implementation.id);
+    for (const builder of cja.builders) expect(all).not.toContain(builder.name);
+  });
+});
+
+describe("the scenes of the AA year", () => {
+  it("are five cards and the summary, and hold to the same rules", () => {
+    expect(aaScenes.map((scene) => scene.key)).toEqual([
+      "year-in-numbers",
+      "busiest-month",
+      "top-builders",
+      "vintage",
+      "naming-style",
+      "summary",
+    ]);
+    for (const scene of aaScenes) checkScene(scene);
+    const all = aaScenes.map(words).join(" ");
+    expect(all).not.toContain(aa.implementation.id);
+    for (const builder of aa.builders) expect(all).not.toContain(builder.ownerId);
+  });
+});
+
+describe("scenes with words that are hard to fit", () => {
+  const long = "Supercalifragilistic".repeat(15);
+  const sentence = "A very long name of a component that somebody wrote with care and many words, and then some more words to be sure. "
+    .repeat(3)
+    .trim();
+  const footnote = "Segments and calculated metrics, by created and modified dates.";
+  const hard: Array<CardWords | SummaryWords> = [
+    {
+      key: "year-in-numbers",
+      name: "Your year in numbers",
+      title: "Your year in numbers",
+      rows: [
+        { big: "1,234,567", label: "segments and calculated metrics created" },
+        { big: "2,345,678", label: "edits to the ones you already had" },
+        { big: "+3,456,789", label: "more segments and calculated metrics than in September" },
+      ],
+      footnote: "Created and edited count segments only. From a later snapshot.",
+    },
+    {
+      key: "year-in-numbers",
+      name: "Your year in numbers",
+      title: "Your year in numbers",
+      // Short numbers at full size, each with a label of three lines: the tallest rows.
+      rows: [
+        { big: "7", label: "segments and calculated metrics created by the people of this team in all" },
+        { big: "8", label: "edits to the ones you already had before this year began, all of them" },
+        { big: "+9", label: "more segments and calculated metrics than there were back in September" },
+      ],
+      footnote: "Created and edited count segments only. From a later snapshot.",
+    },
+    {
+      key: "busiest-month",
+      name: "Busiest month",
+      lead: "Your busiest month was",
+      month: "September",
+      detail: "1,234,567 creates and edits. Something was launching.",
+      chartLabel: "",
+      bars: Array.from({ length: 12 }, (_, month) => ({
+        letter: "JFMAMJJASOND".charAt(month),
+        short: "",
+        value: month === 8 ? 1_234_567 : month * 99_999,
+        top: month === 8,
+      })),
+      footnote,
+    },
+    {
+      key: "top-builders",
+      name: "Top builders",
+      title: "Top builders",
+      lead: "The people who made the most this year.",
+      rows: [long, sentence, "A"].map((builder, index) => ({
+        rank: String(index + 1),
+        builder,
+        count: "1,234,567 created",
+        share: 1 / (index + 1),
+      })),
+      footnote,
+    },
+    {
+      key: "vintage",
+      name: "Vintage award",
+      lead: "The vintage award goes to",
+      kind: "CALCULATED METRIC",
+      component: long,
+      year: "2009",
+      detail: "Created September 30, 2009, and not changed since. Seventeen years without a single edit.",
+      footnote,
+    },
+    {
+      key: "vintage",
+      name: "Vintage award",
+      lead: "The vintage award goes to",
+      kind: "SEGMENT",
+      component: sentence,
+      year: "2009",
+      detail: "Last changed May 1, 2009.",
+      footnote,
+    },
+    {
+      key: "vintage",
+      name: "Vintage award",
+      lead: "The vintage award goes to",
+      kind: "SEGMENT",
+      component: null,
+      year: "2009",
+      detail: "Last changed May 1, 2009.",
+      footnote,
+    },
+    {
+      key: "most-complex",
+      name: "Most complex",
+      lead: "Your most complex build this year",
+      component: sentence,
+      kind: "CALCULATED METRIC",
+      score: "100",
+      outOf: "/ 100 complexity",
+      share: 1,
+      chips: [long, "Cumulative average", "Approximate count distinct", "Rolling window", "1,234 metrics"],
+      footnote,
+    },
+    {
+      key: "most-complex",
+      name: "Most complex",
+      lead: "Your most complex build this year",
+      component: null,
+      kind: "SEGMENT",
+      score: "0",
+      outOf: "/ 100 complexity",
+      share: 0,
+      chips: [],
+      footnote,
+    },
+    {
+      key: "naming-style",
+      name: "Your naming style",
+      lead: "Your naming style is",
+      label: "Version Collector",
+      blurb: "1,234 names end in v2, final, new or old. Every draft gets to stay.",
+      examples: [
+        { style: "snake", text: "page_name" },
+        { style: "spaces", text: "Page Name" },
+        { style: "pascal", text: "PageName" },
+        { style: "kebab", text: "page-name" },
+      ],
+      stats: [
+        { big: "100%", label: "have a description" },
+        { big: "100%", label: "have a tag" },
+        { big: "12,345", label: "names end in v2, final, new or old" },
+      ],
+      footnote: "Room to grow: Librarians describe and tag 80%.",
+    },
+    {
+      key: "naming-style",
+      name: "Your naming style",
+      lead: "Your naming style is",
+      label: "Easygoing",
+      blurb: "A little of everything, and nothing to extremes.",
+      examples: [],
+      stats: [
+        { big: "0%", label: "have a description" },
+        { big: "0%", label: "have a tag" },
+      ],
+      footnote,
+    },
+    {
+      key: "summary",
+      name: "Summary",
+      eyebrow: "SDR WRAPPED",
+      title: sentence,
+      year: "2026",
+      tiles: [
+        { label: "CREATED", big: "1,234,567", small: "segments and calc metrics" },
+        { label: "BUSIEST MONTH", big: "September", small: "1,234,567 creates and edits" },
+        { label: "TOP BUILDER", big: long, small: "1,234,567 created" },
+        { label: "NAMING STYLE", big: "Version Collector", small: "100% described" },
+        { label: "VINTAGE AWARD", big: "Since 2009", small: "17 years without an edit" },
+        { label: "MOST COMPLEX", big: "100 / 100", small: "complexity score" },
+      ],
+      footnote: "From 1,234 snapshots.",
+      credit: "Made with sdr-wrapped · brian-a-au.github.io/sdr-wrapped",
+    },
+  ];
+
+  it("still keep every text inside the image and apart from the others", () => {
+    for (const implementation of ["Ours", long, sentence]) {
+      for (const one of hard) checkScene(cardScene(one, { year: YEAR, implementation }, measure));
+    }
+  });
+
+  it("cut a long name short with three dots, and never drop it", () => {
+    const vintage = words(cardScene(hard[4]!, { year: YEAR, implementation: long }, measure));
+    expect(vintage).toContain("Supercali");
+    expect(vintage).toContain("…");
+  });
+
+  it("keep the year on the summary when the name is cut", () => {
+    for (const title of [long, sentence]) {
+      const summary = { ...(hard.at(-1) as SummaryWords), title };
+      const drawn = words(cardScene(summary, { year: YEAR, implementation: "Ours" }, measure));
+      expect(drawn).toContain("…, 2026");
+    }
+  });
+
+  it("put a short score on one line of its tile, also a score of 100", () => {
+    const summary = hard.at(-1) as SummaryWords;
+    const scene = cardScene({ ...summary, title: "Ours" }, { year: YEAR, implementation: "Ours" }, measure);
+    expect(texts(scene).map((item) => item.text)).toContain("100 / 100");
+  });
+
+  it("draw a bar for every month that has a count, however small beside the busiest", () => {
+    const bars = Array.from({ length: 12 }, (_, month) => ({
+      letter: "JFMAMJJASOND".charAt(month),
+      short: "",
+      value: [5000, 0][month - 3] ?? 1,
+      top: month === 3,
+    }));
+    const scene = cardScene(
+      { ...(hard[2] as CardWords & { key: "busiest-month" }), bars },
+      { year: YEAR, implementation: "Ours" },
+      measure,
+    );
+    const drawn = shapes(scene).filter((shape) => shape.fill === COLORS.coral || shape.fill === COLORS.bar);
+    expect(drawn).toHaveLength(11);
+    expect(Math.min(...drawn.map((bar) => bar.height))).toBeGreaterThanOrEqual(4);
+    checkScene(scene);
+  });
+
+  it("lay out the summary with any number of tiles", () => {
+    const summary = hard.at(-1) as SummaryWords;
+    for (let count = 1; count <= 6; count += 1) {
+      const scene = cardScene(
+        { ...summary, title: "Ours", tiles: summary.tiles.slice(0, count) },
+        { year: YEAR, implementation: "Ours" },
+        measure,
+      );
+      checkScene(scene);
+      expect(shapes(scene).filter((shape) => shape.height > 100)).toHaveLength(count);
+    }
+  });
+
+  it("draw no bar for a month with nothing, and a full track for a full score", () => {
+    const busiest = cardScene(hard[2]!, { year: YEAR, implementation: "Ours" }, measure);
+    expect(shapes(busiest).filter((shape) => shape.fill === COLORS.coral || shape.fill === COLORS.bar)).toHaveLength(11);
+    const complex = shapes(cardScene(hard[7]!, { year: YEAR, implementation: "Ours" }, measure)).filter(
+      (shape) => shape.fill === COLORS.coral,
+    );
+    expect(complex.map((shape) => shape.width)).toEqual([904]);
+    const none = shapes(cardScene(hard[8]!, { year: YEAR, implementation: "Ours" }, measure)).filter(
+      (shape) => shape.fill === COLORS.coral,
+    );
+    expect(none).toEqual([]);
+  });
+});

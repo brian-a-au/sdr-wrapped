@@ -249,7 +249,7 @@ describe("the words for other numbers", () => {
   it("say fewer, or the same number, when the change is not up", () => {
     expect(withChange(-8)?.[2]).toBe("8 fewer segments and calculated metrics than in January");
     expect(withChange(-1)?.[2]).toBe("1 fewer segment or calculated metric than in January");
-    expect(withChange(0)?.[2]).toBe("The same number of segments and calculated metrics as in January");
+    expect(withChange(0)?.[2]).toBe("+0 segments and calculated metrics, the same number as in January");
     expect(withChange(1200)?.[2]).toBe("+1,200 more segments and calculated metrics than in January");
   });
 
