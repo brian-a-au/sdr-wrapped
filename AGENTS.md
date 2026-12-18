@@ -1,0 +1,90 @@
+# AGENTS.md
+
+Guidance for coding agents working in this repository. `CLAUDE.md` imports this file (`@AGENTS.md`).
+
+## This repository is private
+
+**Do not make this repository public, turn on GitHub Pages, tag it, cut a release, or publish a package unless the owner asks for that step in so many words.** A go-ahead for one step is not a go-ahead for the next. `docs/RELEASING.md` has the checklist for going public. The owner starts it, never an agent.
+
+Everything committed here goes public with the repository one day, and so does the whole history. A file that is deleted later stays in the history. Treat every commit as public.
+
+## Project overview
+
+sdr-wrapped is a static web page. It turns SDR snapshots into shareable "year in review" cards about a team's year in Customer Journey Analytics (CJA) or Adobe Analytics (AA). There is no backend. Files are read in the browser tab and are gone on reload.
+
+It reads three kinds of file: cja_auto_sdr JSON output, aa_auto_sdr snapshots, and sdr-grader JSON output.
+
+The work is done in phases, one branch and one pull request each. The owner reviews and merges. Phase 1 is the skeleton, the readers and the fixtures: the page lists what it read, and shows no cards yet.
+
+The plan of record and the mockup are in `docs/plans/` on the owner's computer. That folder is git-ignored on purpose. Follow the plan. If part of it looks wrong, say why before you change course.
+
+## Data rules
+
+- **Commit only synthetic data that `scripts/make-fixtures.ts` writes.** Never commit a real snapshot, a value copied from one, a real ID, or a real person's name, not even for a moment.
+- **Real snapshots stay outside the repository.** `.gitignore` lists a few folder names as a second guard. Do not rely on it.
+- **Nothing in `fixtures/` is written by hand.** Change the script, run `npm run fixtures`, and commit the result. A unit test fails when the files differ from what the script writes.
+- **Tests check the page against `fixtures/expected.json`**, the counts the script planted. Never check a count against another count the page worked out.
+- Owner names in fixtures are made up, e.g., "Ana P.". Keep them that way.
+
+## Commands
+
+| Command | Purpose |
+|---|---|
+| `npm run dev` | Vite dev server. It has no Content Security Policy, since Vite injects inline styles there. |
+| `npm run build` | Static build into `dist/`. |
+| `npm run preview` | Builds, then serves `dist/` at http://localhost:4173/. This is how the owner tries the page while the repository is private. |
+| `npm run format` / `npm run format:check` | oxfmt on TypeScript files (`.oxfmtrc.json`). Never Markdown, JSON, CSS or HTML. |
+| `npm run check` | TypeScript, strict, with `noUncheckedIndexedAccess` and `erasableSyntaxOnly`. |
+| `npm run lint` | Oxlint with type-aware rules (`.oxlintrc.json`). An unused disable comment fails. |
+| `npm run check:unused` | knip: unused exports, files and dependencies. |
+| `npm test` | Vitest unit tests in `tests/unit`. |
+| `npm run check:size` | Size budgets for the built page (`scripts/check-bundle-size.ts`). Build first. |
+| `npm run test:e2e` | Playwright in Chromium, Firefox and WebKit, against a fresh build. |
+| `npm run check:all` | All of the checks above, in order. |
+| `npm run fixtures` | Writes `fixtures/` again. The result is the same bytes every time. |
+
+Run `npm run check:all` before each push. The pre-push hook (`.githooks/pre-push`) runs the same eight checks in the same order and stops the push on the first failure. `npm install` sets the hook up. While the repository is private, these local checks are the ones that count.
+
+## Layout
+
+- `src/read/`: the readers. `read-file.ts` turns the text of one file into a snapshot, a grade or a plain message. `detect.ts` tells the kind from the shape. `cja.ts`, `aa.ts` and `grader.ts` read one kind each. `fields.ts` checks one field at a time. `build-model.ts` puts the readings into one model and stops a mixed set. `model.ts` has the types. `limits.ts` has every limit.
+- `src/page/`: the page. `describe.ts` makes the words (no DOM, unit-tested). `view.ts` draws them. `dropped.ts` walks dropped folders. `sample.ts` fetches the sample data.
+- `src/cards/` and `src/render/`: later phases.
+- `scripts/`: `make-fixtures.ts` with `fixtures/` beside it, and `check-bundle-size.ts`.
+- `fixtures/`: the synthetic year for one CJA data view and one AA report suite, two sdr-grader files, and `expected.json`.
+- `public/fonts/`: Inter and Space Grotesk as local woff2 files (Latin subset), with their OFL license files.
+- `tests/unit/` and `tests/e2e/`.
+
+## Rules
+
+### Reading files
+
+- **A file is untrusted.** Tell its kind from its shape, never from its name. Check the type of every field. Cut every text to a limit from `limits.ts`. An ID over its limit makes the file bad, since a cut ID could match another.
+- **A reader never throws.** A bad file becomes a plain message that says what is wrong and where, e.g., `segments.segments[0].segment_id is missing.` Add a unit test for each new message.
+- **Take the time from inside the file**, never from its name or its date on disk.
+- **One implementation per load.** Files from more than one data view or report suite stop the page with the IDs named. Do not weaken this.
+- **Show text from a file as text.** Use `textContent`. Lint bans `innerHTML`, `outerHTML` and `insertAdjacentHTML`.
+
+### Privacy and security
+
+- **No backend, no telemetry, no storage, and no request to another origin.** Every browser test imports `test` and `expect` from `tests/e2e/helpers/test.ts`, which fails the test on a request to another origin, a Content Security Policy violation, or an error in the page.
+- **The build adds a Content Security Policy** (`vite.config.ts`). Never add another origin, `'unsafe-inline'` or `'unsafe-eval'`. Widen a directive only when a browser test shows the page needs it, and write the reason next to the policy.
+- **No inline styles and no inline scripts.** Styles go in `src/styles.css`.
+- **Fonts are local files.** Never link to Google Fonts or any other site. Keep each font's license file next to it.
+- **No IDs on any card, and names off by default.** The only place an ID is shown is the message that stops a mixed set.
+- **Keep Vite `base` as `./`**, so one build works at `/` and under `/sdr-wrapped/`.
+- **Pin every GitHub Action to a commit SHA**, with the version in a comment. A unit test checks this, and that every job in `pages.yml` runs only when the repository is public.
+
+### Writing
+
+- Plain words and short sentences in docs, comments and messages.
+- Write "e.g.," with a comma after it.
+- UI text in sentence case. Never "successfully" or "please".
+- Match the mockup's layout, colors and wording.
+
+### Git and GitHub
+
+- Use only the `brian-a-au` GitHub account. The git settings for it are in this repository's `.git/config`, never in the global config. Commits are signed.
+- **Never add AI attribution of any kind**: no `Co-Authored-By` trailer, no "Generated with" line, nothing in commits, pull requests, code, docs or the README.
+- `main` takes pull requests only, squash merged. One branch and one pull request for each phase.
+- Dependabot follows version 1 of the standard in `brian-a-au/bau-claude-skills` (`.github/dependabot.yml`). The owner merges every update.

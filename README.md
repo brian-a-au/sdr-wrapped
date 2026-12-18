@@ -1,0 +1,58 @@
+# sdr-wrapped
+
+Turn the SDR snapshots you already save into shareable "year in review" cards about your team's year in Customer Journey Analytics (CJA) or Adobe Analytics.
+
+sdr-wrapped is a static web page. You drop files on it, and it reads them in your browser tab. Nothing is uploaded, and nothing is kept after you reload.
+
+**Status:** early. The page reads your files and lists what it read. The cards come next.
+
+## What it reads
+
+| File | Written by |
+|---|---|
+| cja_auto_sdr JSON output | [cja_auto_sdr](https://github.com/brian-a-au/cja_auto_sdr) |
+| aa_auto_sdr snapshots | [aa_auto_sdr](https://github.com/brian-a-au/aa_auto_sdr) |
+| sdr-grader JSON output | [sdr-grader](https://github.com/brian-a-au/sdr-grader) |
+
+One file works. A folder of dated snapshots of one data view or one report suite gives more. The page tells each kind of file by what is inside it, and takes the date from inside the file too, so you can name your files as you like.
+
+Load the files of one data view or one report suite at a time. When the files are from more than one, the page stops and names the IDs it found.
+
+## Try it
+
+You need Node.js 26 or newer.
+
+```bash
+npm install
+npm run preview
+```
+
+Open http://localhost:4173/ and choose "Try with sample data". The sample is a made-up year for one CJA data view.
+
+## Privacy
+
+- Your files are read in the browser tab. The page has no server, no analytics and no storage.
+- The page asks no other site for anything. Its fonts are local files, and a Content Security Policy forbids every other origin. The browser tests fail on any request to another origin.
+- Text from your files is shown as text and is never run.
+
+## Development
+
+```bash
+npm run dev          # dev server
+npm run check:all    # every check, in order
+npm run fixtures     # write the sample data again
+```
+
+`npm run check:all` runs the formatter, the type check, the linter, the unused code check, the unit tests, the build, the bundle size check, and the browser tests in Chromium, Firefox and WebKit. The first time, install the browsers with `npx playwright install`. A pre-push hook runs the same checks.
+
+All data in `fixtures/` is synthetic. `scripts/make-fixtures.ts` writes it, along with `fixtures/expected.json`, the counts it planted. The tests check the page against that file.
+
+See [AGENTS.md](AGENTS.md) for the rules of the code, [CHANGELOG.md](CHANGELOG.md) for changes, and [docs/RELEASING.md](docs/RELEASING.md) for how a version goes out.
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+The fonts Inter and Space Grotesk are under the SIL Open Font License 1.1. Their license files are in [public/fonts](public/fonts).
+
+sdr-wrapped is a personal project and is not affiliated with Adobe. Adobe, Adobe Analytics and Customer Journey Analytics are trademarks of Adobe Inc.
