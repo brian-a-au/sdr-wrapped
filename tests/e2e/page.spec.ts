@@ -5,7 +5,7 @@ test("shows the heading, the drop zone, the privacy notes and the footer", async
   await expect(page).toHaveTitle("sdr-wrapped");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Your ${new Date().getFullYear()} implementation, wrapped.`);
   await expect(page.locator(".lede")).toHaveText(
-    "Drop the SDR snapshots you already save. Get a set of cards about your team's year in CJA or Adobe Analytics, ready to share.",
+    "Drop the Adobe Analytics (AA) or Customer Journey Analytics (CJA) SDR snapshots you already save. Get a set of cards about your team's year, ready to share.",
   );
 
   const dropZone = page.getByRole("region", { name: "Drop snapshot files here" });
