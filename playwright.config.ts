@@ -1,6 +1,9 @@
 import { defineConfig, devices } from "@playwright/test";
 
-/** A port of its own, so the tests can run while "npm run preview" is open on 4173. */
+/**
+ * A port of its own, so the tests can run while "npm run preview" is open on 4173. Vite stops a
+ * second preview server for one project unless it gets --bypass-lock, so the test server gets it.
+ */
 const PORT = 4183;
 
 export default defineConfig({
@@ -15,7 +18,7 @@ export default defineConfig({
   },
   // The tests run against a fresh build of the page, the same files that get published.
   webServer: {
-    command: `npm run build && npx vite preview --port ${PORT} --strictPort`,
+    command: `npm run build && npx vite preview --port ${PORT} --strictPort --bypass-lock`,
     url: `http://localhost:${PORT}/`,
     reuseExistingServer: false,
   },
