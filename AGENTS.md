@@ -10,7 +10,7 @@ Everything committed here goes public with the repository one day, and so does t
 
 ## Project overview
 
-sdr-wrapped is a static web page. It turns SDR snapshots into shareable "year in review" cards about a team's year in Customer Journey Analytics (CJA) or Adobe Analytics (AA). There is no backend. Files are read in the browser tab and are gone on reload.
+sdr-wrapped is a static web page. It turns SDR snapshots into shareable "year in review" cards about a team's year in Adobe Analytics (AA) or Customer Journey Analytics (CJA). There is no backend. Files are read in the browser tab and are gone on reload.
 
 It reads three kinds of file: cja_auto_sdr JSON output, aa_auto_sdr snapshots, and sdr-grader JSON output.
 

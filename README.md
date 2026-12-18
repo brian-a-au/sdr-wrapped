@@ -1,6 +1,6 @@
 # sdr-wrapped
 
-Turn the SDR snapshots you already save into shareable "year in review" cards about your team's year in Customer Journey Analytics (CJA) or Adobe Analytics.
+Turn the Adobe Analytics (AA) or Customer Journey Analytics (CJA) SDR snapshots you already save into shareable "year in review" cards about your team's year.
 
 sdr-wrapped is a static web page. You drop files on it, and it reads them in your browser tab. Nothing is uploaded, and nothing is kept after you reload.
 
