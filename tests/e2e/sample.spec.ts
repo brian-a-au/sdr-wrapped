@@ -68,6 +68,7 @@ test("the AA sample loads the made-up AA year, with its cards", async ({ page })
     "Top builders",
     "Vintage award",
     "Your naming style",
+    "Summary",
   ]);
   await expect(page.locator("#card-list article").first().locator("p").first()).toHaveText(`${aa.segments.created} segments created`);
   await expect(page.locator("body")).not.toContainText(aa.implementation.id);
@@ -82,13 +83,13 @@ test("one sample takes the place of the other, and never mixes with it", async (
   await expect(page.locator("#chips > *").nth(1)).toHaveText(cja.implementation.name);
   await expect(page.locator("#problem")).toBeHidden();
   await expect(page.locator("#files .file")).toHaveCount(cja.snapshots + cja.grades.files);
-  await expect(page.locator("#card-list article")).toHaveCount(6);
+  await expect(page.locator("#card-list article")).toHaveCount(7);
 
   await page.getByRole("button", { name: "Try with sample AA SDR data" }).click();
   await expect(page.locator("#chips > *").nth(1)).toHaveText(expected.aa.implementation.name);
   await expect(page.locator("#problem")).toBeHidden();
   await expect(page.locator("#files .file")).toHaveCount(expected.aa.snapshots);
-  await expect(page.locator("#card-list article")).toHaveCount(5);
+  await expect(page.locator("#card-list article")).toHaveCount(6);
 });
 
 test("the page fetches only the sample that was asked for", async ({ page }) => {
