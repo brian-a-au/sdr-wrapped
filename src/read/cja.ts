@@ -28,7 +28,7 @@ import {
   SeenIds,
   textList,
 } from "./fields.ts";
-import { MAX_DESCRIPTION, MAX_ID, MAX_NAME, MAX_OWNER } from "./limits.ts";
+import { MAX_DESCRIPTION, MAX_ENTRIES, MAX_ID, MAX_NAME, MAX_OWNER } from "./limits.ts";
 import type { BuiltComponent, Component, DerivedField, Snapshot } from "./model.ts";
 import { type ParsedTime, parseTimestamp } from "./time.ts";
 
@@ -157,7 +157,9 @@ function built(problems: Problems, data: Json, section: Section): BuiltComponent
       complexityScore: optionalNumber(problems, own(record, "complexity_score"), `${place}.complexity_score`),
       functionsUsed: textList(problems, own(record, "functions_used"), `${place}.functions_used`),
       metricReferences:
-        references === undefined || references === null ? null : textList(problems, references, `${place}.metric_references`).length,
+        references === undefined || references === null
+          ? null
+          : textList(problems, references, `${place}.metric_references`, MAX_ENTRIES).length,
     };
   });
 }

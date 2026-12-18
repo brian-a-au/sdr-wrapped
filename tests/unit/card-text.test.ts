@@ -253,6 +253,44 @@ describe("the words for other numbers", () => {
     expect(withChange(1200)?.[2]).toBe("+1,200 more segments and calculated metrics than in January");
   });
 
+  it("write one create or edit in the singular", () => {
+    const months = [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    const lines = byKey(cardTexts({ ...none, busiestMonth: { months, busiest: 2, quietest: 0, total: 1, counted: ["segment"] } }))[
+      "busiest-month"
+    ]?.lines;
+    expect(lines?.[2]).toBe("1 create or edit. Something was launching.");
+  });
+
+  it("say so when the year has no snapshot of its own", () => {
+    const text = byKey(
+      cardTexts({
+        ...none,
+        yearInNumbers: { created: 4, edited: 2, change: null, snapshots: 0, counted: ["segment", "calculatedMetric"] },
+      }),
+    )["year-in-numbers"];
+    expect(text?.footnote).toBe("Segments and calculated metrics, from a later snapshot.");
+    const aaText = byKey(
+      cardTexts({ ...none, yearInNumbers: { created: 4, edited: 2, change: null, snapshots: 0, counted: ["segment"] } }),
+    )["year-in-numbers"];
+    expect(aaText?.footnote).toBe("Created and edited count segments only. From a later snapshot.");
+  });
+
+  it("keep the capitals of a short form in a function name", () => {
+    const lines = byKey(
+      cardTexts({
+        ...none,
+        mostComplex: {
+          family: "derivedField",
+          name: null,
+          score: 70,
+          functionsUsed: ["URL Parse", "ISO Date", "Case When", "Conditional (If)"],
+          metricReferences: null,
+        },
+      }),
+    )["most-complex"]?.lines;
+    expect(lines?.slice(3)).toEqual(["URL parse", "ISO date", "Case when", "If"]);
+  });
+
   it("leave out the lowest month when only one month has data", () => {
     const months = [0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0];
     const lines = byKey(cardTexts({ ...none, busiestMonth: { months, busiest: 2, quietest: 2, total: 5, counted: ["segment"] } }))[

@@ -82,15 +82,34 @@ describe("the cards on the CJA year", () => {
 });
 
 describe("the cards on one CJA snapshot", () => {
-  it("give the same counts from the December snapshot alone, with no change since January", () => {
-    const full = buildCards(modelOf(loadFixtures("cja")), YEAR);
+  it("give the planted counts from the December snapshot alone, with no change since January", () => {
     const december = buildCards(modelOf(loadFixtureFiles("cja/cja-sdr-2026-12.json")), YEAR);
-    expect(december.yearInNumbers).toEqual({ ...full.yearInNumbers, change: null, snapshots: 1 });
-    expect(december.busiestMonth).toEqual(full.busiestMonth);
-    expect(december.topBuilders).toEqual(full.topBuilders);
-    expect(december.vintage).toEqual(full.vintage);
-    expect(december.mostComplex).toEqual(full.mostComplex);
-    expect(december.namingStyle).toEqual(full.namingStyle);
+    expect(december.yearInNumbers).toEqual({
+      created: cja.built.created,
+      edited: cja.built.edited,
+      change: null,
+      snapshots: 1,
+      counted: ["segment", "calculatedMetric"],
+    });
+    expect(december.busiestMonth).toMatchObject({
+      months: cja.built.activityByMonth,
+      busiest: cja.built.busiestMonth.month - 1,
+      quietest: cja.built.quietestMonth.month - 1,
+    });
+    expect(december.topBuilders?.builders).toEqual(topThree(cja.builders));
+    expect(december.vintage).toMatchObject({ family: cja.oldest.kind, name: cja.oldest.name, fullYears: 7 });
+    expect(december.mostComplex).toMatchObject({
+      name: cja.mostComplex.name,
+      score: cja.mostComplex.score,
+      metricReferences: cja.mostComplex.metricReferences,
+    });
+    expect(december.namingStyle).toMatchObject({
+      names: cja.naming.names,
+      describedPercent: cja.naming.describedPercent,
+      taggedPercent: cja.naming.taggedPercent,
+      versionEndings: cja.naming.versionEndings,
+      label: cja.naming.label,
+    });
   });
 
   it("count only what had happened by the January snapshot", () => {

@@ -57,16 +57,20 @@ export function namingStyle(view: YearView): NamingStyleCard | null {
     if (ending) endingCounts.set(ending, (endingCounts.get(ending) ?? 0) + 1);
   }
   const withStyle = [...styleCounts.values()].reduce((total, count) => total + count, 0);
+  const enough = withStyle >= NAMING_RULES.styleMinNames;
   const inUse = [...styleCounts]
-    .filter(([, count]) => share(count, withStyle) >= NAMING_RULES.styleInUseShare)
+    .filter(([, count]) => enough && share(count, withStyle) >= NAMING_RULES.styleInUseShare)
     .toSorted((a, b) => b[1] - a[1]);
   const styles = inUse.map(([style]) => style);
   const separators = new Set(styles.map((style) => SEPARATOR_OF[style]).filter((separator) => separator !== null)).size;
   const versionEndings = [...endingCounts.values()].reduce((total, count) => total + count, 0);
 
+  const describedPercent = Math.round(share(described, components.length));
+  const taggedPercent = Math.round(share(tagged, components.length));
+  // The label goes by the whole percents the card shows, so the two never disagree.
   const label = labelFor({
-    describedShare: share(described, components.length),
-    taggedShare: share(tagged, components.length),
+    describedShare: describedPercent,
+    taggedShare: taggedPercent,
     stylesInUse: styles.length,
     separatorsInUse: separators,
     topStyleShare: share(inUse[0]?.[1] ?? 0, withStyle),
@@ -75,9 +79,9 @@ export function namingStyle(view: YearView): NamingStyleCard | null {
   return {
     names: components.length,
     described,
-    describedPercent: Math.round(share(described, components.length)),
+    describedPercent,
     tagged,
-    taggedPercent: Math.round(share(tagged, components.length)),
+    taggedPercent,
     versionEndings,
     endingsFound: VERSION_ENDINGS.filter((ending) => endingCounts.has(ending)),
     styles,

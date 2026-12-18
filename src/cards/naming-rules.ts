@@ -7,6 +7,8 @@
 
 /** Every share is a percent from 0 to 100. */
 export const NAMING_RULES = {
+  /** No style is told from fewer names with a style than this. One "page_name" among one-word names is not a style. */
+  styleMinNames: 10,
   /** A style is in use when at least this share of the names with a style have it. A few stray names do not make a style. */
   styleInUseShare: 5,
   /** Librarian: at least this share has a description, and at least this share has a tag. */
@@ -60,7 +62,7 @@ export const VERSION_ENDINGS: readonly VersionEnding[] = ["v2", "final", "new", 
 export function versionEnding(name: string): VersionEnding | null {
   const words = name
     .split(/[\s_-]+|(?<=[a-z0-9])(?=[A-Z])/)
-    .map((word) => word.replaceAll(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, "").toLowerCase())
+    .map((word) => word.replaceAll(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "").toLowerCase())
     .filter((word) => word !== "");
   const last = words.at(-1);
   if (words.length < 2 || last === undefined) return null;

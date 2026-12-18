@@ -12,7 +12,7 @@ export interface YearInNumbersCard {
   /**
    * The segments and calculated metrics in the last snapshot of the year, less those in the
    * first. sinceMonth is the month of the first snapshot, 0 for January. Null without snapshots
-   * from two months of the year.
+   * from two months of the year, or when one of the two has a family that the other lacks.
    */
   change: { count: number; sinceMonth: number } | null;
   /** The snapshots taken in the year. */
@@ -23,6 +23,19 @@ export interface YearInNumbersCard {
 
 function size(snapshot: Snapshot): number {
   return snapshot.segments.length + snapshot.calculatedMetrics.length;
+}
+
+function sameKind(a: unknown[], b: unknown[]): boolean {
+  return (a.length === 0) === (b.length === 0);
+}
+
+/**
+ * False when one snapshot has a family and the other has none of it. cja_auto_sdr can be run
+ * without segments or calculated metrics, and the file then has an empty list. That is not a
+ * count of zero, so the two snapshots cannot be compared.
+ */
+function comparable(first: Snapshot, last: Snapshot): boolean {
+  return sameKind(first.segments, last.segments) && sameKind(first.calculatedMetrics, last.calculatedMetrics);
 }
 
 function monthOf(snapshot: Snapshot): number {
@@ -36,7 +49,8 @@ export function yearInNumbers(view: YearView): YearInNumbersCard | null {
 
   const first = view.inYear[0];
   const last = view.inYear.at(-1);
-  const change = first && last && monthOf(first) !== monthOf(last) ? { count: size(last) - size(first), sinceMonth: monthOf(first) } : null;
+  const twoMonths = first && last && monthOf(first) !== monthOf(last) && comparable(first, last);
+  const change = twoMonths ? { count: size(last) - size(first), sinceMonth: monthOf(first) } : null;
 
   if (created + edited === 0 && change === null) return null;
   return { created, edited, change, snapshots: view.inYear.length, counted: view.counted };

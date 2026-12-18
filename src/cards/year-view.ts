@@ -43,9 +43,23 @@ export interface YearView {
   edits: Edit[];
   /** The families that carry dates in these files. AA calculated metrics do not. */
   counted: DatedFamily[];
+  /** The last month of the year that the files know about, 0 for January. It is 11 once a snapshot was taken after the year. */
+  knownThrough: number;
 }
 
-export function inYear(time: string | null, year: number): boolean {
+const MINUTE = 60_000;
+const DECEMBER = 11;
+
+/**
+ * True when two times are less than a minute apart. A component is "modified" at the moment it
+ * is created, and the flat shape of cja_auto_sdr cuts a time to the minute, so a closer match
+ * would call a creation an edit.
+ */
+function sameMoment(a: string, b: string): boolean {
+  return Math.abs(Date.parse(a) - Date.parse(b)) < MINUTE;
+}
+
+function inYear(time: string | null, year: number): boolean {
   return time !== null && time.startsWith(`${year}-`);
 }
 
@@ -69,14 +83,18 @@ export function viewYear(model: Model, year: number): YearView | null {
 
   // Every snapshot is read, also those of other years: a later snapshot can show a component
   // that was created at the end of this year.
-  const seen = new Map<string, { item: Dated; modified: Set<string> }>();
+  // The modified dates of a component are kept once for each minute, since one file can give a
+  // time to the second and the next file the same time to the minute.
+  const seen = new Map<string, { item: Dated; modified: Map<string, string> }>();
   for (const snapshot of model.snapshots) {
     for (const [family, component] of datedOf(snapshot)) {
       const key = keyOf(family, component.id);
-      const entry = seen.get(key) ?? { item: { family, component, created: null }, modified: new Set<string>() };
+      const entry = seen.get(key) ?? { item: { family, component, created: null }, modified: new Map<string, string>() };
       entry.item.component = component;
       entry.item.created ??= component.created;
-      if (component.modified !== null) entry.modified.add(component.modified);
+      const minute = component.modified?.slice(0, "2026-01-31T09:00".length);
+      if (component.modified !== null && minute !== undefined && !entry.modified.has(minute))
+        entry.modified.set(minute, component.modified);
       seen.set(key, entry);
     }
   }
@@ -88,10 +106,13 @@ export function viewYear(model: Model, year: number): YearView | null {
     if (item.created !== null || modified.size > 0) counted.add(item.family);
     const createdThisYear = inYear(item.created, year);
     if (createdThisYear) created.push(item);
-    for (const time of modified) {
+    for (const time of modified.values()) {
       // A component is "modified" when it is created. That is not an edit.
-      if (inYear(time, year) && time !== item.created) edits.push({ item, time, existedBefore: !createdThisYear });
+      const isCreation = item.created !== null && sameMoment(time, item.created);
+      if (inYear(time, year) && !isCreation) edits.push({ item, time, existedBefore: !createdThisYear });
     }
   }
-  return { year, inYear: taken, reference, created, edits, counted: FAMILIES.filter((family) => counted.has(family)) };
+  const afterYear = model.snapshots.some((snapshot) => snapshot.takenAt >= `${year + 1}-`);
+  const knownThrough = afterYear ? DECEMBER : Number(reference.takenAt.slice(5, 7)) - 1;
+  return { year, inYear: taken, reference, created, edits, counted: FAMILIES.filter((family) => counted.has(family)), knownThrough };
 }

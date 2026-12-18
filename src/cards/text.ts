@@ -79,16 +79,19 @@ function yearInNumbersText(card: YearInNumbersCard): CardText {
     else if (count < 0) lines.push(`${number(-count)} fewer ${things} than in ${month}`);
     else lines.push(`The same number of ${families(BOTH)} as in ${month}`);
   }
-  const snapshots = `${number(card.snapshots)} ${card.snapshots === 1 ? "snapshot" : "snapshots"}`;
+  // A year with no snapshot of its own is read from the first snapshot taken after it.
+  const snapshots =
+    card.snapshots === 0 ? "from a later snapshot" : `${number(card.snapshots)} ${card.snapshots === 1 ? "snapshot" : "snapshots"}`;
   const footnote =
     card.counted.length === BOTH.length
       ? `${capital(families(BOTH))}, ${snapshots}.`
-      : `Created and edited count ${families(card.counted)} only. ${snapshots}.`;
+      : `Created and edited count ${families(card.counted)} only. ${capital(snapshots)}.`;
   return { key: "year-in-numbers", name: "Your year in numbers", lines, footnote };
 }
 
 function busiestMonthText(card: BusiestMonthCard): CardText {
   const at = (month: number) => `${MONTHS[month] ?? ""} at ${number(card.months[month] ?? 0)}`;
+  const most = card.months[card.busiest] ?? 0;
   const lowest = card.quietest === card.busiest ? "" : `, lowest in ${at(card.quietest)}`;
   return {
     key: "busiest-month",
@@ -96,7 +99,7 @@ function busiestMonthText(card: BusiestMonthCard): CardText {
     lines: [
       "Your busiest month was",
       MONTHS[card.busiest] ?? "",
-      `${number(card.months[card.busiest] ?? 0)} creates and edits. Something was launching.`,
+      `${most === 1 ? "1 create or edit" : `${number(most)} creates and edits`}. Something was launching.`,
       `Creates and edits by month: highest in ${at(card.busiest)}${lowest}.`,
       card.months.map((count, month) => `${(MONTHS[month] ?? "").slice(0, 3)} ${number(count)}`).join(", "),
     ],
@@ -141,9 +144,16 @@ function vintageText(card: VintageCard): CardText {
 
 const MOST_FUNCTIONS = 4;
 
-/** cja_auto_sdr's name for a function, in the page's sentence case, e.g., "Segment Filter" as "Segment filter". */
+/**
+ * cja_auto_sdr's name for a function, in the page's sentence case, e.g., "Segment Filter" as
+ * "Segment filter". A word in capitals stays as it is, e.g., "URL Parse" as "URL parse".
+ */
 function functionName(name: string): string {
-  return name === "Conditional (If)" ? "If" : capital(name.toLowerCase());
+  if (name === "Conditional (If)") return "If";
+  return name
+    .split(" ")
+    .map((word, index) => (index > 0 && /^\p{Lu}\p{Ll}+$/u.test(word) ? word.toLowerCase() : word))
+    .join(" ");
 }
 
 function mostComplexText(card: MostComplexCard): CardText {

@@ -7,6 +7,8 @@
  */
 import { datedOf, type DatedFamily, keyOf, type YearView } from "./year-view.ts";
 
+const MAX_SCORE = 100;
+
 export interface MostComplexCard {
   family: DatedFamily | "derivedField";
   name: string | null;
@@ -17,22 +19,29 @@ export interface MostComplexCard {
   metricReferences: number | null;
 }
 
+/** cja_auto_sdr scores from 0 to 100. A number outside that is not a score the card can show as "of 100". */
+function isScore(value: number | null): value is number {
+  return value !== null && value >= 0 && value <= MAX_SCORE;
+}
+
 export function mostComplex(view: YearView): MostComplexCard | null {
   if (view.reference.platform !== "cja") return null;
   const touched = new Set([...view.created, ...view.edits.map((edit) => edit.item)].map((item) => keyOf(item.family, item.component.id)));
 
   const candidates: MostComplexCard[] = [];
   for (const [family, component] of datedOf(view.reference)) {
-    if (component.complexityScore === null || !touched.has(keyOf(family, component.id))) continue;
+    if (!isScore(component.complexityScore) || !touched.has(keyOf(family, component.id))) continue;
     const { name, complexityScore: score, functionsUsed, metricReferences } = component;
     candidates.push({ family, name, score, functionsUsed, metricReferences });
   }
 
   const first = view.inYear[0];
-  if (first && first !== view.reference) {
+  // With no derived field in the first snapshot, that file was most likely made without them,
+  // and nothing says which ones are new.
+  if (first && first !== view.reference && first.derivedFields.length > 0) {
     const atStart = new Set(first.derivedFields.map((field) => field.id));
     for (const field of view.reference.derivedFields) {
-      if (field.complexityScore === null || atStart.has(field.id)) continue;
+      if (!isScore(field.complexityScore) || atStart.has(field.id)) continue;
       candidates.push({
         family: "derivedField",
         name: field.name,

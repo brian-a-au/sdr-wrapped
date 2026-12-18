@@ -113,6 +113,15 @@ describe("cja_auto_sdr JSON output", () => {
     expect(flat.segments[0]).toMatchObject({ functionsUsed: [], metricReferences: null });
   });
 
+  it("counts every metric reference, also when there are more than the most tags it keeps", () => {
+    const many = cjaOutput();
+    ((many.calculated_metrics as Json).metrics as Json[])[0]!.metric_references = Array.from(
+      { length: 75 },
+      (_, index) => `metrics/test_${index}`,
+    );
+    expect(readSnapshot(many).snapshot.calculatedMetrics[0]?.metricReferences).toBe(75);
+  });
+
   it("says when the functions or the metric references are of the wrong type", () => {
     const functions = cjaOutput();
     ((functions.calculated_metrics as Json).metrics as Json[])[0]!.functions_used = 4;

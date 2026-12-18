@@ -42,6 +42,8 @@ describe("versionEnding", () => {
     expect(versionEnding("PageNameFinal")).toBe("final");
     expect(versionEnding("Checkout (new)")).toBe("new");
     expect(versionEnding("checkout_OLD")).toBe("old");
+    expect(versionEnding("売上 v2")).toBe("v2");
+    expect(versionEnding("Größe final")).toBe("final");
   });
 
   it("does not take part of a word, or a version word in the middle", () => {
@@ -109,6 +111,7 @@ describe("labelFor", () => {
 
   it("keeps its thresholds in one table", () => {
     expect(NAMING_RULES).toEqual({
+      styleMinNames: 10,
       styleInUseShare: 5,
       librarianShare: 80,
       puristShare: 90,

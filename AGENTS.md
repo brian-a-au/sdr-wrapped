@@ -71,6 +71,7 @@ Run `npm run check:all` before each push. The pre-push hook (`.githooks/pre-push
 - **A card is a pure function of the model and the year.** The same files give the same card every time, so break a tie by name. A card with no input is null, and the page leaves it out.
 - **Celebrate, never shame.** Say what a number counts. Never call a component unused: the files cannot show that.
 - **Only segments and calculated metrics carry dates**, and in AA files only segments do. The words of a card name the families it counted.
+- **An empty list is not a count of zero.** A file can be made without segments, calculated metrics or derived fields. Compare two snapshots only when both have the family.
 - **A component name goes on the vintage and most complex cards only.** The examples on the naming style card are made up.
 - **Change a naming label's threshold in `NAMING_RULES`**, and keep a unit test for each label.
 

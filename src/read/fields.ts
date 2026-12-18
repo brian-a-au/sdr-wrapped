@@ -188,7 +188,7 @@ export function optionalFlag(problems: Problems, value: unknown, where: string):
  * objects with a name (AA tags), a JSON list inside a text (CJA dimensions and metrics), and one
  * text with commas (the flat CJA shape).
  */
-export function textList(problems: Problems, value: unknown, where: string): string[] {
+export function textList(problems: Problems, value: unknown, where: string, most: number = MAX_TAGS): string[] {
   if (value === undefined || value === null) return [];
   let items: unknown[];
   if (Array.isArray(value)) {
@@ -210,7 +210,7 @@ export function textList(problems: Problems, value: unknown, where: string): str
       return [];
     }
     const tag = name.trim().slice(0, MAX_TAG);
-    if (tag !== "" && found.size < MAX_TAGS) found.add(tag);
+    if (tag !== "" && found.size < most) found.add(tag);
   }
   return [...found];
 }

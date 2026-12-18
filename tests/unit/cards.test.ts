@@ -5,6 +5,13 @@ import { at, built, derived, field, modelOf, snapshot } from "./helpers/model.ts
 
 const YEAR = 2026;
 
+/** The naming style card of a data view with this many snake_case dimensions, and the extra names. Each has a description. */
+function named(count: number, extra: string[] = []) {
+  const names = [...Array.from({ length: count }, (_, index) => `page_name_${index}x`), ...extra];
+  return buildCards(modelOf(snapshot("2026-04-30", { dimensions: names.map((name) => field(name, { description: "Has one" })) })), YEAR)
+    .namingStyle;
+}
+
 describe("your year in numbers", () => {
   it("counts a component as created by its created date, and as edited when it was there before", () => {
     const cards = buildCards(
@@ -58,6 +65,42 @@ describe("your year in numbers", () => {
     expect(buildCards(modelOf(one, two), YEAR).yearInNumbers).toMatchObject({ created: 2, change: null, snapshots: 2 });
   });
 
+  it("gives no change when one of the two snapshots did not collect a family", () => {
+    // An empty list can mean that the tool was run without that part. It is not a count of zero.
+    const march = snapshot("2026-03-31", { segments: [built("a", { created: at("2026-01-05") })] });
+    const june = snapshot("2026-06-30", {
+      segments: [built("a", { created: at("2026-01-05") })],
+      calculatedMetrics: [built("c", { created: at("2020-01-05") })],
+    });
+    expect(buildCards(modelOf(march, june), YEAR).yearInNumbers).toMatchObject({ created: 1, change: null, snapshots: 2 });
+    expect(
+      buildCards(modelOf(june, snapshot("2026-09-30", { segments: [built("a", { created: at("2026-01-05") })] })), YEAR).yearInNumbers
+        ?.change,
+    ).toBeNull();
+  });
+
+  it("counts one edit once when two files write its time to the second and to the minute", () => {
+    const march = snapshot("2026-03-31", {
+      segments: [
+        built("old", { created: "2020-01-01T08:00:00.000Z", modified: "2026-02-01T09:15:41.000Z" }),
+        built("new", { created: "2026-03-01T09:00:41.000Z", modified: "2026-03-01T09:00:41.000Z" }),
+        built("new-late", { created: "2026-03-02T09:00:58.000Z", modified: "2026-03-02T09:01:02.000Z" }),
+      ],
+    });
+    // The flat shape of cja_auto_sdr cuts a time to the minute.
+    const june = snapshot("2026-06-30", {
+      segments: [
+        built("old", { created: "2020-01-01T08:00:00.000Z", modified: "2026-02-01T09:15:00.000Z" }),
+        built("new", { created: "2026-03-01T09:00:00.000Z", modified: "2026-03-01T09:00:00.000Z" }),
+        built("new-late", { created: "2026-03-02T09:00:00.000Z", modified: "2026-03-02T09:01:00.000Z" }),
+      ],
+    });
+    const cards = buildCards(modelOf(march, june), YEAR);
+    expect(cards.yearInNumbers).toMatchObject({ created: 2, edited: 1 });
+    // One edit in February and two creates in March. No time is counted twice.
+    expect(cards.busiestMonth?.months.slice(0, 3)).toEqual([0, 1, 2]);
+  });
+
   it("is missing when no segment or calculated metric has a date, or nothing happened", () => {
     expect(buildCards(modelOf(snapshot("2026-06-30", { segments: [built("a")] })), YEAR).yearInNumbers).toBeNull();
     expect(
@@ -107,6 +150,7 @@ describe("busiest month", () => {
           segments: [
             built("a", { created: at("2026-01-05") }),
             built("b", { created: at("2026-01-06") }),
+            built("b2", { created: at("2026-02-06") }),
             built("c", { created: at("2026-03-05") }),
             built("d", { created: at("2026-03-06") }),
             built("e", { created: at("2026-04-06") }),
@@ -115,13 +159,22 @@ describe("busiest month", () => {
       ),
       YEAR,
     );
+    // May to December have no data yet, so February is the quietest, not May.
     expect(cards.busiestMonth).toEqual({
-      months: [2, 0, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0],
+      months: [2, 1, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0],
       busiest: 0,
       quietest: 1,
-      total: 5,
+      total: 6,
       counted: ["segment"],
     });
+  });
+
+  it("knows the whole year when a snapshot was taken after it", () => {
+    const firstHalf = ["2025-01-05", "2025-02-05", "2025-02-06", "2025-03-05", "2025-04-05", "2025-05-05", "2025-06-05"];
+    const segments = firstHalf.map((day) => built(day, { created: at(day) }));
+    const cards = buildCards(modelOf(snapshot("2025-06-30", { segments }), snapshot("2026-01-31", { segments })), 2025);
+    // The later snapshot shows that nothing was made from July on, so July is the quietest, not January.
+    expect(cards.busiestMonth).toMatchObject({ months: [1, 2, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0], busiest: 1, quietest: 6 });
   });
 
   it("is missing when nothing was created or edited in the year", () => {
@@ -195,6 +248,12 @@ describe("vintage award", () => {
     expect(buildCards(modelOf(snapshot("2026-04-30", { segments: [built("a", { created: at("2026-01-05") })] })), YEAR).vintage).toBeNull();
   });
 
+  it("takes level dates in the order of the names", () => {
+    const segments = [built("s2", { name: "Beta", created: at("2019-08-15") }), built("s1", { name: "Alpha", created: at("2019-08-15") })];
+    expect(buildCards(modelOf(snapshot("2026-04-30", { segments })), YEAR).vintage?.name).toBe("Alpha");
+    expect(buildCards(modelOf(snapshot("2026-04-30", { segments: segments.toReversed() })), YEAR).vintage?.name).toBe("Alpha");
+  });
+
   it("leaves out a component that an older snapshot saw changed this year", () => {
     // Its date went back, e.g., after a restore. It was still changed this year.
     const march = snapshot("2026-03-31", {
@@ -253,6 +312,29 @@ describe("most complex", () => {
     expect(buildCards(modelOf(june), YEAR).mostComplex).toBeNull();
   });
 
+  it("does not call every derived field new when the first snapshot of the year has none", () => {
+    // The first file was most likely made without derived fields.
+    const january = snapshot("2026-01-31");
+    const june = snapshot("2026-06-30", { derivedFields: [derived("old", { complexityScore: 90 })] });
+    expect(buildCards(modelOf(january, june), YEAR).mostComplex).toBeNull();
+  });
+
+  it("takes level scores in the order of the names, and leaves out a score that is not from 0 to 100", () => {
+    const calculatedMetrics = [
+      built("c1", { name: "Beta", created: at("2026-03-01"), complexityScore: 80 }),
+      built("c2", { name: "Alpha", created: at("2026-03-01"), complexityScore: 80 }),
+      built("c3", { name: "Too high", created: at("2026-03-01"), complexityScore: 250 }),
+      built("c4", { name: "Too low", created: at("2026-03-01"), complexityScore: -1 }),
+    ];
+    expect(buildCards(modelOf(snapshot("2026-04-30", { calculatedMetrics })), YEAR).mostComplex).toMatchObject({
+      name: "Alpha",
+      score: 80,
+    });
+    expect(buildCards(modelOf(snapshot("2026-04-30", { calculatedMetrics: calculatedMetrics.toReversed() })), YEAR).mostComplex?.name).toBe(
+      "Alpha",
+    );
+  });
+
   it("is missing for an AA report suite", () => {
     const aa = snapshot("2026-04-30", { platform: "aa", segments: [built("s1", { created: at("2026-01-01"), complexityScore: 50 })] });
     expect(buildCards(modelOf(aa), YEAR).mostComplex).toBeNull();
@@ -281,9 +363,30 @@ describe("your naming style", () => {
       taggedPercent: 33,
       versionEndings: 0,
       endingsFound: [],
-      styles: ["spaces"],
-      separators: 1,
-      label: "Purist",
+      // Five names are too few to tell a style.
+      styles: [],
+      separators: 0,
+      label: "Easygoing",
+    });
+  });
+
+  it("needs ten names with a style before it tells a style", () => {
+    const oneWord = Array.from({ length: 300 }, (_, index) => `word${index}`);
+    expect(named(1, oneWord)).toMatchObject({ styles: [], label: "Easygoing" });
+    expect(named(9)).toMatchObject({ styles: [], label: "Easygoing" });
+    expect(named(10)).toMatchObject({ styles: ["snake"], separators: 1, label: "Purist" });
+    expect(named(1, ["Page Name", "page-name"])).toMatchObject({ styles: [], label: "Easygoing" });
+  });
+
+  it("gives the label by the percent it shows", () => {
+    // 199 of 250 is 79.6%, shown as 80%. The card must not then say there is room to grow to 80%.
+    const dimensions = Array.from({ length: 250 }, (_, index) =>
+      field(`d${index}`, index < 199 ? { description: "Has one", tags: ["t"] } : {}),
+    );
+    expect(buildCards(modelOf(snapshot("2026-04-30", { dimensions })), YEAR).namingStyle).toMatchObject({
+      describedPercent: 80,
+      taggedPercent: 80,
+      label: "Librarian",
     });
   });
 
