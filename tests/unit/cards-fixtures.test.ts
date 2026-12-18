@@ -81,6 +81,69 @@ describe("the cards on the CJA year", () => {
   });
 });
 
+describe("the history cards on the CJA year", () => {
+  const cards = buildCards(modelOf(loadFixtures("cja", "grader")), YEAR);
+
+  it("the family grew", () => {
+    expect(cards.familyGrew).toEqual({
+      platform: "cja",
+      counted: ["dimension", "metric"],
+      first: { takenAt: cja.snapshotTimes[0], count: cja.fields.january },
+      last: { takenAt: cja.snapshotTimes.at(-1), count: cja.fields.december },
+      added: cja.fields.added,
+      removed: cja.fields.removed,
+      newest: cja.fields.newest,
+      snapshots: cja.snapshots,
+    });
+    expect(cja.fields.january).toBe(cja.january.dimensions + cja.january.metrics);
+  });
+
+  it("the glow-up", () => {
+    const { first, last, rubric, findingsStopped } = cja.grades;
+    const after = new Map<string, number>(
+      last.categories.map((category: { name: string; percent: number }) => [category.name, category.percent]),
+    );
+    expect(cards.glowUp).toEqual({
+      first: { generatedAt: first.generatedAt, grade: first.grade, percent: first.overallPercent },
+      last: { generatedAt: last.generatedAt, grade: last.grade, percent: last.overallPercent },
+      categories: first.categories.map((category: { name: string; percent: number }) => ({
+        name: category.name,
+        before: category.percent,
+        after: after.get(category.name),
+        top: category.name === "Governance",
+      })),
+      findingsStopped: findingsStopped.length,
+      rubricVersion: rubric.version,
+    });
+  });
+
+  it("has no glow-up without the grader files, and no family card from one snapshot", () => {
+    expect(buildCards(modelOf(loadFixtures("cja")), YEAR).glowUp).toBeNull();
+    expect(buildCards(modelOf(loadFixtureFiles("cja/cja-sdr-2026-12.json")), YEAR).familyGrew).toBeNull();
+  });
+});
+
+describe("the history cards on the AA year", () => {
+  const cards = buildCards(modelOf(loadFixtures("aa")), YEAR);
+
+  it("the family grew, and there is no glow-up", () => {
+    expect(cards.familyGrew).toEqual({
+      platform: "aa",
+      counted: ["dimension", "metric"],
+      first: { takenAt: aa.snapshotTimes[0], count: aa.fields.january },
+      last: { takenAt: aa.snapshotTimes.at(-1), count: aa.fields.december },
+      added: aa.fields.added,
+      removed: aa.fields.removed,
+      newest: expect.any(Array),
+      snapshots: aa.snapshots,
+    });
+    // The script planted the two newest names. The third comes from a month with more than one new component.
+    expect(cards.familyGrew?.newest).toHaveLength(3);
+    expect(cards.familyGrew?.newest.slice(0, aa.fields.newest.length)).toEqual(aa.fields.newest);
+    expect(cards.glowUp).toBeNull();
+  });
+});
+
 describe("the cards on one CJA snapshot", () => {
   it("give the planted counts from the December snapshot alone, with no change since January", () => {
     const december = buildCards(modelOf(loadFixtureFiles("cja/cja-sdr-2026-12.json")), YEAR);

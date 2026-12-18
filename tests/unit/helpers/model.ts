@@ -1,7 +1,7 @@
 /**
  * Small hand-made models for the card tests. Every name and ID here is invented.
  */
-import type { BuiltComponent, Component, DerivedField, Model, Snapshot } from "../../../src/read/model.ts";
+import type { BuiltComponent, Component, DerivedField, Grade, Model, Snapshot } from "../../../src/read/model.ts";
 
 export function field(id: string, parts: Partial<Component> = {}): Component {
   return { id, name: id, description: null, tags: [], ...parts };
@@ -58,4 +58,27 @@ export function modelOf(...snapshots: Snapshot[]): Model {
 /** A time on a day, as the readers write it. */
 export function at(day: string): string {
   return `${day}T09:00:00.000Z`;
+}
+
+/** A grade of the snapshot taken at noon UTC on the day given, by the made-up pack "test" in version 1.0. */
+export function grade(day: string, parts: Partial<Grade> = {}): Grade {
+  return {
+    kind: "grade",
+    implementationId: "dv_test_one",
+    implementationName: "Test data view",
+    platform: "cja",
+    grade: "C",
+    overallPct: 60,
+    categories: [],
+    findings: [],
+    generatedAt: `${day}T12:00:00.000Z`,
+    rubricPack: "test",
+    rubricVersion: "1.0",
+    ...parts,
+  };
+}
+
+/** The model with grades, which must be oldest first. */
+export function withGrades(model: Model, ...grades: Grade[]): Model {
+  return { ...model, grades };
 }

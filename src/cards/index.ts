@@ -4,6 +4,8 @@
  */
 import type { Model } from "../read/model.ts";
 import { busiestMonth, type BusiestMonthCard } from "./busiest-month.ts";
+import { familyGrew, type FamilyGrewCard } from "./family-grew.ts";
+import { glowUp, type GlowUpCard } from "./glow-up.ts";
 import { mostComplex, type MostComplexCard } from "./most-complex.ts";
 import { namingStyle, type NamingStyleCard } from "./naming-style.ts";
 import { topBuilders, type TopBuildersCard } from "./top-builders.ts";
@@ -19,12 +21,25 @@ export interface Cards {
   vintage: VintageCard | null;
   mostComplex: MostComplexCard | null;
   namingStyle: NamingStyleCard | null;
+  familyGrew: FamilyGrewCard | null;
+  glowUp: GlowUpCard | null;
 }
 
 export function buildCards(model: Model, year: number): Cards {
   const view = viewYear(model, year);
-  if (!view)
-    return { year, yearInNumbers: null, busiestMonth: null, topBuilders: null, vintage: null, mostComplex: null, namingStyle: null };
+  if (!view) {
+    return {
+      year,
+      yearInNumbers: null,
+      busiestMonth: null,
+      topBuilders: null,
+      vintage: null,
+      mostComplex: null,
+      namingStyle: null,
+      familyGrew: null,
+      glowUp: null,
+    };
+  }
   return {
     year,
     yearInNumbers: yearInNumbers(view),
@@ -33,5 +48,7 @@ export function buildCards(model: Model, year: number): Cards {
     vintage: vintage(view),
     mostComplex: mostComplex(view),
     namingStyle: namingStyle(view),
+    familyGrew: familyGrew(view),
+    glowUp: glowUp(model, year),
   };
 }
