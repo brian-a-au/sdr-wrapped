@@ -7,11 +7,11 @@
 /** Every image is a square of this many pixels, which LinkedIn and Slack both show well. */
 export const SIZE = 1080;
 
-/** The mockup's colors. */
+/** The colors of the design: navy ink, off-white paper, lime and coral. */
 export const COLORS = {
-  ink: "#121826",
-  paper: "#F4F1EA",
-  lime: "#C6F24E",
+  ink: "#141826",
+  paper: "#F3F0E8",
+  lime: "#C8F169",
   coral: "#FF6B4A",
   /** Small text on ink. */
   onInk: "#C9C3B4",
@@ -31,12 +31,12 @@ export const COLORS = {
   bar: "#C9C3B4",
   /** A plain chip on paper. */
   chip: "#E6E1D4",
-  /** The earlier of two grades on ink: it steps back for the later one. */
-  mutedOnInk: "#8A93A6",
   /** A bar on ink that is not the one that leads. */
   barOnInk: "#E4E0D6",
   /** An empty track on lime: ink at 15%. */
-  trackOnLime: "rgba(18,24,38,0.15)",
+  trackOnLime: "rgba(20,24,38,0.15)",
+  /** A filled chip on ink. */
+  chipFillOnInk: "#2A2F42",
 } as const;
 
 export type FontFamily = "heading" | "body" | "mono";
@@ -45,7 +45,7 @@ export interface Font {
   family: FontFamily;
   /** In pixels of the image. */
   size: number;
-  weight: 400 | 600 | 700;
+  weight: 400 | 500 | 600 | 700;
 }
 
 /**

@@ -10,6 +10,7 @@ import { type Font, fontCss, type Measure, type Scene, SIZE } from "./scene.ts";
 
 /** One font of each kind and weight that the cards use. The size does not matter for loading. */
 const FONTS: readonly Font[] = [
+  { family: "heading", size: 72, weight: 500 },
   { family: "heading", size: 72, weight: 700 },
   { family: "body", size: 34, weight: 400 },
   { family: "body", size: 26, weight: 600 },

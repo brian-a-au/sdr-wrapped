@@ -28,6 +28,20 @@ export function showStatus(text: string): void {
   element("status").textContent = text;
 }
 
+/** True when the person opened the list of files. It is shut again on "Start over". */
+let filesOpen = false;
+
+/** Opens or shuts the list of files. */
+function showFiles(open: boolean): void {
+  element("files-toggle").setAttribute("aria-expanded", String(open));
+  element("files").hidden = !open;
+}
+
+element("files-toggle").addEventListener("click", () => {
+  filesOpen = element("files-toggle").getAttribute("aria-expanded") !== "true";
+  showFiles(filesOpen);
+});
+
 /** A download did not work. */
 function showDownloadProblem(): void {
   showStatus("The image could not be made. Reload the page and try again.");
@@ -43,12 +57,16 @@ export function showLoaded(loaded: Loaded | null, sample = false): void {
   const files = element("files");
 
   section.hidden = loaded === null || loaded.files.length === 0;
+  // Once something is loaded, the cards come first and the drop zone moves below them.
+  element("page").classList.toggle("is-loaded", !section.hidden);
   chips.replaceChildren();
   files.replaceChildren();
   problem.hidden = true;
   problem.textContent = "";
   showCards(loaded?.ok ? loaded.model : null, sample, showDownloadProblem);
   if (loaded === null) {
+    filesOpen = false;
+    showFiles(false);
     showYear(new Date().getFullYear());
     return;
   }
@@ -66,6 +84,8 @@ export function showLoaded(loaded: Loaded | null, sample = false): void {
     problem.hidden = false;
   }
 
+  // The list is shut, unless the person opened it or a file was not read: then it shows why.
+  showFiles(filesOpen || !loaded.ok || loaded.files.some((file) => file.status !== "read"));
   element("files-summary").textContent = summaryLine(loaded.files);
   for (const row of fileRows(loaded.files)) {
     const item = make("li", `file file-${row.status}`, "");

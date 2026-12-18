@@ -23,6 +23,7 @@ test("the sample data shows the eight cards, with the mockup's words", async ({ 
   await expect(page.getByRole("heading", { level: 2, name: "Your cards" })).toBeVisible();
   await expect(page.locator("#cards-note")).toHaveText(`8 cards and a summary for ${cja.year}. Each is a 1080 by 1080 image.`);
   expect(await cardNames(page)).toEqual([
+    "Summary",
     "Your year in numbers",
     "Busiest month",
     "Top builders",
@@ -31,7 +32,6 @@ test("the sample data shows the eight cards, with the mockup's words", async ({ 
     "Your naming style",
     "The family grew",
     "Glow-up",
-    "Summary",
   ]);
 
   expect(await linesOf(page, "The family grew")).toEqual([
@@ -137,13 +137,13 @@ test("an AA year shows six cards, with counts from segments and no owner number"
 
   await expect(page.locator("#cards-note")).toHaveText(`6 cards and a summary for ${aa.year}. Each is a 1080 by 1080 image.`);
   expect(await cardNames(page)).toEqual([
+    "Summary",
     "Your year in numbers",
     "Busiest month",
     "Top builders",
     "Vintage award",
     "Your naming style",
     "The family grew",
-    "Summary",
   ]);
   expect((await linesOf(page, "The family grew")).slice(1, 4)).toEqual([
     "Dimensions and metrics in the report suite, January to December.",

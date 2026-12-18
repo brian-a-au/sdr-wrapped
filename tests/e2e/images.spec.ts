@@ -6,8 +6,10 @@ import { isPng, readPng, readZip } from "./helpers/png.ts";
 import { expect, test } from "./helpers/test.ts";
 
 const { cja, aa } = expected;
-const COLORS = { ink: "#121826", paper: "#F4F1EA", lime: "#C6F24E", coral: "#FF6B4A" };
+const COLORS = { ink: "#141826", paper: "#F3F0E8", lime: "#C8F169", coral: "#FF6B4A" };
+// The summary leads the page, larger than the other cards.
 const CJA_CARDS = [
+  "Summary",
   "Your year in numbers",
   "Busiest month",
   "Top builders",
@@ -16,7 +18,6 @@ const CJA_CARDS = [
   "Your naming style",
   "The family grew",
   "Glow-up",
-  "Summary",
 ];
 
 async function loadSample(page: Page, sample: "CJA" | "AA", cards: number): Promise<void> {
@@ -46,6 +47,7 @@ test("each card is drawn as a square image on its own ground", async ({ page }) 
   );
   // The first shape of an image is its ground.
   expect(await images.evaluateAll((list) => list.map((svg) => svg.querySelector("rect")?.getAttribute("fill")))).toEqual([
+    COLORS.coral,
     COLORS.ink,
     COLORS.paper,
     COLORS.lime,
@@ -54,7 +56,6 @@ test("each card is drawn as a square image on its own ground", async ({ page }) 
     COLORS.paper,
     COLORS.lime,
     COLORS.ink,
-    COLORS.coral,
   ]);
   // An image is a square on the page too, and as wide as its card.
   for (const box of await images.evaluateAll((list) =>
@@ -119,9 +120,11 @@ test("the images carry the words of the cards", async ({ page }) => {
     expect(await drawn(page, "Summary")).toContain(text);
   }
 
-  // The chart: twelve bars, and only October's is coral.
+  // The chart: twelve bars on an ink floor line, and only October's is coral.
   const bars = page.getByRole("article", { name: "Busiest month" }).locator("svg path");
-  expect(await bars.evaluateAll((list) => list.map((bar) => bar.getAttribute("fill")))).toEqual(
+  const fills = await bars.evaluateAll((list) => list.map((bar) => bar.getAttribute("fill")));
+  expect(fills.filter((fill) => fill === COLORS.ink)).toHaveLength(1);
+  expect(fills.filter((fill) => fill !== COLORS.ink)).toEqual(
     cja.built.activityByMonth.map((_: number, month: number) => (month === cja.built.busiestMonth.month - 1 ? COLORS.coral : "#C9C3B4")),
   );
 });
@@ -171,7 +174,8 @@ test("the images are drawn with the page's own fonts", async ({ page }) => {
     const pen = document.createElement("canvas").getContext("2d");
     if (!pen) return [];
     pen.font = "600 26px Inter";
-    return images.slice(0, 8).map((image) => {
+    // The first image is the summary, which has no such corner.
+    return images.slice(1).map((image) => {
       const name = image.querySelectorAll("text")[1];
       const content = name?.textContent ?? "";
       const spacing = Number(name?.getAttribute("letter-spacing")) * (content.length - 1);
@@ -236,7 +240,7 @@ test("a wide-set name full of letter pairs that a font tucks together stays insi
   await loadSample(page, "CJA", 9);
   // Pairs such as "AV", "AW", "TA" and "YA" are set closer than their letters' widths.
   await page.getByLabel("Name on the cards").fill("Away Travel Avava Wavy Tower");
-  await expect(page.locator("#card-list article svg").first()).toContainText("AWAY TRAVEL AVAVA WAVY TOWER");
+  await expect(page.locator("#card-list article svg").nth(1)).toContainText("AWAY TRAVEL AVAVA WAVY TOWER");
   expect(await layoutProblems(page)).toEqual([]);
 });
 

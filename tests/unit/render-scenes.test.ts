@@ -285,6 +285,34 @@ describe("the scenes of the AA year", () => {
   });
 });
 
+function yearScene(rows: Array<{ big: string; label: string }>): Scene {
+  return cardScene(
+    { key: "year-in-numbers", name: "Your year in numbers", title: "Your year in numbers", rows, footnote: "Segments, 12 snapshots." },
+    { year: YEAR, implementation: "Sample" },
+    measure,
+  );
+}
+
+/** The size of the largest lime number on a scene. */
+function biggest(scene: Scene): number {
+  return Math.max(
+    ...texts(scene)
+      .filter((item) => item.fill === COLORS.lime)
+      .map((item) => item.font.size),
+  );
+}
+
+describe("the year in numbers", () => {
+  it("gives fewer numbers more room, so one number fills the card", () => {
+    const row = { big: "148", label: "segments created or edited" };
+    const [single, pair, three] = [yearScene([row]), yearScene([row, row]), yearScene([row, row, row])];
+    for (const scene of [single, pair, three]) checkScene(scene);
+    expect(biggest(single)).toBeGreaterThan(biggest(pair));
+    expect(biggest(pair)).toBeGreaterThan(biggest(three));
+    expect(biggest(single)).toBeGreaterThanOrEqual(250);
+  });
+});
+
 describe("scenes with words that are hard to fit", () => {
   const long = "Supercalifragilistic".repeat(15);
   const sentence = "A very long name of a component that somebody wrote with care and many words, and then some more words to be sure. "

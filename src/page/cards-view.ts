@@ -115,7 +115,8 @@ function hideButton(key: CardKey, describedBy: string): HTMLElement {
 
 function drawCard(words: CardWords | SummaryWords, image: Drawn, canHide: boolean, onError: () => void): HTMLElement {
   const card = document.createElement("article");
-  card.className = "card";
+  // The summary leads, larger than the other cards.
+  card.className = words.key === "summary" ? "card card-featured" : "card";
   const title = make("h3", "card-name", words.name);
   title.id = `card-${words.key}`;
   card.setAttribute("aria-labelledby", title.id);
@@ -162,7 +163,10 @@ function render(): void {
     for (const [index, words] of [...all, ...(summary ? [summary] : [])].entries()) {
       const image = { name: words.name, file: imageName(year, words.key, index), scene: cardScene(words, context, measure) };
       drawn.push(image);
-      articles.push(drawCard(words, image, CARDS_WITH_NAMES.some((key) => key === words.key) && hasName(cards, words.key), onError));
+      const article = drawCard(words, image, CARDS_WITH_NAMES.some((key) => key === words.key) && hasName(cards, words.key), onError);
+      // The summary is drawn last, so its file comes last in the archive, but it is shown first.
+      if (words.key === "summary") articles.unshift(article);
+      else articles.push(article);
     }
     // Only a CJA file has owners by name. An AA owner is a number, and it is never shown.
     const names = element("names-switch");
