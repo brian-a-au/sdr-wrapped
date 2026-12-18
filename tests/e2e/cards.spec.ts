@@ -1,4 +1,4 @@
-/** The cards on the page: plain text for now. Every count comes from fixtures/expected.json. */
+/** The words of the cards on the page, as a screen reader gets them. Every count comes from fixtures/expected.json. */
 import type { Page } from "@playwright/test";
 import { chooseFiles, expected, fixture, fixtureText } from "./helpers/files.ts";
 import { expect, test } from "./helpers/test.ts";
@@ -16,12 +16,12 @@ async function cardNames(page: Page): Promise<string[]> {
   return page.locator("#card-list article h3").allTextContents();
 }
 
-test("the sample data shows the six cards, with the mockup's words", async ({ page }) => {
+test("the sample data shows the eight cards, with the mockup's words", async ({ page }) => {
   await page.goto("./");
   await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
 
   await expect(page.getByRole("heading", { level: 2, name: "Your cards" })).toBeVisible();
-  await expect(page.locator("#cards-note")).toHaveText(`6 cards and a summary for ${cja.year}. Each is a 1080 by 1080 image.`);
+  await expect(page.locator("#cards-note")).toHaveText(`8 cards and a summary for ${cja.year}. Each is a 1080 by 1080 image.`);
   expect(await cardNames(page)).toEqual([
     "Your year in numbers",
     "Busiest month",
@@ -29,7 +29,32 @@ test("the sample data shows the six cards, with the mockup's words", async ({ pa
     "Vintage award",
     "Most complex",
     "Your naming style",
+    "The family grew",
+    "Glow-up",
     "Summary",
+  ]);
+
+  expect(await linesOf(page, "The family grew")).toEqual([
+    "The family grew",
+    "Dimensions and metrics in the data view, January to December.",
+    `${cja.fields.january} in January`,
+    `${cja.fields.december} in December`,
+    `+${cja.fields.added} added, newest: ${cja.fields.newest.join(", ")}`,
+    `\u2212${cja.fields.removed} removed during the year`,
+    `Compared by component ID across ${cja.snapshots} snapshots.`,
+  ]);
+
+  const { first, last } = cja.grades;
+  const glow = await linesOf(page, "Glow-up");
+  expect(glow.slice(0, 3)).toEqual([
+    "The glow-up",
+    `${first.grade} to ${last.grade}`,
+    `${first.overallPercent}% in January, ${last.overallPercent}% in December.`,
+  ]);
+  expect(glow).toContain("Governance: 52% to 79%, +27");
+  expect(glow.slice(-2)).toEqual([
+    `White mark: January. Bar: December. ${cja.grades.findingsStopped.length} findings stopped firing.`,
+    `By sdr-grader's rubric, pack ${cja.grades.rubric.version}. A review aid, not a certificate.`,
   ]);
 
   expect(await linesOf(page, "Your year in numbers")).toEqual([
@@ -95,27 +120,35 @@ test("the sample data shows the six cards, with the mockup's words", async ({ pa
 test("the cards show no ID and no owner name", async ({ page }) => {
   await page.goto("./");
   await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
-  await expect(page.locator("#card-list article")).toHaveCount(7);
+  await expect(page.locator("#card-list article")).toHaveCount(9);
   const body = page.locator("body");
   await expect(body).not.toContainText(cja.implementation.id);
   for (const builder of cja.builders) await expect(body).not.toContainText(builder.name);
+  for (const id of [...cja.grades.findingsStopped, ...cja.grades.findingsKept, ...cja.grades.findingsStarted])
+    await expect(body).not.toContainText(id);
 });
 
-test("an AA year shows five cards, with counts from segments and no owner number", async ({ page }) => {
+test("an AA year shows six cards, with counts from segments and no owner number", async ({ page }) => {
   await page.goto("./");
   await chooseFiles(
     page,
     Array.from({ length: 12 }, (_, month) => fixture("aa", `aa-snapshot-2026-${String(month + 1).padStart(2, "0")}.json`)),
   );
 
-  await expect(page.locator("#cards-note")).toHaveText(`5 cards and a summary for ${aa.year}. Each is a 1080 by 1080 image.`);
+  await expect(page.locator("#cards-note")).toHaveText(`6 cards and a summary for ${aa.year}. Each is a 1080 by 1080 image.`);
   expect(await cardNames(page)).toEqual([
     "Your year in numbers",
     "Busiest month",
     "Top builders",
     "Vintage award",
     "Your naming style",
+    "The family grew",
     "Summary",
+  ]);
+  expect((await linesOf(page, "The family grew")).slice(1, 4)).toEqual([
+    "Dimensions and metrics in the report suite, January to December.",
+    `${aa.fields.january} in January`,
+    `${aa.fields.december} in December`,
   ]);
 
   const numbers = await linesOf(page, "Your year in numbers");
@@ -151,7 +184,7 @@ test("there are no cards for grades alone, for a mixed set, or after Start over"
   await expect(page.locator("article")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
-  await expect(page.locator("#card-list article")).toHaveCount(7);
+  await expect(page.locator("#card-list article")).toHaveCount(9);
 
   await chooseFiles(page, [fixture("aa", "aa-snapshot-2026-01.json")]);
   await expect(page.locator("#problem")).toBeVisible();
@@ -159,7 +192,7 @@ test("there are no cards for grades alone, for a mixed set, or after Start over"
   await expect(page.locator("article")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
-  await expect(page.locator("#card-list article")).toHaveCount(7);
+  await expect(page.locator("#card-list article")).toHaveCount(9);
   await page.getByRole("button", { name: "Start over" }).click();
   await expect(page.locator("article")).toHaveCount(0);
 });
@@ -192,6 +225,6 @@ test("the cards fit a narrow screen with no sideways scroll", async ({ page }) =
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("./");
   await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
-  await expect(page.locator("#card-list article")).toHaveCount(7);
+  await expect(page.locator("#card-list article")).toHaveCount(9);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardsNote, chipsFor, imageName, fileRows, formatDay, summaryLine } from "../../src/page/describe.ts";
+import { cardsNote, chipsFor, imageName, fileRows, formatDay, summaryLine, yearsToTry } from "../../src/page/describe.ts";
 import { buildModel } from "../../src/read/build-model.ts";
 import type { Loaded, Model } from "../../src/read/model.ts";
 import { readFile } from "../../src/read/read-file.ts";
@@ -162,6 +162,15 @@ describe("summaryLine", () => {
     ).toBe("Read 1 of 2 files.");
     expect(summaryLine(load([["a.json", cjaAt("2026-01-28 06:00:00 UTC")]]).files)).toBe("Read 1 of 1 file.");
     expect(summaryLine(load([["b.txt", "x"]]).files)).toBe("Read 0 of 1 file.");
+  });
+});
+
+describe("yearsToTry", () => {
+  it("gives each year from the newest snapshot back to the year before the oldest one", () => {
+    const one = model([cjaAt("2026-12-28 06:00:00 PST")]);
+    expect(yearsToTry(one)).toEqual([2026, 2025]);
+    const three = model([cjaAt("2024-03-01 06:00:00 PST"), cjaAt("2026-12-28 06:00:00 PST")]);
+    expect(yearsToTry(three)).toEqual([2026, 2025, 2024, 2023]);
   });
 });
 

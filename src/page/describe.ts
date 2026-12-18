@@ -109,6 +109,15 @@ export function summaryLine(files: readonly FileReading[]): string {
   return `Read ${read.toLocaleString("en-US")} of ${count(files.length, "file")}.`;
 }
 
+/**
+ * The years the page can try for cards, newest first: each year that has a snapshot, the years
+ * between them, and the year before the oldest snapshot, whose dates that snapshot still holds.
+ */
+export function yearsToTry(model: Model): number[] {
+  const oldest = Number(model.snapshots[0]?.takenAt.slice(0, 4) ?? model.year) - 1;
+  return Array.from({ length: Math.max(1, model.year - oldest + 1) }, (_, index) => model.year - index);
+}
+
 /** The line under "Your cards". */
 export function cardsNote(cards: number, year: number): string {
   return `${cards} ${cards === 1 ? "card" : "cards"} and a summary for ${year}. Each is a ${SIZE} by ${SIZE} image.`;
