@@ -107,3 +107,8 @@ export function summaryLine(files: readonly FileReading[]): string {
   const read = files.filter((file) => file.status === "read").length;
   return `Read ${read.toLocaleString("en-US")} of ${count(files.length, "file")}.`;
 }
+
+/** The line under "Your cards". */
+export function cardsNote(cards: number, year: number): string {
+  return `${cards} ${cards === 1 ? "card" : "cards"} for ${year}, as plain text for now.`;
+}

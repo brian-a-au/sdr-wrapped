@@ -48,14 +48,6 @@ test("the sample data loads the made-up CJA year and lists what was read", async
   );
 });
 
-test("the page shows no cards yet, and no ID of the implementation", async ({ page }) => {
-  await page.goto("./");
-  await page.getByRole("button", { name: "Try with sample data" }).click();
-  await expect(page.locator("#files .file")).toHaveCount(cja.snapshots + cja.grades.files);
-  await expect(page.locator("article")).toHaveCount(0);
-  await expect(page.locator("body")).not.toContainText(cja.implementation.id);
-});
-
 test("the sample data takes the place of files that were loaded before", async ({ page }) => {
   await page.goto("./");
   await chooseFiles(page, [fixture("aa", "aa-snapshot-2026-01.json")]);
@@ -74,5 +66,6 @@ test("Start over clears what was read", async ({ page }) => {
   await page.getByRole("button", { name: "Start over" }).click();
   await expect(page.locator("#loaded")).toBeHidden();
   await expect(page.locator("#files .file")).toHaveCount(0);
+  await expect(page.locator("article")).toHaveCount(0);
   await expect(page.locator("#status")).toHaveText("");
 });

@@ -1,0 +1,354 @@
+/** The words of each card. The CJA year must read as the mockup does. */
+import { describe, expect, it } from "vitest";
+import { buildCards, type Cards } from "../../src/cards/index.ts";
+import { cardTexts, type CardText } from "../../src/cards/text.ts";
+import { expectedCounts, loadFixtures, modelOf as fixtureModel } from "./helpers/fixtures.ts";
+import { at, built, field, modelOf, snapshot } from "./helpers/model.ts";
+
+const { cja, aa } = expectedCounts();
+const YEAR = 2026;
+
+function byKey(texts: CardText[]): Record<string, CardText> {
+  return Object.fromEntries(texts.map((text) => [text.key, text]));
+}
+
+const none: Cards = {
+  year: YEAR,
+  yearInNumbers: null,
+  busiestMonth: null,
+  topBuilders: null,
+  vintage: null,
+  mostComplex: null,
+  namingStyle: null,
+};
+
+const withChange = (count: number) =>
+  byKey(
+    cardTexts({
+      ...none,
+      yearInNumbers: { created: 0, edited: 3, change: { count, sinceMonth: 0 }, snapshots: 4, counted: ["segment"] },
+    }),
+  )["year-in-numbers"]?.lines;
+
+const vintageLines = (parts: { neverEdited: boolean; fullYears: number; name?: string | null }) =>
+  byKey(
+    cardTexts({
+      ...none,
+      vintage: {
+        family: "calculatedMetric",
+        name: "Old one",
+        lastChanged: "2014-08-05T10:00:00.000Z",
+        counted: ["segment", "calculatedMetric"],
+        ...parts,
+      },
+    }),
+  ).vintage?.lines;
+
+const style = (label: Cards["namingStyle"] & object) => byKey(cardTexts({ ...none, namingStyle: label }))["naming-style"];
+
+describe("the words of the cards on the CJA year", () => {
+  const model = fixtureModel(loadFixtures("cja", "grader"));
+  const texts = cardTexts(buildCards(model, YEAR));
+  const cards = byKey(texts);
+
+  it("has the six cards, in order", () => {
+    expect(texts.map((text) => [text.key, text.name])).toEqual([
+      ["year-in-numbers", "Your year in numbers"],
+      ["busiest-month", "Busiest month"],
+      ["top-builders", "Top builders"],
+      ["vintage", "Vintage award"],
+      ["most-complex", "Most complex"],
+      ["naming-style", "Your naming style"],
+    ]);
+  });
+
+  it("your year in numbers", () => {
+    expect(cards["year-in-numbers"]).toMatchObject({
+      lines: [
+        `${cja.built.created} segments and calculated metrics created`,
+        `${cja.built.edited} edits to the ones you already had`,
+        `+${cja.built.change} more segments and calculated metrics than in January`,
+      ],
+      footnote: `Segments and calculated metrics, ${cja.snapshots} snapshots.`,
+    });
+  });
+
+  it("busiest month", () => {
+    const { busiestMonth, quietestMonth, activityByMonth } = cja.built;
+    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    expect(cards["busiest-month"]).toMatchObject({
+      lines: [
+        "Your busiest month was",
+        busiestMonth.name,
+        `${busiestMonth.count} creates and edits. Something was launching.`,
+        `Creates and edits by month: highest in ${busiestMonth.name} at ${busiestMonth.count}, lowest in ${quietestMonth.name} at ${quietestMonth.count}.`,
+        months.map((month, index) => `${month} ${activityByMonth[index]}`).join(", "),
+      ],
+      footnote: "Segments and calculated metrics, by created and modified dates.",
+    });
+  });
+
+  it("top builders, with no name on it", () => {
+    const [first, second, third] = cja.builders;
+    expect(cards["top-builders"]).toMatchObject({
+      lines: [
+        "The people who made the most this year.",
+        `1. Builder 1, ${first.created} created`,
+        `2. Builder 2, ${second.created} created`,
+        `3. Builder 3, ${third.created} created`,
+      ],
+      footnote: "Segments and calculated metrics by owner. Names hidden.",
+    });
+  });
+
+  it("top builders, with names when the person turns them on", () => {
+    const named = byKey(cardTexts(buildCards(model, YEAR), { showNames: true }))["top-builders"];
+    expect(named?.lines[1]).toBe(`1. ${cja.builders[0].name}, ${cja.builders[0].created} created`);
+    expect(named?.footnote).toBe("Segments and calculated metrics by owner.");
+  });
+
+  it("vintage award", () => {
+    expect(cards.vintage).toMatchObject({
+      lines: [
+        "The vintage award goes to",
+        "SEGMENT",
+        cja.oldest.name,
+        "2019",
+        "Last changed March 14, 2019. Seven years without a single edit.",
+      ],
+      footnote: "Oldest segment or calculated metric nobody changed this year.",
+    });
+  });
+
+  it("most complex", () => {
+    expect(cards["most-complex"]).toMatchObject({
+      lines: [
+        "Your most complex build this year",
+        cja.mostComplex.name,
+        "CALCULATED METRIC",
+        `${cja.mostComplex.score} / 100 complexity`,
+        "Segment filter",
+        "If",
+        "Division",
+        "Rolling window",
+        `${cja.mostComplex.metricReferences} metrics`,
+      ],
+      footnote: "Highest score created or edited this year, from cja_auto_sdr.",
+    });
+  });
+
+  it("your naming style", () => {
+    expect(cards["naming-style"]).toMatchObject({
+      lines: [
+        "Your naming style is",
+        cja.naming.label,
+        "Four casing styles, three separators, and the confidence to use them all.",
+        "page_name, Page Name, PageName, page-name",
+        `${cja.naming.describedPercent}% have a description`,
+        `${cja.naming.taggedPercent}% have a tag`,
+        `${cja.naming.versionEndings} names end in v2 or final`,
+      ],
+      footnote: "Room to grow: Librarians describe and tag 80%.",
+    });
+  });
+
+  it("shows no ID, and no owner while names are off", () => {
+    const words = JSON.stringify(texts);
+    const snapshots = model.snapshots;
+    const ids = snapshots.flatMap((s) =>
+      [...s.dimensions, ...s.metrics, ...s.segments, ...s.calculatedMetrics, ...s.derivedFields].map((c) => c.id),
+    );
+    expect(ids.length).toBeGreaterThan(10_000);
+    expect([...new Set(ids), model.implementation.id].filter((id) => words.includes(id))).toEqual([]);
+    const owners = new Set(
+      snapshots.flatMap((s) => [...s.segments, ...s.calculatedMetrics].flatMap((c) => (c.owner === null ? [] : [c.owner]))),
+    );
+    expect(owners.size).toBe(10);
+    expect([...owners].filter((owner) => words.includes(owner))).toEqual([]);
+  });
+});
+
+describe("the words of the cards on the AA year", () => {
+  const model = fixtureModel(loadFixtures("aa"));
+  const cards = byKey(cardTexts(buildCards(model, YEAR)));
+
+  it("say that dates come from segments only", () => {
+    expect(cards["year-in-numbers"]?.lines[0]).toBe(`${aa.segments.created} segments created`);
+    expect(cards["year-in-numbers"]?.lines[2]).toMatch(/^\+\d+ more segments and calculated metrics than in January$/);
+    expect(cards["year-in-numbers"]?.footnote).toBe(`Created and edited count segments only. ${aa.snapshots} snapshots.`);
+    expect(cards["busiest-month"]?.footnote).toBe("Segments, by created and modified dates.");
+    expect(cards["top-builders"]?.footnote).toBe("Segments by owner. Names hidden.");
+    expect(cards.vintage?.footnote).toBe("Oldest segment nobody changed this year.");
+    expect(cards["most-complex"]).toBeUndefined();
+  });
+
+  it("never show an owner number, even with names turned on", () => {
+    const named = cardTexts(buildCards(model, YEAR), { showNames: true });
+    expect(byKey(named)["top-builders"]).toMatchObject({
+      lines: expect.arrayContaining([`1. Builder 1, ${aa.builders[0].created} created`]),
+      footnote: "Segments by owner. Names hidden.",
+    });
+    expect(aa.builders.filter((builder: { ownerId: string }) => JSON.stringify(named).includes(builder.ownerId))).toEqual([]);
+  });
+});
+
+describe("the words for other numbers", () => {
+  it("leave out a card that is missing", () => {
+    expect(cardTexts(none)).toEqual([]);
+  });
+
+  it("write one of a thing in the singular", () => {
+    const cards = byKey(
+      cardTexts({
+        ...none,
+        yearInNumbers: {
+          created: 1,
+          edited: 1,
+          change: { count: 1, sinceMonth: 2 },
+          snapshots: 1,
+          counted: ["segment", "calculatedMetric"],
+        },
+        topBuilders: { builders: [{ owner: "Owner A", created: 1 }], ownersAreNames: true, counted: ["calculatedMetric"] },
+        mostComplex: { family: "segment", name: "One", score: 41.5, functionsUsed: [], metricReferences: 1 },
+        namingStyle: {
+          names: 9,
+          described: 1,
+          describedPercent: 11,
+          tagged: 0,
+          taggedPercent: 0,
+          versionEndings: 1,
+          endingsFound: ["new"],
+          styles: ["snake"],
+          separators: 1,
+          label: "Minimalist",
+        },
+      }),
+    );
+    expect(cards["year-in-numbers"]).toMatchObject({
+      lines: [
+        "1 segment or calculated metric created",
+        "1 edit to one you already had",
+        "+1 more segment or calculated metric than in March",
+      ],
+      footnote: "Segments and calculated metrics, 1 snapshot.",
+    });
+    expect(cards["top-builders"]).toMatchObject({
+      lines: ["The person who made the most this year.", "1. Builder 1, 1 created"],
+      footnote: "Calculated metrics by owner. Names hidden.",
+    });
+    expect(cards["most-complex"]?.lines).toEqual([
+      "Your most complex build this year",
+      "One",
+      "SEGMENT",
+      "42 / 100 complexity",
+      "1 metric",
+    ]);
+    expect(cards["naming-style"]?.lines.at(-1)).toBe("1 name ends in new");
+  });
+
+  it("say fewer, or the same number, when the change is not up", () => {
+    expect(withChange(-8)?.[2]).toBe("8 fewer segments and calculated metrics than in January");
+    expect(withChange(-1)?.[2]).toBe("1 fewer segment or calculated metric than in January");
+    expect(withChange(0)?.[2]).toBe("The same number of segments and calculated metrics as in January");
+    expect(withChange(1200)?.[2]).toBe("+1,200 more segments and calculated metrics than in January");
+  });
+
+  it("leave out the lowest month when only one month has data", () => {
+    const months = [0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    const lines = byKey(cardTexts({ ...none, busiestMonth: { months, busiest: 2, quietest: 2, total: 5, counted: ["segment"] } }))[
+      "busiest-month"
+    ]?.lines;
+    expect(lines?.[3]).toBe("Creates and edits by month: highest in March at 5.");
+  });
+
+  it("word the vintage award by what the file knows", () => {
+    expect(vintageLines({ neverEdited: false, fullYears: 12 })).toEqual([
+      "The vintage award goes to",
+      "CALCULATED METRIC",
+      "Old one",
+      "2014",
+      "Last changed August 5, 2014. Twelve years without a single edit.",
+    ]);
+    expect(vintageLines({ neverEdited: true, fullYears: 13 })?.at(-1)).toBe(
+      "Created August 5, 2014, and not changed since. 13 years without a single edit.",
+    );
+    expect(vintageLines({ neverEdited: false, fullYears: 1 })?.at(-1)).toBe("Last changed August 5, 2014. One year without a single edit.");
+    expect(vintageLines({ neverEdited: false, fullYears: 0 })?.at(-1)).toBe("Last changed August 5, 2014.");
+    expect(vintageLines({ neverEdited: false, fullYears: 3, name: null })).toHaveLength(4);
+  });
+
+  it("show at most four functions on the most complex card, in plain words", () => {
+    const lines = byKey(
+      cardTexts({
+        ...none,
+        mostComplex: {
+          family: "derivedField",
+          name: "Channel group",
+          score: 70,
+          functionsUsed: ["Case When", "Conditional (If)", "Column Sum", "Lowercase", "Trim", "Concatenate"],
+          metricReferences: null,
+        },
+      }),
+    )["most-complex"]?.lines;
+    expect(lines).toEqual([
+      "Your most complex build this year",
+      "Channel group",
+      "DERIVED FIELD",
+      "70 / 100 complexity",
+      "Case when",
+      "If",
+      "Column sum",
+      "Lowercase",
+    ]);
+  });
+
+  it("have words for every naming label", () => {
+    const base = {
+      names: 100,
+      described: 50,
+      describedPercent: 50,
+      tagged: 50,
+      taggedPercent: 50,
+      versionEndings: 0,
+      endingsFound: [],
+      styles: ["spaces", "snake"],
+      separators: 2,
+    } as const;
+    const texts = (["Librarian", "Purist", "Chaotic Neutral", "Version Collector", "Minimalist", "Easygoing"] as const).map((label) =>
+      style({ ...base, styles: [...base.styles], endingsFound: ["v2", "final", "old"], versionEndings: 14, label }),
+    );
+    expect(texts.map((text) => text?.lines[2])).toEqual([
+      "Described, tagged and easy to find. Everything is on its shelf.",
+      "One style, used almost everywhere. Easy on the eyes.",
+      "Two casing styles, two separators, and the confidence to use them all.",
+      "14 names end in v2, final or old. Every draft gets to stay.",
+      "Few descriptions, and names that speak for themselves.",
+      "A little of everything, and nothing to extremes.",
+    ]);
+    expect(texts.map((text) => text?.lines[3])).toEqual(Array.from({ length: 6 }, () => "page_name, Page Name"));
+    expect(texts[0]?.footnote).toBe("Librarians describe and tag 80% or more.");
+    expect(new Set(texts.slice(1).map((text) => text?.footnote))).toEqual(new Set(["Room to grow: Librarians describe and tag 80%."]));
+    // No version words, no line about them.
+    expect(style({ ...base, styles: [], endingsFound: [], label: "Easygoing" })?.lines).toEqual([
+      "Your naming style is",
+      "Easygoing",
+      "A little of everything, and nothing to extremes.",
+      "50% have a description",
+      "50% have a tag",
+    ]);
+  });
+
+  it("never shame: no card says bad, unused, worst or messy", () => {
+    const model = modelOf(
+      snapshot("2026-06-30", {
+        dimensions: [field("d1", { name: "x" })],
+        segments: [
+          built("s1", { name: "y", created: at("2012-01-01") }),
+          built("s2", { name: "z", created: at("2026-02-01"), owner: "Owner A" }),
+        ],
+      }),
+    );
+    const words = JSON.stringify(cardTexts(buildCards(model, YEAR))).toLowerCase();
+    expect(words).not.toMatch(/\b(bad|unused|worst|messy|poor|fail|lazy)\b/);
+  });
+});

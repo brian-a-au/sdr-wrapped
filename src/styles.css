@@ -302,6 +302,57 @@ h1 {
   overflow-wrap: anywhere;
 }
 
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.cards h2 {
+  margin: 0;
+  font-family: var(--heading);
+  font-size: 32px;
+}
+
+.cards-note {
+  margin: -8px 0 0;
+  color: var(--text-soft);
+}
+
+.card-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 16px;
+}
+
+/* Plain text for now. The card images, with the mockup's colors, come in a later phase. */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 20px 24px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+  overflow-wrap: anywhere;
+}
+
+.card-name {
+  margin: 0 0 6px;
+  font-family: var(--heading);
+  font-size: 20px;
+}
+
+.card-line {
+  margin: 0;
+}
+
+.card-footnote {
+  margin: 10px 0 0;
+  font-size: 14px;
+  color: var(--text-note);
+}
+
 .files-head {
   display: flex;
   flex-wrap: wrap;
