@@ -4,7 +4,7 @@ Turn the SDR snapshots you already save into shareable "year in review" cards ab
 
 sdr-wrapped is a static web page. You drop files on it, and it reads them in your browser tab. Nothing is uploaded, and nothing is kept after you reload.
 
-**Status:** early. The page reads your files, shows six cards and a summary as images, and saves them as PNG files. Cards that compare snapshots, and the switches for names, come next.
+**Status:** early. The page reads your files, shows up to eight cards and a summary as images, and saves them as PNG files. You choose the year, the name on the cards and which names are shown.
 
 ## What it reads
 
@@ -34,8 +34,10 @@ Open http://localhost:4173/ and find "Try with sample SDR data". Choose "CJA" or
 - Your files are read in the browser tab. The page has no server, no analytics and no storage.
 - The page asks no other site for anything. Its fonts are local files, and a Content Security Policy forbids every other origin. The browser tests fail on any request to another origin.
 - Text from your files is shown as text and is never run.
-- No ID goes on an image, and builders are shown as "Builder 1", never by name.
-- An image does show the name of your data view or report suite, and the vintage and most complex cards show the name of one component. Look at an image before you share it.
+- No ID goes on an image. Builders are shown as "Builder 1" until you turn names on.
+- An image shows the name of your data view or report suite. You can change it in "Name on the cards".
+- Three cards show the name of a component: the vintage award, the most complex build and the family grew. Each has a "Hide name" switch.
+- The page stores none of these choices. Look at an image before you share it.
 
 ## Development
 

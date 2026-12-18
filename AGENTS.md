@@ -14,7 +14,7 @@ sdr-wrapped is a static web page. It turns SDR snapshots into shareable "year in
 
 It reads three kinds of file: cja_auto_sdr JSON output, aa_auto_sdr snapshots, and sdr-grader JSON output.
 
-The work is done in phases, one branch and one pull request each. The owner reviews and merges. Phase 1 was the skeleton, the readers and the fixtures. Phase 2 added cards 1 to 6. Phase 3 draws each card as a 1080 by 1080 image, adds the summary card, and lets the person download the images as PNG files. The history cards and the switches for names come in later phases.
+The work is done in phases, one branch and one pull request each. The owner reviews and merges. Phase 1 was the skeleton, the readers and the fixtures. Phase 2 added cards 1 to 6. Phase 3 draws each card as a 1080 by 1080 image, adds the summary card, and lets the person download the images as PNG files. Phase 4 adds the two cards that compare files, the family grew and the glow-up, and what the person chooses before sharing: the year, the name on the cards, builders by name, and a switch on a card that hides a component's name.
 
 The plan of record and the mockup are in `docs/plans/` on the owner's computer. That folder is git-ignored on purpose. Follow the plan. If part of it looks wrong, say why before you change course.
 
@@ -48,7 +48,7 @@ Run `npm run check:all` before each push. The pre-push hook (`.githooks/pre-push
 ## Layout
 
 - `src/read/`: the readers. `read-file.ts` turns the text of one file into a snapshot, a grade or a plain message. `detect.ts` tells the kind from the shape. `cja.ts`, `aa.ts` and `grader.ts` read one kind each. `fields.ts` checks one field at a time. `build-model.ts` puts the readings into one model and stops a mixed set. `model.ts` has the types. `limits.ts` has every limit.
-- `src/page/`: the page. `describe.ts` makes the words (no DOM, unit-tested). `view.ts` draws them. `cards-view.ts` draws the card images and saves them as PNG files. `dropped.ts` walks dropped folders. `sample.ts` fetches the CJA sample or the AA sample.
+- `src/page/`: the page. `describe.ts` makes the words (no DOM, unit-tested). `view.ts` draws them. `cards-view.ts` draws the card images, holds what the person chose for them, and saves them as PNG files. `dropped.ts` walks dropped folders. `sample.ts` fetches the CJA sample or the AA sample.
 - `src/cards/`: the cards, one file each, as pure functions with no DOM. `year-view.ts` works out what the model says about one year: which snapshot the cards read, and what was created and edited. `index.ts` builds every card, and a card whose input is missing is null. `naming-rules.ts` has the rules and thresholds of the naming style card in one table. `text.ts` makes the words of each card and of the summary, in the parts an image is drawn from.
 - `src/render/`: the card images. `scenes.ts` lays out each card as a scene: a list of shapes and lines of text, each at its place. `layout.ts` wraps text and stacks blocks. `svg.ts` draws a scene as SVG for the page, and `canvas.ts` draws the same scene on a canvas for the PNG. `zip.ts` puts the PNG files in one archive. `scene.ts` has the types, the colors and the fonts.
 - `scripts/`: `make-fixtures.ts` with `fixtures/` beside it, and `check-bundle-size.ts`.
@@ -72,7 +72,9 @@ Run `npm run check:all` before each push. The pre-push hook (`.githooks/pre-push
 - **Celebrate, never shame.** Say what a number counts. Never call a component unused: the files cannot show that.
 - **Only segments and calculated metrics carry dates**, and in AA files only segments do. The words of a card name the families it counted.
 - **An empty list is not a count of zero.** A file can be made without segments, calculated metrics or derived fields. Compare two snapshots only when both have the family.
-- **A component name goes on the vintage and most complex cards only.** The examples on the naming style card are made up.
+- **A component name goes on the vintage, most complex and family grew cards only**, and each of them has a switch that hides it (`CARDS_WITH_NAMES`). The examples on the naming style card are made up.
+- **The family grew compares the first and the last snapshot of the year by ID**, with the family as part of the key.
+- **The glow-up compares two grades only when their rubric pack and version match**, and only shows a rise. It says "by sdr-grader's rubric" and names the pack version. A finding's ID never goes on a card.
 - **Change a naming label's threshold in `NAMING_RULES`**, and keep a unit test for each label.
 
 ### Card images
@@ -91,6 +93,7 @@ Run `npm run check:all` before each push. The pre-push hook (`.githooks/pre-push
 - **No inline styles and no inline scripts.** Styles go in `src/styles.css`.
 - **Fonts are local files.** Never link to Google Fonts or any other site. Keep each font's license file next to it.
 - **No IDs on any card, and names off by default.** The only place an ID is shown is the message that stops a mixed set. An AA owner is a number, so it is never shown, even with names on.
+- **Nothing the person chooses is stored.** The year, the name on the cards and the name switches live in page memory. They are forgotten on reload, on "Start over", and when another implementation is loaded, so names are off again.
 - **Keep Vite `base` as `./`**, so one build works at `/` and under `/sdr-wrapped/`.
 - **Pin every GitHub Action to a commit SHA**, with the version in a comment. A unit test checks this, and that every job in `pages.yml` runs only when the repository is public.
 
