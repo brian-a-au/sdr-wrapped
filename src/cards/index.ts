@@ -1,0 +1,37 @@
+/**
+ * The cards of one year. Each card is a pure function: the same files and the same year give
+ * the same numbers. A card whose input is missing is null, and the page leaves it out.
+ */
+import type { Model } from "../read/model.ts";
+import { busiestMonth, type BusiestMonthCard } from "./busiest-month.ts";
+import { mostComplex, type MostComplexCard } from "./most-complex.ts";
+import { namingStyle, type NamingStyleCard } from "./naming-style.ts";
+import { topBuilders, type TopBuildersCard } from "./top-builders.ts";
+import { vintage, type VintageCard } from "./vintage.ts";
+import { yearInNumbers, type YearInNumbersCard } from "./year-in-numbers.ts";
+import { viewYear } from "./year-view.ts";
+
+export interface Cards {
+  year: number;
+  yearInNumbers: YearInNumbersCard | null;
+  busiestMonth: BusiestMonthCard | null;
+  topBuilders: TopBuildersCard | null;
+  vintage: VintageCard | null;
+  mostComplex: MostComplexCard | null;
+  namingStyle: NamingStyleCard | null;
+}
+
+export function buildCards(model: Model, year: number): Cards {
+  const view = viewYear(model, year);
+  if (!view)
+    return { year, yearInNumbers: null, busiestMonth: null, topBuilders: null, vintage: null, mostComplex: null, namingStyle: null };
+  return {
+    year,
+    yearInNumbers: yearInNumbers(view),
+    busiestMonth: busiestMonth(view),
+    topBuilders: topBuilders(view),
+    vintage: vintage(view),
+    mostComplex: mostComplex(view),
+    namingStyle: namingStyle(view),
+  };
+}

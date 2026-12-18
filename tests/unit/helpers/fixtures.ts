@@ -23,6 +23,12 @@ export function loadFixtures(...folders: string[]): Loaded {
   return buildModel(files.map(([file, content]) => readFile(path.basename(file), content)));
 }
 
+/** Reads the named fixture files only, e.g., "cja/cja-sdr-2026-12.json". */
+export function loadFixtureFiles(...files: string[]): Loaded {
+  const all = committedFixtures();
+  return buildModel(files.map((file) => readFile(path.basename(file), all.get(file) ?? "")));
+}
+
 export function modelOf(loaded: Loaded): Model {
   if (!loaded.ok || !loaded.model) throw new Error("The fixtures gave no model.");
   return loaded.model;

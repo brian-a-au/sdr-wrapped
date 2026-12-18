@@ -26,9 +26,9 @@ import {
   records,
   requiredText,
   SeenIds,
-  tags,
+  textList,
 } from "./fields.ts";
-import { MAX_DESCRIPTION, MAX_ID, MAX_NAME, MAX_OWNER } from "./limits.ts";
+import { MAX_DESCRIPTION, MAX_ENTRIES, MAX_ID, MAX_NAME, MAX_OWNER } from "./limits.ts";
 import type { BuiltComponent, Component, DerivedField, Snapshot } from "./model.ts";
 import { type ParsedTime, parseTimestamp } from "./time.ts";
 
@@ -115,7 +115,7 @@ function components(problems: Problems, value: unknown, where: string): Componen
       id,
       name: optionalText(problems, name, `${place}.${nameKey}`, NAME),
       description: optionalText(problems, own(record, "description"), `${place}.description`, DESCRIPTION),
-      tags: tags(problems, own(record, "tags"), `${place}.tags`),
+      tags: textList(problems, own(record, "tags"), `${place}.tags`),
     };
   });
 }
@@ -143,17 +143,23 @@ function built(problems: Problems, data: Json, section: Section): BuiltComponent
     seen.check(problems, id, `${place}.${idKey}`);
     const [nameKey, name] = pick(record, section.nameKeys);
     const [sharedKey, shared] = pick(record, ["shared_to_count", "shared_to"]);
+    const references = own(record, "metric_references");
     return {
       id,
       name: optionalText(problems, name, `${place}.${nameKey}`, NAME),
       description: optionalText(problems, own(record, "description"), `${place}.description`, DESCRIPTION),
-      tags: tags(problems, own(record, "tags"), `${place}.tags`),
+      tags: textList(problems, own(record, "tags"), `${place}.tags`),
       owner: optionalText(problems, own(record, "owner"), `${place}.owner`, OWNER),
       created: optionalDate(problems, own(record, "created"), `${place}.created`),
       modified: optionalDate(problems, own(record, "modified"), `${place}.modified`),
       approved: optionalFlag(problems, own(record, "approved"), `${place}.approved`),
       sharedTo: optionalNumber(problems, shared, `${place}.${sharedKey}`, true),
       complexityScore: optionalNumber(problems, own(record, "complexity_score"), `${place}.complexity_score`),
+      functionsUsed: textList(problems, own(record, "functions_used"), `${place}.functions_used`),
+      metricReferences:
+        references === undefined || references === null
+          ? null
+          : textList(problems, references, `${place}.metric_references`, MAX_ENTRIES).length,
     };
   });
 }
@@ -169,6 +175,7 @@ function derived(problems: Problems, data: Json): DerivedField[] {
       id,
       name: optionalText(problems, name, `${place}.${nameKey}`, NAME),
       complexityScore: optionalNumber(problems, own(record, "complexity_score"), `${place}.complexity_score`),
+      functionsUsed: textList(problems, own(record, "functions_used"), `${place}.functions_used`),
     };
   });
 }

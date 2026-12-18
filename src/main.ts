@@ -12,7 +12,7 @@ import { type FileSource, readSources } from "./read/read-all.ts";
 
 const dropZone = element("drop-zone");
 const fileInput = element("file-input");
-const buttons = [element("choose-files"), element("try-sample"), element("start-over")];
+const buttons = [element("choose-files"), element("try-sample-cja"), element("try-sample-aa"), element("start-over")];
 
 /** Every file read since the page loaded or since "Start over". */
 let held: FileReading[] = [];
@@ -61,7 +61,8 @@ fileInput.addEventListener("change", () => {
   void add(() => Promise.resolve(files));
 });
 
-element("try-sample").addEventListener("click", () => void add(sampleSources, true));
+element("try-sample-cja").addEventListener("click", () => void add(() => sampleSources("cja"), true));
+element("try-sample-aa").addEventListener("click", () => void add(() => sampleSources("aa"), true));
 
 element("start-over").addEventListener("click", () => {
   held = [];

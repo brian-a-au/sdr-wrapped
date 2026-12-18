@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chipsFor, fileRows, formatDay, summaryLine } from "../../src/page/describe.ts";
+import { cardsNote, chipsFor, fileRows, formatDay, summaryLine } from "../../src/page/describe.ts";
 import { buildModel } from "../../src/read/build-model.ts";
 import type { Loaded, Model } from "../../src/read/model.ts";
 import { readFile } from "../../src/read/read-file.ts";
@@ -162,5 +162,12 @@ describe("summaryLine", () => {
     ).toBe("Read 1 of 2 files.");
     expect(summaryLine(load([["a.json", cjaAt("2026-01-28 06:00:00 UTC")]]).files)).toBe("Read 1 of 1 file.");
     expect(summaryLine(load([["b.txt", "x"]]).files)).toBe("Read 0 of 1 file.");
+  });
+});
+
+describe("cardsNote", () => {
+  it("says how many cards there are, and for which year", () => {
+    expect(cardsNote(6, 2026)).toBe("6 cards for 2026, as plain text for now.");
+    expect(cardsNote(1, 2025)).toBe("1 card for 2025, as plain text for now.");
   });
 });

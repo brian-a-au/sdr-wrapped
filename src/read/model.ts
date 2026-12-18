@@ -25,6 +25,10 @@ export interface BuiltComponent extends Component {
   sharedTo: number | null;
   /** CJA only. */
   complexityScore: number | null;
+  /** The names of the functions it uses, as cja_auto_sdr writes them, e.g., "Division". CJA only. */
+  functionsUsed: string[];
+  /** How many metrics a calculated metric is made of. CJA only, and null when the file does not say. */
+  metricReferences: number | null;
 }
 
 /** A CJA derived field. */
@@ -32,6 +36,7 @@ export interface DerivedField {
   id: string;
   name: string | null;
   complexityScore: number | null;
+  functionsUsed: string[];
 }
 
 export interface Snapshot {

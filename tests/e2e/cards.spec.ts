@@ -1,0 +1,189 @@
+/** The cards on the page: plain text for now. Every count comes from fixtures/expected.json. */
+import type { Page } from "@playwright/test";
+import { chooseFiles, expected, fixture, fixtureText } from "./helpers/files.ts";
+import { expect, test } from "./helpers/test.ts";
+
+const { cja, aa } = expected;
+
+/** The lines of one card, top to bottom, with the footnote last. */
+async function linesOf(page: Page, name: string): Promise<string[]> {
+  const card = page.getByRole("article", { name, exact: true });
+  await expect(card).toHaveCount(1);
+  return card.locator("p").allTextContents();
+}
+
+async function cardNames(page: Page): Promise<string[]> {
+  return page.locator("#card-list article h3").allTextContents();
+}
+
+test("the sample data shows the six cards, with the mockup's words", async ({ page }) => {
+  await page.goto("./");
+  await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
+
+  await expect(page.getByRole("heading", { level: 2, name: "Your cards" })).toBeVisible();
+  await expect(page.locator("#cards-note")).toHaveText(`6 cards for ${cja.year}, as plain text for now.`);
+  expect(await cardNames(page)).toEqual([
+    "Your year in numbers",
+    "Busiest month",
+    "Top builders",
+    "Vintage award",
+    "Most complex",
+    "Your naming style",
+  ]);
+
+  expect(await linesOf(page, "Your year in numbers")).toEqual([
+    `${cja.built.created} segments and calculated metrics created`,
+    `${cja.built.edited} edits to the ones you already had`,
+    `+${cja.built.change} more segments and calculated metrics than in January`,
+    `Segments and calculated metrics, ${cja.snapshots} snapshots.`,
+  ]);
+
+  const { busiestMonth, quietestMonth } = cja.built;
+  const busiest = await linesOf(page, "Busiest month");
+  expect(busiest.slice(0, 4)).toEqual([
+    "Your busiest month was",
+    busiestMonth.name,
+    `${busiestMonth.count} creates and edits. Something was launching.`,
+    `Creates and edits by month: highest in ${busiestMonth.name} at ${busiestMonth.count}, lowest in ${quietestMonth.name} at ${quietestMonth.count}.`,
+  ]);
+  expect(busiest[4]).toContain(`Oct ${busiestMonth.count}`);
+  expect(busiest.at(-1)).toBe("Segments and calculated metrics, by created and modified dates.");
+
+  expect(await linesOf(page, "Top builders")).toEqual([
+    "The people who made the most this year.",
+    ...cja.builders
+      .slice(0, 3)
+      .map((builder: { created: number }, index: number) => `${index + 1}. Builder ${index + 1}, ${builder.created} created`),
+    "Segments and calculated metrics by owner. Names hidden.",
+  ]);
+
+  expect(await linesOf(page, "Vintage award")).toEqual([
+    "The vintage award goes to",
+    "SEGMENT",
+    cja.oldest.name,
+    "2019",
+    "Last changed March 14, 2019. Seven years without a single edit.",
+    "Oldest segment or calculated metric nobody changed this year.",
+  ]);
+
+  expect(await linesOf(page, "Most complex")).toEqual([
+    "Your most complex build this year",
+    cja.mostComplex.name,
+    "CALCULATED METRIC",
+    `${cja.mostComplex.score} / 100 complexity`,
+    "Segment filter",
+    "If",
+    "Division",
+    "Rolling window",
+    `${cja.mostComplex.metricReferences} metrics`,
+    "Highest score created or edited this year, from cja_auto_sdr.",
+  ]);
+
+  expect(await linesOf(page, "Your naming style")).toEqual([
+    "Your naming style is",
+    cja.naming.label,
+    "Four casing styles, three separators, and the confidence to use them all.",
+    "page_name, Page Name, PageName, page-name",
+    `${cja.naming.describedPercent}% have a description`,
+    `${cja.naming.taggedPercent}% have a tag`,
+    `${cja.naming.versionEndings} names end in v2 or final`,
+    "Room to grow: Librarians describe and tag 80%.",
+  ]);
+});
+
+test("the cards show no ID and no owner name", async ({ page }) => {
+  await page.goto("./");
+  await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
+  await expect(page.locator("#card-list article")).toHaveCount(6);
+  const body = page.locator("body");
+  await expect(body).not.toContainText(cja.implementation.id);
+  for (const builder of cja.builders) await expect(body).not.toContainText(builder.name);
+});
+
+test("an AA year shows five cards, with counts from segments and no owner number", async ({ page }) => {
+  await page.goto("./");
+  await chooseFiles(
+    page,
+    Array.from({ length: 12 }, (_, month) => fixture("aa", `aa-snapshot-2026-${String(month + 1).padStart(2, "0")}.json`)),
+  );
+
+  await expect(page.locator("#cards-note")).toHaveText(`5 cards for ${aa.year}, as plain text for now.`);
+  expect(await cardNames(page)).toEqual(["Your year in numbers", "Busiest month", "Top builders", "Vintage award", "Your naming style"]);
+
+  const numbers = await linesOf(page, "Your year in numbers");
+  expect(numbers[0]).toBe(`${aa.segments.created} segments created`);
+  expect(numbers[1]).toBe(`${aa.segments.edited} edits to the ones you already had`);
+  expect(numbers.at(-1)).toBe(`Created and edited count segments only. ${aa.snapshots} snapshots.`);
+  expect((await linesOf(page, "Busiest month"))[1]).toBe(aa.segments.busiestMonth.name);
+  expect((await linesOf(page, "Top builders"))[1]).toBe(`1. Builder 1, ${aa.builders[0].created} created`);
+  expect((await linesOf(page, "Vintage award"))[2]).toBe(aa.oldest.name);
+  expect((await linesOf(page, "Your naming style"))[1]).toBe(aa.naming.label);
+
+  const body = page.locator("body");
+  await expect(body).not.toContainText(aa.implementation.id);
+  for (const builder of aa.builders) await expect(body).not.toContainText(builder.ownerId);
+});
+
+test("one snapshot is enough for the cards, with no change since January", async ({ page }) => {
+  await page.goto("./");
+  await chooseFiles(page, [fixture("cja", "cja-sdr-2026-12.json")]);
+  await expect(page.locator("#card-list article")).toHaveCount(6);
+  expect(await linesOf(page, "Your year in numbers")).toEqual([
+    `${cja.built.created} segments and calculated metrics created`,
+    `${cja.built.edited} edits to the ones you already had`,
+    "Segments and calculated metrics, 1 snapshot.",
+  ]);
+});
+
+test("there are no cards for grades alone, for a mixed set, or after Start over", async ({ page }) => {
+  await page.goto("./");
+  await chooseFiles(page, [fixture("grader", "grade-2026-12.json")]);
+  await expect(page.locator("#files .file")).toHaveCount(1);
+  await expect(page.locator("#cards")).toBeHidden();
+  await expect(page.locator("article")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
+  await expect(page.locator("#card-list article")).toHaveCount(6);
+
+  await chooseFiles(page, [fixture("aa", "aa-snapshot-2026-01.json")]);
+  await expect(page.locator("#problem")).toBeVisible();
+  await expect(page.locator("#cards")).toBeHidden();
+  await expect(page.locator("article")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
+  await expect(page.locator("#card-list article")).toHaveCount(6);
+  await page.getByRole("button", { name: "Start over" }).click();
+  await expect(page.locator("article")).toHaveCount(0);
+});
+
+test("a component name on a card is shown as text, never run as HTML", async ({ page }) => {
+  await page.goto("./");
+  const markup = `<img src=x onerror="document.title='run'"><script>document.title='run'</script>`;
+  const hostile = JSON.parse(fixtureText("cja", "cja-sdr-2026-12.json")) as Record<string, Record<string, Array<Record<string, unknown>>>>;
+  let renamed = 0;
+  for (const [list, key] of [
+    [hostile.segments?.segments, "segment_name"],
+    [hostile.calculated_metrics?.metrics, "metric_name"],
+  ] as const) {
+    for (const component of list ?? []) {
+      if (component[key] !== cja.oldest.name && component[key] !== cja.mostComplex.name) continue;
+      component[key] = markup;
+      renamed += 1;
+    }
+  }
+  expect(renamed).toBe(2);
+  await chooseFiles(page, [{ name: "december.json", text: JSON.stringify(hostile) }]);
+
+  expect((await linesOf(page, "Vintage award"))[2]).toBe(markup);
+  expect((await linesOf(page, "Most complex"))[1]).toBe(markup);
+  await expect(page.locator("#loaded").locator("img, script")).toHaveCount(0);
+  await expect(page).toHaveTitle("sdr-wrapped");
+});
+
+test("the cards fit a narrow screen with no sideways scroll", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("./");
+  await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
+  await expect(page.locator("#card-list article")).toHaveCount(6);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+});

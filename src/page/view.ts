@@ -2,8 +2,10 @@
  * Draws what was read. Every text from a file goes in through textContent, so a name with HTML
  * in it shows as text and does nothing.
  */
-import type { Loaded } from "../read/model.ts";
-import { chipsFor, fileRows, summaryLine } from "./describe.ts";
+import { buildCards } from "../cards/index.ts";
+import { cardTexts, type CardText } from "../cards/text.ts";
+import type { Loaded, Model } from "../read/model.ts";
+import { cardsNote, chipsFor, fileRows, summaryLine } from "./describe.ts";
 
 export function element(id: string): HTMLElement {
   const found = document.getElementById(id);
@@ -27,6 +29,25 @@ export function showStatus(text: string): void {
   element("status").textContent = text;
 }
 
+/** One card as plain text: its name, its lines and its footnote. The card images come in a later phase. */
+function drawCard(text: CardText): HTMLElement {
+  const card = document.createElement("article");
+  card.className = "card";
+  const title = make("h3", "card-name", text.name);
+  title.id = `card-${text.key}`;
+  card.setAttribute("aria-labelledby", title.id);
+  card.append(title, ...text.lines.map((line) => make("p", "card-line", line)), make("p", "card-footnote", text.footnote));
+  return card;
+}
+
+/** Shows the cards of the model's year, or hides the section when there is no model or no card. */
+function showCards(model: Model | null): void {
+  const texts = model ? cardTexts(buildCards(model, model.year)) : [];
+  element("cards").hidden = texts.length === 0;
+  element("card-list").replaceChildren(...texts.map(drawCard));
+  element("cards-note").textContent = model ? cardsNote(texts.length, model.year) : "";
+}
+
 export function showLoaded(loaded: Loaded | null): void {
   const section = element("loaded");
   const chips = element("chips");
@@ -38,6 +59,7 @@ export function showLoaded(loaded: Loaded | null): void {
   files.replaceChildren();
   problem.hidden = true;
   problem.textContent = "";
+  showCards(loaded?.ok ? loaded.model : null);
   if (loaded === null) {
     showYear(new Date().getFullYear());
     return;

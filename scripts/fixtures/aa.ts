@@ -236,6 +236,9 @@ export function aaYear(): { files: Array<[path: string, content: string]>; expec
       taggedPercent: Math.round((100 * naming.tagged) / namesInDecember),
       versionEndings: naming.versionEndings,
       styles: naming.styles,
+      stylesInUse: 4,
+      separatorsInUse: 3,
+      label: "Chaotic Neutral",
     },
   };
   return { files, expected };

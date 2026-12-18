@@ -14,7 +14,7 @@ sdr-wrapped is a static web page. It turns SDR snapshots into shareable "year in
 
 It reads three kinds of file: cja_auto_sdr JSON output, aa_auto_sdr snapshots, and sdr-grader JSON output.
 
-The work is done in phases, one branch and one pull request each. The owner reviews and merges. Phase 1 is the skeleton, the readers and the fixtures: the page lists what it read, and shows no cards yet.
+The work is done in phases, one branch and one pull request each. The owner reviews and merges. Phase 1 was the skeleton, the readers and the fixtures. Phase 2 adds cards 1 to 6 as plain text. The card images, the history cards and the switches for names come in later phases.
 
 The plan of record and the mockup are in `docs/plans/` on the owner's computer. That folder is git-ignored on purpose. Follow the plan. If part of it looks wrong, say why before you change course.
 
@@ -48,8 +48,9 @@ Run `npm run check:all` before each push. The pre-push hook (`.githooks/pre-push
 ## Layout
 
 - `src/read/`: the readers. `read-file.ts` turns the text of one file into a snapshot, a grade or a plain message. `detect.ts` tells the kind from the shape. `cja.ts`, `aa.ts` and `grader.ts` read one kind each. `fields.ts` checks one field at a time. `build-model.ts` puts the readings into one model and stops a mixed set. `model.ts` has the types. `limits.ts` has every limit.
-- `src/page/`: the page. `describe.ts` makes the words (no DOM, unit-tested). `view.ts` draws them. `dropped.ts` walks dropped folders. `sample.ts` fetches the sample data.
-- `src/cards/` and `src/render/`: later phases.
+- `src/page/`: the page. `describe.ts` makes the words (no DOM, unit-tested). `view.ts` draws them, and the cards as plain text. `dropped.ts` walks dropped folders. `sample.ts` fetches the CJA sample or the AA sample.
+- `src/cards/`: the cards, one file each, as pure functions with no DOM. `year-view.ts` works out what the model says about one year: which snapshot the cards read, and what was created and edited. `index.ts` builds every card, and a card whose input is missing is null. `naming-rules.ts` has the rules and thresholds of the naming style card in one table. `text.ts` makes the words of each card.
+- `src/render/`: a later phase.
 - `scripts/`: `make-fixtures.ts` with `fixtures/` beside it, and `check-bundle-size.ts`.
 - `fixtures/`: the synthetic year for one CJA data view and one AA report suite, two sdr-grader files, and `expected.json`.
 - `public/fonts/`: Inter and Space Grotesk as local woff2 files (Latin subset), with their OFL license files.
@@ -65,13 +66,22 @@ Run `npm run check:all` before each push. The pre-push hook (`.githooks/pre-push
 - **One implementation per load.** Files from more than one data view or report suite stop the page with the IDs named. Do not weaken this.
 - **Show text from a file as text.** Use `textContent`. Lint bans `innerHTML`, `outerHTML` and `insertAdjacentHTML`.
 
+### Cards
+
+- **A card is a pure function of the model and the year.** The same files give the same card every time, so break a tie by name. A card with no input is null, and the page leaves it out.
+- **Celebrate, never shame.** Say what a number counts. Never call a component unused: the files cannot show that.
+- **Only segments and calculated metrics carry dates**, and in AA files only segments do. The words of a card name the families it counted.
+- **An empty list is not a count of zero.** A file can be made without segments, calculated metrics or derived fields. Compare two snapshots only when both have the family.
+- **A component name goes on the vintage and most complex cards only.** The examples on the naming style card are made up.
+- **Change a naming label's threshold in `NAMING_RULES`**, and keep a unit test for each label.
+
 ### Privacy and security
 
 - **No backend, no telemetry, no storage, and no request to another origin.** Every browser test imports `test` and `expect` from `tests/e2e/helpers/test.ts`, which fails the test on a request to another origin, a Content Security Policy violation, or an error in the page.
 - **The build adds a Content Security Policy** (`vite.config.ts`). Never add another origin, `'unsafe-inline'` or `'unsafe-eval'`. Widen a directive only when a browser test shows the page needs it, and write the reason next to the policy.
 - **No inline styles and no inline scripts.** Styles go in `src/styles.css`.
 - **Fonts are local files.** Never link to Google Fonts or any other site. Keep each font's license file next to it.
-- **No IDs on any card, and names off by default.** The only place an ID is shown is the message that stops a mixed set.
+- **No IDs on any card, and names off by default.** The only place an ID is shown is the message that stops a mixed set. An AA owner is a number, so it is never shown, even with names on.
 - **Keep Vite `base` as `./`**, so one build works at `/` and under `/sdr-wrapped/`.
 - **Pin every GitHub Action to a commit SHA**, with the version in a comment. A unit test checks this, and that every job in `pages.yml` runs only when the repository is public.
 

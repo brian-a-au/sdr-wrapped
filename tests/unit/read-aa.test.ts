@@ -51,6 +51,8 @@ describe("aa_auto_sdr snapshot", () => {
         approved: null,
         sharedTo: null,
         complexityScore: null,
+        functionsUsed: [],
+        metricReferences: null,
       },
     ]);
   });

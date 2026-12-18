@@ -42,7 +42,11 @@
           <p class="drop-text">cja_auto_sdr JSON output, aa_auto_sdr snapshots, and sdr-grader JSON. One file works. A folder of dated snapshots unlocks more cards.</p>
           <div class="buttons">
             <button type="button" id="choose-files" class="button button-solid">Choose files</button>
-            <button type="button" id="try-sample" class="button button-outline">Try with sample data</button>
+            <div class="sample" role="group" aria-labelledby="sample-label">
+              <span id="sample-label" class="sample-label">Try with sample SDR data</span>
+              <button type="button" id="try-sample-cja" class="button button-outline" aria-label="Try with sample CJA SDR data">CJA</button>
+              <button type="button" id="try-sample-aa" class="button button-outline" aria-label="Try with sample AA SDR data">AA</button>
+            </div>
           </div>
           <input type="file" id="file-input" multiple hidden />
           <p id="status" class="status" role="status"></p>
@@ -61,6 +65,11 @@
       <section id="loaded" class="loaded" aria-labelledby="files-title" hidden>
         <div id="chips" class="chips"></div>
         <p id="problem" class="problem" role="alert" hidden></p>
+        <div id="cards" class="cards" hidden>
+          <h2 id="cards-title">Your cards</h2>
+          <p id="cards-note" class="cards-note"></p>
+          <div id="card-list" class="card-list"></div>
+        </div>
         <div class="files-head">
           <h2 id="files-title">What was read</h2>
           <button type="button" id="start-over" class="button button-small">Start over</button>
