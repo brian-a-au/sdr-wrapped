@@ -33,7 +33,9 @@ describe("cja_auto_sdr JSON output", () => {
     expect(snapshot.dimensions.map((d) => d.name)).toEqual(["Page name", "marketing_channel"]);
     expect(snapshot.segments).toHaveLength(2);
     expect(snapshot.calculatedMetrics).toHaveLength(1);
-    expect(snapshot.derivedFields).toEqual([{ id: "variables/test_derived", name: "Channel group", complexityScore: 41.5 }]);
+    expect(snapshot.derivedFields).toEqual([
+      { id: "variables/test_derived", name: "Channel group", complexityScore: 41.5, functionsUsed: ["Case When", "Lowercase"] },
+    ]);
     expect(notes).toEqual([]);
   });
 
@@ -57,6 +59,8 @@ describe("cja_auto_sdr JSON output", () => {
       approved: false,
       sharedTo: 0,
       complexityScore: 12,
+      functionsUsed: ["And", "Equals"],
+      metricReferences: null,
     });
     expect(snapshot.segments[1]).toMatchObject({ owner: null, created: null, modified: null, tags: ["app"] });
     expect(snapshot.calculatedMetrics[0]).toMatchObject({
@@ -91,7 +95,37 @@ describe("cja_auto_sdr JSON output", () => {
       modified: "2026-01-12T16:30:00.000Z",
     });
     expect(snapshot.calculatedMetrics[0]).toMatchObject({ id: "cm_test_1", owner: null, approved: true, sharedTo: 3 });
-    expect(snapshot.derivedFields[0]).toEqual({ id: "variables/test_derived", name: "Channel group", complexityScore: 41.5 });
+    expect(snapshot.derivedFields[0]).toEqual({
+      id: "variables/test_derived",
+      name: "Channel group",
+      complexityScore: 41.5,
+      functionsUsed: [],
+    });
+  });
+
+  it("reads the functions a component uses, and counts the metrics a calculated metric is made of", () => {
+    const { snapshot } = readSnapshot(cjaOutput());
+    expect(snapshot.calculatedMetrics[0]).toMatchObject({ functionsUsed: ["Division", "Segment Filter"], metricReferences: 2 });
+    expect(snapshot.segments[1]).toMatchObject({ functionsUsed: [], metricReferences: null });
+
+    const flat = readSnapshot(cjaFlatOutput()).snapshot;
+    expect(flat.calculatedMetrics[0]).toMatchObject({ functionsUsed: ["Division", "Segment Filter"], metricReferences: 2 });
+    expect(flat.segments[0]).toMatchObject({ functionsUsed: [], metricReferences: null });
+  });
+
+  it("says when the functions or the metric references are of the wrong type", () => {
+    const functions = cjaOutput();
+    ((functions.calculated_metrics as Json).metrics as Json[])[0]!.functions_used = 4;
+    expect(readFile("a.json", text(functions))).toMatchObject({
+      status: "bad",
+      message: "This looks like cja_auto_sdr output, but calculated_metrics.metrics[0].functions_used is not a list or text.",
+    });
+    const references = cjaOutput();
+    ((references.calculated_metrics as Json).metrics as Json[])[0]!.metric_references = ["metrics/test_orders", 7];
+    expect(readFile("a.json", text(references))).toMatchObject({
+      status: "bad",
+      message: "This looks like cja_auto_sdr output, but calculated_metrics.metrics[0].metric_references[1] is not text.",
+    });
   });
 
   it("reads a file with no segments, calculated metrics or derived fields", () => {

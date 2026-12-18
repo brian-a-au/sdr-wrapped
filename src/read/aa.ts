@@ -21,7 +21,7 @@ import {
   records,
   requiredText,
   SeenIds,
-  tags,
+  textList,
 } from "./fields.ts";
 import { MAX_DESCRIPTION, MAX_ID, MAX_NAME } from "./limits.ts";
 import type { BuiltComponent, Component, Snapshot } from "./model.ts";
@@ -86,7 +86,7 @@ function component(problems: Problems, seen: SeenIds, record: Json, place: strin
     id,
     name: optionalText(problems, own(record, "name"), `${place}.name`, NAME),
     description: optionalText(problems, own(record, "description"), `${place}.description`, DESCRIPTION),
-    tags: tags(problems, own(record, "tags"), `${place}.tags`),
+    tags: textList(problems, own(record, "tags"), `${place}.tags`),
   };
 }
 
@@ -115,6 +115,8 @@ function built(problems: Problems, value: unknown, where: string, datesInExtra: 
       approved: null,
       sharedTo: null,
       complexityScore: null,
+      functionsUsed: [],
+      metricReferences: null,
     };
   });
 }

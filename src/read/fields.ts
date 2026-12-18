@@ -183,10 +183,12 @@ export function optionalFlag(problems: Problems, value: unknown, where: string):
 }
 
 /**
- * Tags. The files write them four ways: a list of texts, a list of objects with a name (AA), a
- * JSON list inside a text (CJA dimensions and metrics), and one text with commas (the flat CJA shape).
+ * A list of short texts, with each text in it once: tags, the functions a component uses, or
+ * the metrics it is made of. The files write such a list four ways: a list of texts, a list of
+ * objects with a name (AA tags), a JSON list inside a text (CJA dimensions and metrics), and one
+ * text with commas (the flat CJA shape).
  */
-export function tags(problems: Problems, value: unknown, where: string): string[] {
+export function textList(problems: Problems, value: unknown, where: string): string[] {
   if (value === undefined || value === null) return [];
   let items: unknown[];
   if (Array.isArray(value)) {

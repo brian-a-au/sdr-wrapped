@@ -27,7 +27,15 @@ export function cjaOutput(): Json {
     data_quality: [],
     derived_fields: {
       summary: { total_derived_fields: 1 },
-      fields: [{ component_id: "variables/test_derived", component_name: "Channel group", description: "", complexity_score: 41.5 }],
+      fields: [
+        {
+          component_id: "variables/test_derived",
+          component_name: "Channel group",
+          description: "",
+          complexity_score: 41.5,
+          functions_used: ["Case When", "Lowercase"],
+        },
+      ],
     },
     calculated_metrics: {
       summary: { total_calculated_metrics: 1 },
@@ -46,6 +54,8 @@ export function cjaOutput(): Json {
           shares: [],
           shared_to_count: 3,
           complexity_score: 22.5,
+          functions_used: ["Division", "Segment Filter"],
+          metric_references: ["metrics/test_orders", "metrics/test_visits", "metrics/test_orders"],
         },
       ],
     },
@@ -66,6 +76,7 @@ export function cjaOutput(): Json {
           shares: [],
           shared_to_count: 0,
           complexity_score: 12,
+          functions_used: ["And", "Equals"],
         },
         {
           segment_id: "s_test_2",
@@ -101,6 +112,7 @@ export function cjaFlatOutput(): Json {
         approved: "No",
         tags: "loyalty, web",
         complexity_score: 12,
+        functions_used: "-",
         created: "2021-06-01 09:00",
         modified: "2026-01-12 16:30",
         shared_to: "-",
@@ -117,6 +129,8 @@ export function cjaFlatOutput(): Json {
         approved: "Yes",
         tags: "-",
         complexity_score: 22.5,
+        functions_used: "Division, Segment Filter",
+        metric_references: "metrics/test_orders, metrics/test_visits",
         created: "2026-02-03 10:15",
         modified: "2026-02-03 10:15",
         shared_to: 3,
