@@ -268,6 +268,9 @@ export function cjaYear(): CjaYear {
       taggedPercent: Math.round((100 * naming.tagged) / namesInDecember),
       versionEndings: naming.versionEndings,
       styles: naming.styles,
+      /** All four styles are used often enough to count, and three of them have a separator. */
+      stylesInUse: 4,
+      separatorsInUse: 3,
       label: "Chaotic Neutral",
     },
     derivedFields: DERIVED_FIELDS,

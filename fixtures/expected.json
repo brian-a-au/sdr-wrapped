@@ -171,6 +171,8 @@
         "pascal": 190,
         "kebab": 142
       },
+      "stylesInUse": 4,
+      "separatorsInUse": 3,
       "label": "Chaotic Neutral"
     },
     "derivedFields": 24,
@@ -402,7 +404,10 @@
         "snake": 107,
         "pascal": 64,
         "kebab": 42
-      }
+      },
+      "stylesInUse": 4,
+      "separatorsInUse": 3,
+      "label": "Chaotic Neutral"
     }
   }
 }
