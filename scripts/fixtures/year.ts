@@ -1,0 +1,334 @@
+/**
+ * Builds one made-up year of an implementation from a spec of counts: how many components there
+ * are in January, and how many are added, removed, created and edited in each month.
+ *
+ * Every count in the spec is planted exactly, and checked before the function returns. The
+ * writers for CJA and AA turn the result into files in the shape each tool writes.
+ */
+import { madeUpDescription, madeUpTags, NameMaker, type Style, STYLES, type VersionEnding } from "./names.ts";
+import { makeRandom, type Random, repeated, sum } from "./random.ts";
+
+export type Family = "dimension" | "metric" | "segment" | "calculatedMetric";
+export type Owner = string | number;
+
+/** Twelve counts, January first. */
+export type ByMonth = readonly number[];
+
+export const DECEMBER = 11;
+
+/** A family whose components carry no dates in the files. */
+export interface PlainSpec {
+  family: Family;
+  january: number;
+  /** How many appear for the first time in each month's snapshot. January must be 0. */
+  addedByMonth: ByMonth;
+  /** How many are gone from each month's snapshot on. January must be 0. */
+  removedByMonth: ByMonth;
+  /** Names written by hand for components added in a month, 0 for January. */
+  named?: ReadonlyArray<{ month: number; name: string }>;
+}
+
+/** Components with dates, split by what happens to them in the year. */
+export interface DatedGroup {
+  family: Family;
+  /** There before the year, and edited once in it. */
+  edited: number;
+  /** There before the year, not touched in it, and removed during it. */
+  removed: number;
+  /** There before the year, and not touched in it. */
+  untouched: number;
+  /** Created in the year, and not edited after. */
+  created: number;
+}
+
+export interface DatedSpec {
+  groups: readonly DatedGroup[];
+  createdByMonth: ByMonth;
+  editedByMonth: ByMonth;
+  removedByMonth: ByMonth;
+  /** Who created how many in the year. */
+  builders: ReadonlyArray<readonly [Owner, number]>;
+  /** People who own older components and created none in the year. */
+  otherOwners: readonly Owner[];
+  /** The component that has gone longest without a change. It is one of the untouched. */
+  oldest: { family: Family; name: string; created: string; modified: string };
+  /** No other component was last changed before this date. */
+  oldestOtherModified: string;
+  /** Left out for files that carry no complexity score. */
+  complexity?: {
+    /** The highest score among components created in the year. */
+    top: { family: Family; name: string; score: number; month: number };
+    /** The highest score of any other component touched in the year. */
+    highestOther: number;
+    /** A higher score on an untouched component. A card about this year must not pick it. */
+    untouchedScore: number;
+  };
+}
+
+/** Exact counts for the components in the December snapshot. */
+export interface NamingSpec {
+  described: number;
+  tagged: number;
+  /** Names that end in "v2" or "final". */
+  versionEndings: number;
+  styles: Readonly<Record<Style, number>>;
+}
+
+export interface YearSpec {
+  seed: number;
+  year: number;
+  plain: readonly PlainSpec[];
+  dated: DatedSpec;
+  naming: NamingSpec;
+}
+
+export interface Dates {
+  owner: Owner;
+  created: string;
+  /** The last change before the year, or the time it was created in the year. */
+  modified: string;
+  /** The one edit in the year. */
+  edited: string | null;
+  editMonth: number | null;
+  complexity: number | null;
+  approved: boolean;
+  sharedTo: number;
+}
+
+/** One component across the year. */
+export interface Item {
+  family: Family;
+  /** Its number in its family, from 1. The writers make IDs from it. */
+  serial: number;
+  name: string;
+  handNamed: boolean;
+  description: string | null;
+  tags: string[];
+  /** The first and the last snapshot that has it: 0 for January, 11 for December. */
+  first: number;
+  last: number;
+  dates: Dates | null;
+}
+
+export function itemsAt(items: readonly Item[], month: number, family: Family): Item[] {
+  return items.filter((item) => item.family === family && item.first <= month && month <= item.last);
+}
+
+/** The modified date as the snapshot of a month shows it. */
+export function modifiedAt(dates: Dates, month: number): string {
+  return dates.edited !== null && dates.editMonth !== null && dates.editMonth <= month ? dates.edited : dates.modified;
+}
+
+function pad(value: number): string {
+  return String(value).padStart(2, "0");
+}
+
+/** A time on day 1 to 27 of a month, so the snapshot on the 28th has it. */
+function timeIn(random: Random, year: number, month: number): string {
+  return `${year}-${pad(month + 1)}-${pad(random.int(1, 27))}T${pad(random.int(8, 22))}:${pad(random.int(0, 59))}:${pad(random.int(0, 59))}Z`;
+}
+
+function timeBetween(random: Random, from: string, to: string): string {
+  const start = Date.parse(from);
+  const end = Date.parse(to);
+  const time = start + Math.floor(random.next() * (end - start));
+  return `${new Date(time).toISOString().slice(0, 19)}Z`;
+}
+
+function take<T>(items: T[], what: string): T {
+  const item = items.pop();
+  if (item === undefined) throw new Error(`The spec has too few ${what}.`);
+  return item;
+}
+
+function months(counts: ByMonth): number[] {
+  return repeated(counts.map((count, month) => [month, count] as const));
+}
+
+function check(what: string, actual: number, expected: number): void {
+  if (actual !== expected) throw new Error(`${what}: the year has ${actual}, the spec says ${expected}.`);
+}
+
+export function buildYear(spec: YearSpec): Item[] {
+  const random = makeRandom(spec.seed);
+  const items: Item[] = [];
+  const serials = new Map<Family, number>();
+  const add = (family: Family, first: number, dates: Dates | null = null): Item => {
+    const serial = (serials.get(family) ?? 0) + 1;
+    serials.set(family, serial);
+    const item: Item = { family, serial, name: "", handNamed: false, description: null, tags: [], first, last: DECEMBER, dates };
+    items.push(item);
+    return item;
+  };
+  const nameByHand = (item: Item, name: string) => {
+    item.name = name;
+    item.handNamed = true;
+  };
+
+  for (const plain of spec.plain) {
+    check(`${plain.family} added in January`, plain.addedByMonth[0] ?? 0, 0);
+    check(`${plain.family} removed in January`, plain.removedByMonth[0] ?? 0, 0);
+    const january = Array.from({ length: plain.january }, () => add(plain.family, 0));
+    plain.addedByMonth.forEach((count, month) => {
+      const names = (plain.named ?? []).filter((named) => named.month === month).map((named) => named.name);
+      for (let i = 0; i < count; i += 1) {
+        const item = add(plain.family, month);
+        const name = names[i];
+        if (name !== undefined) nameByHand(item, name);
+      }
+    });
+    // Only components from January are removed, so nothing is both added and removed in the year.
+    const leaving = random.shuffle(january);
+    plain.removedByMonth.forEach((count, month) => {
+      for (let i = 0; i < count; i += 1) take(leaving, `${plain.family} components to remove`).last = month - 1;
+    });
+  }
+
+  const dated = spec.dated;
+  const scores = dated.complexity;
+  const score = () => (scores ? random.int(50, scores.highestOther * 10) / 10 : null);
+  const owners = [...dated.builders.map(([owner]) => owner), ...dated.otherOwners];
+  const editMonths = random.shuffle(months(dated.editedByMonth));
+  const createMonths = random.shuffle(months(dated.createdByMonth));
+  const removeMonths = random.shuffle(months(dated.removedByMonth));
+  const builders = random.shuffle(repeated(dated.builders));
+
+  const beforeYear = (family: Family): [Item, Dates] => {
+    const created = timeBetween(random, `${spec.year - 10}-01-01T00:00:00Z`, `${spec.year - 1}-07-01T00:00:00Z`);
+    const from = created > dated.oldestOtherModified ? created : dated.oldestOtherModified;
+    const dates: Dates = {
+      owner: random.pick(owners),
+      created,
+      modified: timeBetween(random, from, `${spec.year - 1}-12-20T00:00:00Z`),
+      edited: null,
+      editMonth: null,
+      complexity: score(),
+      approved: random.next() < 0.3,
+      sharedTo: random.next() < 0.6 ? 0 : random.int(1, 12),
+    };
+    return [add(family, 0, dates), dates];
+  };
+
+  const untouched: Array<[Item, Dates]> = [];
+  const created: Array<[Item, Dates]> = [];
+  for (const group of dated.groups) {
+    for (let i = 0; i < group.edited; i += 1) {
+      const [, dates] = beforeYear(group.family);
+      dates.editMonth = take(editMonths, "months for edits");
+      dates.edited = timeIn(random, spec.year, dates.editMonth);
+    }
+    for (let i = 0; i < group.removed; i += 1) beforeYear(group.family)[0].last = take(removeMonths, "months for removals") - 1;
+    for (let i = 0; i < group.untouched; i += 1) untouched.push(beforeYear(group.family));
+    for (let i = 0; i < group.created; i += 1) {
+      const month = take(createMonths, "months for new components");
+      const time = timeIn(random, spec.year, month);
+      const dates: Dates = {
+        owner: take(builders, "builders"),
+        created: time,
+        modified: time,
+        edited: null,
+        editMonth: null,
+        complexity: score(),
+        approved: random.next() < 0.2,
+        sharedTo: random.next() < 0.6 ? 0 : random.int(1, 12),
+      };
+      created.push([add(group.family, month, dates), dates]);
+    }
+  }
+  for (const [what, left] of [
+    ["edits", editMonths],
+    ["new components", createMonths],
+    ["removals", removeMonths],
+    ["builders", builders],
+  ] as const) {
+    check(`${what} the groups did not use`, left.length, 0);
+  }
+
+  const oldest = untouched.find(([item]) => item.family === dated.oldest.family);
+  if (!oldest) throw new Error("The spec has no untouched component to be the oldest.");
+  nameByHand(oldest[0], dated.oldest.name);
+  oldest[1].created = dated.oldest.created;
+  oldest[1].modified = dated.oldest.modified;
+
+  if (scores) {
+    const top = created.find(([item]) => item.family === scores.top.family && item.first === scores.top.month);
+    const trap = untouched.find(([item]) => item.family === scores.top.family && item !== oldest[0]);
+    if (!top || !trap) throw new Error("The spec has no component to carry the highest complexity score.");
+    nameByHand(top[0], scores.top.name);
+    top[1].complexity = scores.top.score;
+    trap[1].complexity = scores.untouchedScore;
+  }
+
+  nameAndDescribe(random, spec.naming, items);
+  verify(spec, items);
+  return items;
+}
+
+/** Gives every component its name, description and tags, with the exact December counts of the spec. */
+function nameAndDescribe(random: Random, naming: NamingSpec, items: Item[]): void {
+  const names = new NameMaker(random);
+  for (const item of items) if (item.handNamed) names.reserve(item.name);
+
+  const december = items.filter((item) => item.last === DECEMBER);
+  const toName = random.shuffle(december.filter((item) => !item.handNamed));
+  // A name written by hand has spaces between its words.
+  const byHand = december.length - toName.length;
+  const styles = random.shuffle(
+    repeated(STYLES.map((style) => [style, naming.styles[style] - (style === "spaces" ? byHand : 0)] as const)),
+  );
+  check("styles for December names", styles.length, toName.length);
+  toName.forEach((item, index) => {
+    const ending: VersionEnding | null = index < naming.versionEndings ? (index % 2 === 0 ? "v2" : "final") : null;
+    item.name = names.next(take(styles, "styles"), ending);
+  });
+  for (const item of random.shuffle(december).slice(0, naming.described)) item.description = madeUpDescription(random);
+  for (const item of random.shuffle(december).slice(0, naming.tagged)) item.tags = madeUpTags(random);
+
+  // Components that are gone by December do not count toward the naming numbers.
+  for (const item of items) {
+    if (item.last === DECEMBER) continue;
+    item.name = names.next(random.pick(STYLES));
+    if (random.next() < 0.4) item.description = madeUpDescription(random);
+    if (random.next() < 0.2) item.tags = madeUpTags(random);
+  }
+}
+
+/** Counts the year again from the components, and stops the script if a count is not the planted one. */
+function verify(spec: YearSpec, items: readonly Item[]): void {
+  const year = String(spec.year);
+  const dated = items.flatMap((item) => (item.dates ? [{ item, dates: item.dates }] : []));
+  const created = dated.filter(({ dates }) => dates.created.startsWith(year));
+  const edited = dated.filter(({ dates }) => dates.edited !== null);
+
+  check("created in the year", created.length, sum(spec.dated.createdByMonth));
+  check("edited in the year", edited.length, sum(spec.dated.editedByMonth));
+  for (let month = 0; month <= DECEMBER; month += 1) {
+    const prefix = `${year}-${pad(month + 1)}`;
+    check(
+      `created in month ${month + 1}`,
+      created.filter(({ dates }) => dates.created.startsWith(prefix)).length,
+      spec.dated.createdByMonth[month] ?? 0,
+    );
+    check(
+      `edited in month ${month + 1}`,
+      edited.filter(({ dates }) => dates.edited?.startsWith(prefix)).length,
+      spec.dated.editedByMonth[month] ?? 0,
+    );
+  }
+  for (const [owner, count] of spec.dated.builders) {
+    check(`created by ${owner}`, created.filter(({ dates }) => dates.owner === owner).length, count);
+  }
+  for (const { item, dates } of dated) {
+    const lastChange = dates.edited ?? dates.modified;
+    if (item.name !== spec.dated.oldest.name && lastChange < spec.dated.oldestOtherModified)
+      throw new Error(`${item.name} is older than the oldest.`);
+    if (dates.created > dates.modified) throw new Error(`${item.name} was modified before it was created.`);
+  }
+
+  const december = items.filter((item) => item.last === DECEMBER);
+  check("described in December", december.filter((item) => item.description !== null).length, spec.naming.described);
+  check("tagged in December", december.filter((item) => item.tags.length > 0).length, spec.naming.tagged);
+  check("version endings in December", december.filter((item) => /(v2|final)$/i.test(item.name)).length, spec.naming.versionEndings);
+  check("names in December", december.length, sum(Object.values(spec.naming.styles)));
+  check("names used once", new Set(items.map((item) => item.name)).size, items.length);
+}

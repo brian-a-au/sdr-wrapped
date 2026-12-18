@@ -1,0 +1,167 @@
+{
+  "schema_version": 1,
+  "id": "SAMPLE-2026-01-28",
+  "instance_name": "Sample CJA data view",
+  "instance_id": "dv_sdrwrapped_sample_cja",
+  "grade": "C+",
+  "overall_pct": 68,
+  "components_evaluated": 818,
+  "components_skipped": 0,
+  "components_skipped_reason": null,
+  "adapter": {
+    "platform": "CJA",
+    "tool": "cja_auto_sdr",
+    "version": "sample"
+  },
+  "rubric": {
+    "pack": "sample",
+    "version": "2.0"
+  },
+  "generated_at": "2026-01-28T14:00:00Z",
+  "generated_at_source": "snapshot",
+  "tldr_html": "",
+  "categories": [
+    {
+      "name": "Governance",
+      "pct": 52,
+      "grade": "D+"
+    },
+    {
+      "name": "Naming consistency",
+      "pct": 61,
+      "grade": "C−"
+    },
+    {
+      "name": "Schema hygiene",
+      "pct": 70,
+      "grade": "C+"
+    },
+    {
+      "name": "Segment complexity",
+      "pct": 81,
+      "grade": "B"
+    }
+  ],
+  "remediations": [],
+  "findings": [
+    {
+      "id": "SAMPLE-GOV-01",
+      "severity": "high",
+      "category": "Governance",
+      "title": "Shared segments that nobody has approved",
+      "body": [],
+      "actions": []
+    },
+    {
+      "id": "SAMPLE-GOV-02",
+      "severity": "high",
+      "category": "Governance",
+      "title": "Calculated metrics with no description",
+      "body": [],
+      "actions": []
+    },
+    {
+      "id": "SAMPLE-GOV-03",
+      "severity": "medium",
+      "category": "Governance",
+      "title": "Segments with no tag",
+      "body": [],
+      "actions": []
+    },
+    {
+      "id": "SAMPLE-GOV-04",
+      "severity": "medium",
+      "category": "Governance",
+      "title": "Components that one person owns alone",
+      "body": [],
+      "actions": []
+    },
+    {
+      "id": "SAMPLE-GOV-05",
+      "severity": "low",
+      "category": "Governance",
+      "title": "Approved components changed after approval",
+      "body": [],
+      "actions": []
+    },
+    {
+      "id": "SAMPLE-NAM-01",
+      "severity": "medium",
+      "category": "Naming consistency",
+      "title": "Names that end in a version word",
+      "body": [],
+      "actions": []
+    },
+    {
+      "id": "SAMPLE-NAM-02",
+      "severity": "medium",
+      "category": "Naming consistency",
+      "title": "More than one casing style in dimension names",
+      "body": [],
+      "actions": []
+    },
+    {
+      "id": "SAMPLE-NAM-03",
+      "severity": "low",
+      "category": "Naming consistency",
+      "title": "More than one separator in metric names",
+      "body": [],
+      "actions": []
+    },
+    {
+      "id": "SAMPLE-NAM-04",
+      "severity": "low",
+      "category": "Naming consistency",
+      "title": "Two components with almost the same name",
+      "body": [],
+      "actions": []
+    },
+    {
+      "id": "SAMPLE-SCH-01",
+      "severity": "high",
+      "category": "Schema hygiene",
+      "title": "Dimensions with no description",
+      "body": [],
+      "actions": []
+    },
+    {
+      "id": "SAMPLE-SCH-02",
+      "severity": "medium",
+      "category": "Schema hygiene",
+      "title": "Metrics with no description",
+      "body": [],
+      "actions": []
+    },
+    {
+      "id": "SAMPLE-SCH-03",
+      "severity": "low",
+      "category": "Schema hygiene",
+      "title": "Dimensions that no segment or metric uses",
+      "body": [],
+      "actions": []
+    },
+    {
+      "id": "SAMPLE-SEG-01",
+      "severity": "medium",
+      "category": "Segment complexity",
+      "title": "Segments nested more than three levels deep",
+      "body": [],
+      "actions": []
+    },
+    {
+      "id": "SAMPLE-SEG-02",
+      "severity": "low",
+      "category": "Segment complexity",
+      "title": "Segments that repeat the same rule",
+      "body": [],
+      "actions": []
+    }
+  ],
+  "methodology": {
+    "paragraphs": [],
+    "skipped": []
+  },
+  "distribution": null,
+  "tool_version": "sample",
+  "tool_url": ""
+}

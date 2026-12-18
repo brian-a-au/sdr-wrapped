@@ -1,0 +1,408 @@
+{
+  "about": "Written by scripts/make-fixtures.ts. These are the counts the script planted in the fixture files. Tests check the page against this file. All of the data is made up.",
+  "cja": {
+    "implementation": {
+      "platform": "cja",
+      "id": "dv_sdrwrapped_sample_cja",
+      "name": "Sample CJA data view"
+    },
+    "year": 2026,
+    "snapshots": 12,
+    "snapshotTimes": [
+      "2026-01-28T14:00:00.000Z",
+      "2026-02-28T14:00:00.000Z",
+      "2026-03-28T13:00:00.000Z",
+      "2026-04-28T13:00:00.000Z",
+      "2026-05-28T13:00:00.000Z",
+      "2026-06-28T13:00:00.000Z",
+      "2026-07-28T13:00:00.000Z",
+      "2026-08-28T13:00:00.000Z",
+      "2026-09-28T13:00:00.000Z",
+      "2026-10-28T13:00:00.000Z",
+      "2026-11-28T14:00:00.000Z",
+      "2026-12-28T14:00:00.000Z"
+    ],
+    "january": {
+      "dimensions": 201,
+      "metrics": 86,
+      "segments": 324,
+      "calculatedMetrics": 183
+    },
+    "december": {
+      "dimensions": 233,
+      "metrics": 98,
+      "segments": 396,
+      "calculatedMetrics": 222
+    },
+    "built": {
+      "created": 148,
+      "edited": 412,
+      "removed": 30,
+      "january": 507,
+      "december": 618,
+      "change": 111,
+      "createdByMonth": [
+        7,
+        9,
+        14,
+        11,
+        12,
+        9,
+        5,
+        8,
+        17,
+        21,
+        18,
+        17
+      ],
+      "editedByMonth": [
+        23,
+        25,
+        38,
+        33,
+        35,
+        27,
+        17,
+        23,
+        45,
+        50,
+        48,
+        48
+      ],
+      "activityByMonth": [
+        30,
+        34,
+        52,
+        44,
+        47,
+        36,
+        22,
+        31,
+        62,
+        71,
+        66,
+        65
+      ],
+      "busiestMonth": {
+        "month": 10,
+        "name": "October",
+        "count": 71
+      },
+      "quietestMonth": {
+        "month": 7,
+        "name": "July",
+        "count": 22
+      }
+    },
+    "builders": [
+      {
+        "name": "Ana P.",
+        "created": 42
+      },
+      {
+        "name": "Marcus L.",
+        "created": 31
+      },
+      {
+        "name": "Priya S.",
+        "created": 19
+      },
+      {
+        "name": "Jonas W.",
+        "created": 16
+      },
+      {
+        "name": "Mei T.",
+        "created": 14
+      },
+      {
+        "name": "Omar K.",
+        "created": 11
+      },
+      {
+        "name": "Lena F.",
+        "created": 9
+      },
+      {
+        "name": "Tomas R.",
+        "created": 6
+      }
+    ],
+    "oldest": {
+      "kind": "segment",
+      "name": "Visits from the old mobile app",
+      "created": "2017-05-09T15:12:44Z",
+      "lastChanged": "2019-03-14T10:41:07Z"
+    },
+    "mostComplex": {
+      "kind": "calculatedMetric",
+      "name": "Checkout funnel, multi-touch",
+      "score": 94,
+      "functions": [
+        "Segment Filter",
+        "Conditional (If)",
+        "Division",
+        "Rolling Window"
+      ],
+      "metricReferences": 6,
+      "higherScoreNotTouchedThisYear": 97
+    },
+    "fields": {
+      "january": 287,
+      "december": 331,
+      "added": 52,
+      "removed": 8,
+      "newest": [
+        "Loyalty tier",
+        "Return reason",
+        "App version"
+      ]
+    },
+    "naming": {
+      "names": 949,
+      "described": 389,
+      "describedPercent": 41,
+      "tagged": 218,
+      "taggedPercent": 23,
+      "versionEndings": 12,
+      "styles": {
+        "spaces": 380,
+        "snake": 237,
+        "pascal": 190,
+        "kebab": 142
+      },
+      "label": "Chaotic Neutral"
+    },
+    "derivedFields": 24,
+    "grades": {
+      "files": 2,
+      "rubric": {
+        "pack": "sample",
+        "version": "2.0"
+      },
+      "first": {
+        "generatedAt": "2026-01-28T14:00:00.000Z",
+        "grade": "C+",
+        "overallPercent": 68,
+        "categories": [
+          {
+            "name": "Governance",
+            "percent": 52
+          },
+          {
+            "name": "Naming consistency",
+            "percent": 61
+          },
+          {
+            "name": "Schema hygiene",
+            "percent": 70
+          },
+          {
+            "name": "Segment complexity",
+            "percent": 81
+          }
+        ],
+        "findings": 14
+      },
+      "last": {
+        "generatedAt": "2026-12-28T14:00:00.000Z",
+        "grade": "B+",
+        "overallPercent": 84,
+        "categories": [
+          {
+            "name": "Governance",
+            "percent": 79
+          },
+          {
+            "name": "Naming consistency",
+            "percent": 74
+          },
+          {
+            "name": "Schema hygiene",
+            "percent": 88
+          },
+          {
+            "name": "Segment complexity",
+            "percent": 90
+          }
+        ],
+        "findings": 6
+      },
+      "findingsStopped": [
+        "SAMPLE-GOV-01",
+        "SAMPLE-GOV-04",
+        "SAMPLE-GOV-05",
+        "SAMPLE-NAM-02",
+        "SAMPLE-NAM-03",
+        "SAMPLE-NAM-04",
+        "SAMPLE-SCH-02",
+        "SAMPLE-SCH-03",
+        "SAMPLE-SEG-02"
+      ],
+      "findingsKept": [
+        "SAMPLE-GOV-02",
+        "SAMPLE-GOV-03",
+        "SAMPLE-NAM-01",
+        "SAMPLE-SCH-01",
+        "SAMPLE-SEG-01"
+      ],
+      "findingsStarted": [
+        "SAMPLE-GOV-06"
+      ]
+    }
+  },
+  "aa": {
+    "implementation": {
+      "platform": "aa",
+      "id": "sdrwrappedsampleaa",
+      "name": "Sample AA report suite"
+    },
+    "year": 2026,
+    "snapshots": 12,
+    "snapshotTimes": [
+      "2026-01-28T09:00:00.000Z",
+      "2026-02-28T09:00:00.000Z",
+      "2026-03-28T09:00:00.000Z",
+      "2026-04-28T09:00:00.000Z",
+      "2026-05-28T09:00:00.000Z",
+      "2026-06-28T09:00:00.000Z",
+      "2026-07-28T09:00:00.000Z",
+      "2026-08-28T09:00:00.000Z",
+      "2026-09-28T09:00:00.000Z",
+      "2026-10-28T09:00:00.000Z",
+      "2026-11-28T09:00:00.000Z",
+      "2026-12-28T09:00:00.000Z"
+    ],
+    "january": {
+      "dimensions": 112,
+      "metrics": 52,
+      "segments": 162,
+      "calculatedMetrics": 48
+    },
+    "december": {
+      "dimensions": 124,
+      "metrics": 57,
+      "segments": 190,
+      "calculatedMetrics": 55
+    },
+    "segments": {
+      "created": 36,
+      "edited": 95,
+      "removed": 6,
+      "january": 162,
+      "december": 190,
+      "change": 28,
+      "createdByMonth": [
+        2,
+        3,
+        4,
+        3,
+        2,
+        3,
+        1,
+        2,
+        5,
+        4,
+        4,
+        3
+      ],
+      "editedByMonth": [
+        6,
+        7,
+        9,
+        8,
+        8,
+        7,
+        4,
+        6,
+        12,
+        9,
+        9,
+        10
+      ],
+      "activityByMonth": [
+        8,
+        10,
+        13,
+        11,
+        10,
+        10,
+        5,
+        8,
+        17,
+        13,
+        13,
+        13
+      ],
+      "busiestMonth": {
+        "month": 9,
+        "name": "September",
+        "count": 17
+      },
+      "quietestMonth": {
+        "month": 7,
+        "name": "July",
+        "count": 5
+      }
+    },
+    "calculatedMetrics": {
+      "january": 48,
+      "december": 55,
+      "added": 9,
+      "removed": 2,
+      "withDates": 0
+    },
+    "builders": [
+      {
+        "ownerId": "900101",
+        "created": 14
+      },
+      {
+        "ownerId": "900102",
+        "created": 9
+      },
+      {
+        "ownerId": "900103",
+        "created": 6
+      },
+      {
+        "ownerId": "900104",
+        "created": 4
+      },
+      {
+        "ownerId": "900105",
+        "created": 3
+      }
+    ],
+    "oldest": {
+      "kind": "segment",
+      "name": "Visits from the retired kiosk",
+      "created": "2016-11-02T09:30:12Z",
+      "lastChanged": "2018-06-05T14:22:51Z"
+    },
+    "fields": {
+      "january": 164,
+      "december": 181,
+      "added": 21,
+      "removed": 4,
+      "newest": [
+        "Subscription plan",
+        "Delivery method"
+      ]
+    },
+    "naming": {
+      "names": 426,
+      "described": 264,
+      "describedPercent": 62,
+      "tagged": 149,
+      "taggedPercent": 35,
+      "versionEndings": 3,
+      "styles": {
+        "spaces": 213,
+        "snake": 107,
+        "pascal": 64,
+        "kebab": 42
+      }
+    }
+  }
+}

@@ -1,0 +1,103 @@
+{
+  "schema_version": 1,
+  "id": "SAMPLE-2026-12-28",
+  "instance_name": "Sample CJA data view",
+  "instance_id": "dv_sdrwrapped_sample_cja",
+  "grade": "B+",
+  "overall_pct": 84,
+  "components_evaluated": 973,
+  "components_skipped": 0,
+  "components_skipped_reason": null,
+  "adapter": {
+    "platform": "CJA",
+    "tool": "cja_auto_sdr",
+    "version": "sample"
+  },
+  "rubric": {
+    "pack": "sample",
+    "version": "2.0"
+  },
+  "generated_at": "2026-12-28T14:00:00Z",
+  "generated_at_source": "snapshot",
+  "tldr_html": "",
+  "categories": [
+    {
+      "name": "Governance",
+      "pct": 79,
+      "grade": "B"
+    },
+    {
+      "name": "Naming consistency",
+      "pct": 74,
+      "grade": "B−"
+    },
+    {
+      "name": "Schema hygiene",
+      "pct": 88,
+      "grade": "B+"
+    },
+    {
+      "name": "Segment complexity",
+      "pct": 90,
+      "grade": "A−"
+    }
+  ],
+  "remediations": [],
+  "findings": [
+    {
+      "id": "SAMPLE-GOV-02",
+      "severity": "high",
+      "category": "Governance",
+      "title": "Calculated metrics with no description",
+      "body": [],
+      "actions": []
+    },
+    {
+      "id": "SAMPLE-GOV-03",
+      "severity": "medium",
+      "category": "Governance",
+      "title": "Segments with no tag",
+      "body": [],
+      "actions": []
+    },
+    {
+      "id": "SAMPLE-GOV-06",
+      "severity": "low",
+      "category": "Governance",
+      "title": "Tags used on one component only",
+      "body": [],
+      "actions": []
+    },
+    {
+      "id": "SAMPLE-NAM-01",
+      "severity": "medium",
+      "category": "Naming consistency",
+      "title": "Names that end in a version word",
+      "body": [],
+      "actions": []
+    },
+    {
+      "id": "SAMPLE-SCH-01",
+      "severity": "high",
+      "category": "Schema hygiene",
+      "title": "Dimensions with no description",
+      "body": [],
+      "actions": []
+    },
+    {
+      "id": "SAMPLE-SEG-01",
+      "severity": "medium",
+      "category": "Segment complexity",
+      "title": "Segments nested more than three levels deep",
+      "body": [],
+      "actions": []
+    }
+  ],
+  "methodology": {
+    "paragraphs": [],
+    "skipped": []
+  },
+  "distribution": null,
+  "tool_version": "sample",
+  "tool_url": ""
+}
