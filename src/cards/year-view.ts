@@ -43,6 +43,11 @@ export interface YearView {
   edits: Edit[];
   /** The families that carry dates in these files. AA calculated metrics do not. */
   counted: DatedFamily[];
+  /**
+   * The families that carry created dates. aa_auto_sdr often writes only modified dates, and
+   * then a change cannot be told from a creation: every change is in `edits`.
+   */
+  withCreated: DatedFamily[];
   /** The last month of the year that the files know about, 0 for January. It is 11 once a snapshot was taken after the year. */
   knownThrough: number;
 }
@@ -102,8 +107,10 @@ export function viewYear(model: Model, year: number): YearView | null {
   const created: Dated[] = [];
   const edits: Edit[] = [];
   const counted = new Set<DatedFamily>();
+  const withCreated = new Set<DatedFamily>();
   for (const { item, modified } of seen.values()) {
     if (item.created !== null || modified.size > 0) counted.add(item.family);
+    if (item.created !== null) withCreated.add(item.family);
     const createdThisYear = inYear(item.created, year);
     if (createdThisYear) created.push(item);
     for (const time of modified.values()) {
@@ -114,5 +121,14 @@ export function viewYear(model: Model, year: number): YearView | null {
   }
   const afterYear = model.snapshots.some((snapshot) => snapshot.takenAt >= `${year + 1}-`);
   const knownThrough = afterYear ? DECEMBER : Number(reference.takenAt.slice(5, 7)) - 1;
-  return { year, inYear: taken, reference, created, edits, counted: FAMILIES.filter((family) => counted.has(family)), knownThrough };
+  return {
+    year,
+    inYear: taken,
+    reference,
+    created,
+    edits,
+    counted: FAMILIES.filter((family) => counted.has(family)),
+    withCreated: FAMILIES.filter((family) => withCreated.has(family)),
+    knownThrough,
+  };
 }

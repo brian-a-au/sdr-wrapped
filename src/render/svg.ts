@@ -38,6 +38,11 @@ export function sceneToSvg(scene: Scene): SVGElement {
       "font-size": item.font.size,
       "font-weight": item.font.weight,
       "letter-spacing": item.spacing === 0 ? null : item.spacing,
+      // Browsers set a font a little apart, e.g., WebKit draws spaced text wider than a canvas
+      // measures it. The layout's width holds every browser to the same line. The browser
+      // counts the space after the last letter, so it is added here.
+      textLength: item.text === "" ? null : item.width + item.spacing,
+      lengthAdjust: "spacing",
     });
     text.textContent = item.text;
     svg.append(text);

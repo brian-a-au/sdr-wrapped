@@ -189,37 +189,56 @@ test("the images are drawn with the page's own fonts", async ({ page }) => {
   expect(families.map((family) => family ?? "").toSorted((a, b) => a.localeCompare(b))).toEqual(["Inter", "Space Grotesk", "ui-monospace"]);
 });
 
+/** Every text of the images on the page that leaves its card's margin or overlaps another, as this browser sets it. */
+async function layoutProblems(page: Page): Promise<string[]> {
+  return page.locator("#card-list article svg").evaluateAll((images) => {
+    const found: string[] = [];
+    for (const image of images) {
+      // The summary has a margin of 80, and the cards one of 88. A pixel is allowed for rounding.
+      const edge = image.closest("article")?.querySelector("h3")?.textContent === "Summary" ? 79 : 87;
+      const boxes = [...image.querySelectorAll("text")].map((text) => {
+        // From where the text starts to where its last letter ends, as this browser sets it.
+        const left = Number(text.getAttribute("x"));
+        const size = Number(text.getAttribute("font-size"));
+        const y = Number(text.getAttribute("y"));
+        // Where the browser drew the end of the last letter, after it fitted the line to its textLength.
+        const count = text.getNumberOfChars();
+        // That end includes the space after the last letter, which is not ink.
+        const after = Number(text.getAttribute("letter-spacing") ?? 0);
+        const right = count === 0 ? left : text.getEndPositionOfChar(count - 1).x - after;
+        // Top to bottom, the ink of the letters is a little inside the line box.
+        return { text: text.textContent, left, right, top: y - size * 0.7, bottom: y + size * 0.1 };
+      });
+      for (const [index, box] of boxes.entries()) {
+        if (box.left < edge || box.right > 1080 - edge || box.top < edge || box.bottom > 1080 - edge)
+          found.push(`"${box.text}" leaves its margin: ${JSON.stringify(box)}`);
+        for (const other of boxes.slice(index + 1)) {
+          if (box.left < other.right && other.left < box.right && box.top < other.bottom && other.top < box.bottom)
+            found.push(`"${box.text}" and "${other.text}" overlap`);
+        }
+      }
+    }
+    return found;
+  });
+}
+
 for (const [sample, cards] of [
   ["CJA", 9],
   ["AA", 7],
 ] as const) {
-  test(`with the real fonts, every text of the ${sample} images stays inside its image and clear of the others`, async ({ page }) => {
+  test(`with the real fonts, every text of the ${sample} images stays inside its margin and clear of the others`, async ({ page }) => {
     await loadSample(page, sample, cards);
-    const problems = await page.locator("#card-list article svg").evaluateAll((images) => {
-      const found: string[] = [];
-      for (const image of images) {
-        const boxes = [...image.querySelectorAll("text")].map((text) => {
-          // From where the text starts to where its last letter ends, as this browser sets it.
-          const left = Number(text.getAttribute("x"));
-          const size = Number(text.getAttribute("font-size"));
-          const y = Number(text.getAttribute("y"));
-          // Top to bottom, the ink of the letters is a little inside the line box.
-          return { text: text.textContent, left, right: left + text.getComputedTextLength(), top: y - size * 0.7, bottom: y + size * 0.1 };
-        });
-        for (const [index, box] of boxes.entries()) {
-          if (box.left < 79 || box.right > 1001 || box.top < 79 || box.bottom > 1001)
-            found.push(`"${box.text}" leaves the image: ${JSON.stringify(box)}`);
-          for (const other of boxes.slice(index + 1)) {
-            if (box.left < other.right && other.left < box.right && box.top < other.bottom && other.top < box.bottom)
-              found.push(`"${box.text}" and "${other.text}" overlap`);
-          }
-        }
-      }
-      return found;
-    });
-    expect(problems).toEqual([]);
+    expect(await layoutProblems(page)).toEqual([]);
   });
 }
+
+test("a wide-set name full of letter pairs that a font tucks together stays inside the margin", async ({ page }) => {
+  await loadSample(page, "CJA", 9);
+  // Pairs such as "AV", "AW", "TA" and "YA" are set closer than their letters' widths.
+  await page.getByLabel("Name on the cards").fill("Away Travel Avava Wavy Tower");
+  await expect(page.locator("#card-list article svg").first()).toContainText("AWAY TRAVEL AVAVA WAVY TOWER");
+  expect(await layoutProblems(page)).toEqual([]);
+});
 
 test("a card downloads as a PNG of 1080 by 1080 with the card's colors", async ({ page }) => {
   await loadSample(page, "CJA", 9);

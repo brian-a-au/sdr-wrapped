@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { MAX_FILE_BYTES } from "../../src/read/limits.ts";
 import { readFile } from "../../src/read/read-file.ts";
-import { aaSnapshot, cjaOutput, graderOutput, text } from "./helpers/samples.ts";
+import { aaOutput, aaSnapshot, cjaOutput, graderOutput, text } from "./helpers/samples.ts";
 
-const KINDS = "It reads cja_auto_sdr JSON output, aa_auto_sdr snapshots and sdr-grader JSON output.";
+const KINDS = "It reads cja_auto_sdr JSON output, aa_auto_sdr snapshots or JSON output, and sdr-grader JSON output.";
 
 describe("readFile", () => {
   it("never looks at the file name to decide the kind", () => {
@@ -26,15 +26,12 @@ describe("readFile", () => {
     }
   });
 
-  it("names the two kinds of file that the tools write and the page does not read", () => {
+  it("names the kind of file that the tools write and the page does not read", () => {
     expect(
       readFile("a.json", text({ snapshot_version: "2.0", data_view_id: "dv_test_one", metrics: [], dimensions: [] })).status === "bad",
     ).toBe(true);
     expect(readFile("a.json", text({ snapshot_version: "2.0", data_view_id: "dv_test_one", metrics: [], dimensions: [] }))).toMatchObject({
       message: "This is a cja_auto_sdr diff snapshot. This page reads the JSON output of cja_auto_sdr, which has a metadata section.",
-    });
-    expect(readFile("a.json", text({ report_suite: { rsid: "testsuiteone" }, dimensions: [], metrics: [] }))).toMatchObject({
-      message: 'This is the SDR JSON output of aa_auto_sdr. This page reads aa_auto_sdr snapshot files, which start with a "schema" field.',
     });
   });
 
@@ -116,6 +113,7 @@ describe("a reader never throws", () => {
   const samples: Array<[string, unknown]> = [
     ["cja_auto_sdr output", cjaOutput()],
     ["aa_auto_sdr snapshot", aaSnapshot()],
+    ["aa_auto_sdr JSON output", aaOutput()],
     ["sdr-grader output", graderOutput()],
   ];
 

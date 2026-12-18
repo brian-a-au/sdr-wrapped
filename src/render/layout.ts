@@ -120,6 +120,7 @@ export function text(measure: Measure, content: string, style: TextStyle): Block
         font,
         fill,
         spacing,
+        width: round(textWidth(measure, line, font, spacing)),
       })),
   };
 }

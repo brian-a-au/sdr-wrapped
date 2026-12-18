@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { detectKind } from "../../src/read/detect.ts";
-import { aaSnapshot, cjaFlatOutput, cjaOutput, graderOutput } from "./helpers/samples.ts";
+import { aaOutput, aaSnapshot, cjaFlatOutput, cjaOutput, graderOutput } from "./helpers/samples.ts";
 
 describe("detectKind", () => {
   it("knows each of the three kinds by its shape", () => {
     expect(detectKind(cjaOutput())).toBe("cja");
     expect(detectKind(cjaFlatOutput())).toBe("cja");
     expect(detectKind(aaSnapshot())).toBe("aa");
+    expect(detectKind(aaOutput())).toBe("aa-output");
+    // A file that is both a snapshot and an output is neither.
+    expect(detectKind({ ...aaOutput(), schema: "aa-sdr-snapshot/v4" })).toBeNull();
     expect(detectKind(graderOutput())).toBe("grader");
   });
 
@@ -14,16 +17,8 @@ describe("detectKind", () => {
     expect(detectKind({ schema_version: 1, ...cjaOutput() })).toBe("cja");
   });
 
-  it("knows the kinds the page does not read, so it can say what they are", () => {
+  it("knows a kind the page does not read, so it can say what it is", () => {
     expect(detectKind({ snapshot_version: "2.0", data_view_id: "dv_test_one", metrics: [], dimensions: [] })).toBe("cja-diff-snapshot");
-    expect(
-      detectKind({
-        report_suite: { rsid: "testsuiteone", name: "Test" },
-        dimensions: [],
-        metrics: [],
-        captured_at: "2026-03-28T06:00:00+00:00",
-      }),
-    ).toBe("aa-sdr-json");
   });
 
   it("gives null for anything else", () => {

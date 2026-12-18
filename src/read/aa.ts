@@ -1,6 +1,10 @@
 /**
- * Reads an aa_auto_sdr snapshot: { schema, rsid, captured_at, components: { report_suite,
- * dimensions, metrics, segments, calculated_metrics } }.
+ * Reads the two files aa_auto_sdr writes about one report suite:
+ *
+ * - a snapshot: { schema, rsid, captured_at, components: { report_suite, dimensions, metrics,
+ *   segments, calculated_metrics } }
+ * - its JSON output (`--format json`): { report_suite: { rsid, name }, captured_at, dimensions,
+ *   metrics, segments, calculated_metrics }, the same components at the top level
  *
  * aa_auto_sdr keeps created and modified for segments. For calculated metrics it has no such
  * fields, and puts whatever else the API sent into "extra". So this reader takes
@@ -44,39 +48,58 @@ export function readAaSnapshot(data: Json): Read<Snapshot> {
 
   const problems = new Problems("This looks like an aa_auto_sdr snapshot, but ");
   const implementationId = requiredText(problems, own(data, "rsid"), "rsid", ID);
-
-  const capturedAt = own(data, "captured_at");
-  const time = typeof capturedAt === "string" ? parseTimestamp(capturedAt) : null;
-  if (!time) problems.fail("it", HAS_NO_TIME);
-
   const componentsValue = own(data, "components");
   if (componentsValue === undefined || componentsValue === null) problems.fail("components", "is missing.");
   else if (!isRecord(componentsValue)) problems.fail("components", "is not an object.");
   const all = isRecord(componentsValue) ? componentsValue : {};
+  return readParts(problems, data, { implementationId, all, reportSuite: own(all, "report_suite"), at: "components." });
+}
+
+/** Reads aa_auto_sdr JSON output. Its components are at the top level, and the report suite's ID is in report_suite.rsid. */
+export function readAaOutput(data: Json): Read<Snapshot> {
+  const problems = new Problems("This looks like aa_auto_sdr JSON output, but ");
+  const reportSuite = own(data, "report_suite");
+  const implementationId = requiredText(problems, isRecord(reportSuite) ? own(reportSuite, "rsid") : undefined, "report_suite.rsid", ID);
+  return readParts(problems, data, { implementationId, all: data, reportSuite, at: "" });
+}
+
+/** Where the parts of one AA file are. `at` is put before each place in a message, e.g., "components.". */
+interface Parts {
+  implementationId: string;
+  all: Json;
+  reportSuite: unknown;
+  at: string;
+}
+
+function readParts(problems: Problems, data: Json, parts: Parts): Read<Snapshot> {
+  const { implementationId, all, at } = parts;
+  const capturedAt = own(data, "captured_at");
+  const time = typeof capturedAt === "string" ? parseTimestamp(capturedAt) : null;
+  if (!time) problems.fail("it", HAS_NO_TIME);
 
   const snapshot: Snapshot = {
     kind: "snapshot",
     platform: "aa",
     implementationId,
-    implementationName: reportSuiteName(problems, own(all, "report_suite")) ?? "Report suite",
+    implementationName: reportSuiteName(problems, parts.reportSuite, `${at}report_suite`) ?? "Report suite",
     takenAt: time?.iso ?? "",
-    dimensions: components(problems, own(all, "dimensions"), "components.dimensions"),
-    metrics: components(problems, own(all, "metrics"), "components.metrics"),
-    segments: built(problems, own(all, "segments"), "components.segments", false),
-    calculatedMetrics: built(problems, own(all, "calculated_metrics"), "components.calculated_metrics", true),
+    dimensions: components(problems, own(all, "dimensions"), `${at}dimensions`),
+    metrics: components(problems, own(all, "metrics"), `${at}metrics`),
+    segments: built(problems, own(all, "segments"), `${at}segments`, false),
+    calculatedMetrics: built(problems, own(all, "calculated_metrics"), `${at}calculated_metrics`, true),
     derivedFields: [],
   };
   if (problems.message !== null) return { ok: false, message: problems.message };
   return { ok: true, value: snapshot, notes: notesOf(problems, time?.zoneGuessed ?? null) };
 }
 
-function reportSuiteName(problems: Problems, reportSuite: unknown): string | null {
+function reportSuiteName(problems: Problems, reportSuite: unknown, where: string): string | null {
   if (reportSuite === undefined || reportSuite === null) return null;
   if (!isRecord(reportSuite)) {
-    problems.fail("components.report_suite", "is not an object.");
+    problems.fail(where, "is not an object.");
     return null;
   }
-  return optionalText(problems, own(reportSuite, "name"), "components.report_suite.name", NAME);
+  return optionalText(problems, own(reportSuite, "name"), `${where}.name`, NAME);
 }
 
 function component(problems: Problems, seen: SeenIds, record: Json, place: string): Component {

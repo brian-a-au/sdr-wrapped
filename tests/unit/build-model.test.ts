@@ -13,10 +13,11 @@ function cjaAt(time: string, id = "dv_test_one"): string {
   return text(data);
 }
 
-function gradeAt(time: string, id = "dv_test_one"): string {
+function gradeAt(time: string, id = "dv_test_one", rubric = { pack: "default", version: "2.0" }): string {
   const data = graderOutput();
   data.generated_at = time;
   data.instance_id = id;
+  data.rubric = rubric;
   return text(data);
 }
 
@@ -120,6 +121,25 @@ describe("buildModel", () => {
       name: "copy.json",
       status: "skipped",
       message: "This has the same time as first.json, so it was left out.",
+    });
+  });
+
+  it("keeps one grade for each rubric pack and version at one time, in the same order whatever the order of the files", () => {
+    const files: Array<[string, string]> = [
+      ["other-pack.json", gradeAt("2026-01-28T13:00:00Z", "dv_test_one", { pack: "other", version: "2.0" })],
+      ["first.json", gradeAt("2026-01-28T13:00:00Z")],
+      ["rerun.json", gradeAt("2026-01-28T13:00:00Z")],
+      ["newer-version.json", gradeAt("2026-01-28T13:00:00Z", "dv_test_one", { pack: "default", version: "2.1" })],
+    ];
+    const rubrics = (loaded: ReturnType<typeof load>) =>
+      loaded.ok ? loaded.model?.grades.map((grade) => `${grade.rubricPack} ${grade.rubricVersion}`) : [];
+    const loaded = load(files);
+    expect(rubrics(loaded)).toEqual(["default 2.0", "default 2.1", "other 2.0"]);
+    expect(rubrics(load(files.toReversed()))).toEqual(["default 2.0", "default 2.1", "other 2.0"]);
+    expect(loaded.files[2]).toEqual({
+      name: "rerun.json",
+      status: "skipped",
+      message: "This has the same time and rubric as first.json, so it was left out.",
     });
   });
 

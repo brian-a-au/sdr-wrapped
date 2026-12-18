@@ -242,10 +242,14 @@ function longDay(iso: string): string {
 }
 
 function yearInNumbersWords(card: YearInNumbersCard): YearInNumbersWords {
-  const rows: Row[] = [
-    { big: number(card.created), label: `${families(card.counted, card.created)} created` },
-    { big: number(card.edited), label: card.edited === 1 ? "edit to one you already had" : "edits to the ones you already had" },
-  ];
+  // Without created dates, a change cannot be told from a creation, so the two are one number.
+  const rows: Row[] =
+    card.created === null
+      ? [{ big: number(card.edited), label: `${families(card.counted, card.edited)} created or edited` }]
+      : [
+          { big: number(card.created), label: `${families(card.counted, card.created)} created` },
+          { big: number(card.edited), label: card.edited === 1 ? "edit to one you already had" : "edits to the ones you already had" },
+        ];
   if (card.change) {
     // The change compares snapshots by count, so it has both families even when only one has dates.
     const { count, sinceMonth } = card.change;
@@ -259,9 +263,11 @@ function yearInNumbersWords(card: YearInNumbersCard): YearInNumbersWords {
   const snapshots =
     card.snapshots === 0 ? "from a later snapshot" : `${number(card.snapshots)} ${card.snapshots === 1 ? "snapshot" : "snapshots"}`;
   const footnote =
-    card.counted.length === BOTH.length
-      ? `${capital(families(BOTH))}, ${snapshots}.`
-      : `Created and edited count ${families(card.counted)} only. ${capital(snapshots)}.`;
+    card.created === null
+      ? `The files give no created dates. ${capital(snapshots)}.`
+      : card.counted.length === BOTH.length
+        ? `${capital(families(BOTH))}, ${snapshots}.`
+        : `Created and edited count ${families(card.counted)} only. ${capital(snapshots)}.`;
   return { key: "year-in-numbers", name: "Your year in numbers", title: "Your year in numbers", rows, footnote };
 }
 
@@ -439,6 +445,12 @@ function familyGrewWords(card: FamilyGrewCard, options: TextOptions): FamilyGrew
 
 const WHOLE = 100;
 const MOST_VERSION = 16;
+const MOST_PACK = 24;
+
+/** Text from a file cut to a length, with three dots when it was cut. */
+function cut(text: string, most: number): string {
+  return text.length > most ? `${text.slice(0, most)}…` : text;
+}
 
 function glowUpWords(card: GlowUpCard): GlowUpWords {
   const times = twoTimes(card.first.generatedAt, card.last.generatedAt);
@@ -449,7 +461,9 @@ function glowUpWords(card: GlowUpCard): GlowUpWords {
   // The bars are explained only when there are bars.
   const bars = card.categories.length === 0 ? [] : [`White mark: ${times.first}. Bar: ${times.last}.`];
   // A pack version is text from a file. A long one is cut, so the line that follows it stays on the card.
-  const version = card.rubricVersion.length > MOST_VERSION ? `${card.rubricVersion.slice(0, MOST_VERSION)}…` : card.rubricVersion;
+  const version = cut(card.rubricVersion, MOST_VERSION);
+  // The pack is named only when the files hold more than one, as the mockup shows the version alone.
+  const pack = card.packNamed ? `${cut(card.rubricPack, MOST_PACK)} ` : "";
   return {
     key: "glow-up",
     name: "Glow-up",
@@ -466,7 +480,7 @@ function glowUpWords(card: GlowUpCard): GlowUpWords {
       line: `${category.name}: ${category.before}% to ${category.after}%`,
     })),
     legend: [...bars, ...stopped].join(" "),
-    footnote: `By sdr-grader's rubric, pack ${version}. A review aid, not a certificate.`,
+    footnote: `By sdr-grader's rubric, pack ${pack}${version}. A review aid, not a certificate.`,
   };
 }
 
@@ -499,14 +513,15 @@ export function summaryWords(cards: Cards, options: SummaryOptions): SummaryWord
   const { yearInNumbers, busiestMonth, topBuilders, namingStyle, familyGrew, glowUp, vintage, mostComplex } = cards;
   if (yearInNumbers) {
     // "calc metrics" is short for the small tile. The card itself spells it out.
-    const one = yearInNumbers.created === 1;
+    const count = yearInNumbers.created ?? yearInNumbers.edited;
     const counted =
       yearInNumbers.counted.length === BOTH.length
-        ? one
+        ? count === 1
           ? "segment or calc metric"
           : "segments and calc metrics"
-        : families(yearInNumbers.counted, yearInNumbers.created);
-    tiles.push({ label: "CREATED", big: number(yearInNumbers.created), small: counted });
+        : families(yearInNumbers.counted, count);
+    if (yearInNumbers.created === null) tiles.push({ label: "CHANGES", big: number(count), small: `${counted}, created or edited` });
+    else tiles.push({ label: "CREATED", big: number(count), small: counted });
   }
   if (busiestMonth) {
     tiles.push({

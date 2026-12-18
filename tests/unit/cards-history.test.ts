@@ -10,6 +10,16 @@ function fields(...ids: string[]) {
   return ids.map((id) => field(id));
 }
 
+/** A grade by the made-up pack "alpha". */
+function a(day: string, pct: number) {
+  return grade(day, { overallPct: pct, rubricPack: "alpha" });
+}
+
+/** A grade by the made-up pack "beta". */
+function b(day: string, pct: number) {
+  return grade(day, { overallPct: pct, rubricPack: "beta" });
+}
+
 function category(name: string, pct: number): GradeCategory {
   return { name, pct, grade: "C" };
 }
@@ -117,7 +127,9 @@ describe("the glow-up", () => {
       last: { generatedAt: "2026-12-15T12:00:00.000Z", grade: "B+", percent: 84 },
       categories: [],
       findingsStopped: 0,
+      rubricPack: "test",
       rubricVersion: "1.0",
+      packNamed: false,
     });
   });
 
@@ -130,6 +142,24 @@ describe("the glow-up", () => {
     // The oldest grade that matches the last one is the first.
     const card = glow(grade("2026-01-15", { rubricVersion: "0.9", overallPct: 10 }), grade("2026-03-15", { overallPct: 70 }), last);
     expect(card?.first).toMatchObject({ generatedAt: "2026-03-15T12:00:00.000Z", percent: 70 });
+  });
+
+  it("picks one pack the same way whatever the order of the grades, and names it when there is more than one", () => {
+    // Both packs rose, and both have a grade of the last snapshot: the first pack by name is taken.
+    const both = [a("2026-01-15", 40), b("2026-01-15", 50), a("2026-12-15", 60), b("2026-12-15", 90)];
+    const card = glow(...both);
+    expect(card).toMatchObject({ first: { percent: 40 }, last: { percent: 60 }, rubricPack: "alpha", packNamed: true });
+    // The model holds grades oldest first. Grades of one time can come in either order.
+    expect(glow(b("2026-01-15", 50), a("2026-01-15", 40), b("2026-12-15", 90), a("2026-12-15", 60))).toEqual(card);
+    // A pack that did not rise gives way to one that did.
+    expect(glow(a("2026-01-15", 70), b("2026-01-15", 50), a("2026-12-15", 60), b("2026-12-15", 90))).toMatchObject({
+      rubricPack: "beta",
+      last: { percent: 90 },
+    });
+    // A pack whose last grade is older gives way to one with a grade of a later snapshot.
+    expect(glow(a("2026-01-15", 40), b("2026-01-15", 50), a("2026-06-15", 60), b("2026-12-15", 90))).toMatchObject({ rubricPack: "beta" });
+    // With one pack, the pack is not named.
+    expect(glow(a("2026-01-15", 40), a("2026-12-15", 60))).toMatchObject({ rubricPack: "alpha", packNamed: false });
   });
 
   it("is left out when the score did not rise, also when the rise does not show in whole percents", () => {

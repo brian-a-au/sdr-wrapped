@@ -10,7 +10,7 @@ test("shows the heading, the drop zone, the privacy notes and the footer", async
 
   const dropZone = page.getByRole("region", { name: "Drop snapshot files here" });
   await expect(dropZone).toContainText(
-    "cja_auto_sdr JSON output, aa_auto_sdr snapshots, and sdr-grader JSON. One file works. A folder of dated snapshots unlocks more cards.",
+    "cja_auto_sdr JSON output, aa_auto_sdr snapshots or JSON output, and sdr-grader JSON. One file works. A folder of dated snapshots unlocks more cards.",
   );
   await expect(dropZone.getByRole("button")).toHaveText(["Choose files", "CJA", "AA"]);
   const sample = dropZone.getByRole("group", { name: "Try with sample SDR data" });

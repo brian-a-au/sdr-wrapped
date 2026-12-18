@@ -80,6 +80,11 @@ export interface TextItem {
   fill: string;
   /** Extra space between letters, in pixels. */
   spacing: number;
+  /**
+   * The width the layout measured, from the start of the first letter to the end of the last,
+   * without the space after it. The SVG is drawn at this width, so no browser sets it wider.
+   */
+  width: number;
 }
 
 /** A filled or outlined shape, as an SVG path, with the box it fills. */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Snapshot } from "../../src/read/model.ts";
 import { readFile } from "../../src/read/read-file.ts";
-import { aaSnapshot, text } from "./helpers/samples.ts";
+import { aaOutput, aaSnapshot, text } from "./helpers/samples.ts";
 
 type Json = Record<string, unknown>;
 
@@ -137,5 +137,49 @@ describe("aa_auto_sdr snapshot", () => {
       change(data);
       expect(badMessage(data)).toBe(message);
     });
+  });
+});
+
+describe("aa_auto_sdr JSON output", () => {
+  it("reads the same snapshot as the snapshot file of the same report suite", () => {
+    const fromOutput = readSnapshot(aaOutput());
+    expect(fromOutput.snapshot).toEqual(readSnapshot(aaSnapshot()).snapshot);
+    expect(fromOutput.snapshot.implementationId).toBe("testsuiteone");
+    expect(fromOutput.snapshot.segments).toHaveLength(1);
+    expect(fromOutput.notes).toEqual([]);
+  });
+
+  it("goes with snapshot files of the same report suite in one load", () => {
+    const later = aaOutput();
+    later.captured_at = "2026-04-28T06:00:00+00:00";
+    const first = readFile("a.json", text(aaSnapshot()));
+    const second = readFile("b.json", text(later));
+    expect([first.status, second.status]).toEqual(["read", "read"]);
+    if (first.status !== "read" || second.status !== "read") return;
+    expect(second.item.implementationId).toBe(first.item.implementationId);
+  });
+
+  it("says what is wrong and where, with places from the top of the file", () => {
+    const noId = aaOutput();
+    noId.report_suite = { name: "Test report suite", rsid: 12 };
+    expect(badMessage(noId)).toBe("This looks like aa_auto_sdr JSON output, but report_suite.rsid is not text.");
+
+    const noTime = aaOutput();
+    delete noTime.captured_at;
+    expect(badMessage(noTime)).toContain("This looks like aa_auto_sdr JSON output, but it has no time");
+
+    const badList = aaOutput();
+    badList.segments = "none";
+    expect(badMessage(badList)).toBe("This looks like aa_auto_sdr JSON output, but segments is not a list.");
+
+    const badItem = aaOutput();
+    (badItem.dimensions as Json[])[1] = { name: "No ID" };
+    expect(badMessage(badItem)).toBe("This looks like aa_auto_sdr JSON output, but dimensions[1].id is missing.");
+  });
+
+  it("takes the report suite's name when it is there, and a plain one when not", () => {
+    const data = aaOutput();
+    data.report_suite = { rsid: "testsuiteone" };
+    expect(readSnapshot(data).snapshot.implementationName).toBe("Report suite");
   });
 });

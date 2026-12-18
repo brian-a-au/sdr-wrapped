@@ -6,8 +6,9 @@ import type { Snapshot } from "../read/model.ts";
 import type { DatedFamily, YearView } from "./year-view.ts";
 
 export interface YearInNumbersCard {
-  created: number;
-  /** Edits to components that were there before the year. */
+  /** Null when no counted family has created dates. */
+  created: number | null;
+  /** Edits to components that were there before the year. When `created` is null, every create and edit together. */
   edited: number;
   /**
    * The segments and calculated metrics in the last snapshot of the year, less those in the
@@ -17,7 +18,7 @@ export interface YearInNumbersCard {
   change: { count: number; sinceMonth: number } | null;
   /** The snapshots taken in the year. */
   snapshots: number;
-  /** The families that created and edited count. */
+  /** The families that created and edited count: those with created dates, or else every family with dates. */
   counted: DatedFamily[];
 }
 
@@ -44,14 +45,18 @@ function monthOf(snapshot: Snapshot): number {
 
 export function yearInNumbers(view: YearView): YearInNumbersCard | null {
   if (view.counted.length === 0) return null;
-  const created = view.created.length;
-  const edited = view.edits.filter((edit) => edit.existedBefore).length;
+  // Created and edited are counted for the families with created dates. Without any, every change is counted once.
+  const known = view.withCreated;
+  const created = known.length === 0 ? null : view.created.filter((item) => known.includes(item.family)).length;
+  const edited =
+    created === null ? view.edits.length : view.edits.filter((edit) => edit.existedBefore && known.includes(edit.item.family)).length;
+  const counted = known.length === 0 ? view.counted : known;
 
   const first = view.inYear[0];
   const last = view.inYear.at(-1);
   const twoMonths = first && last && monthOf(first) !== monthOf(last) && comparable(first, last);
   const change = twoMonths ? { count: size(last) - size(first), sinceMonth: monthOf(first) } : null;
 
-  if (created + edited === 0 && change === null) return null;
-  return { created, edited, change, snapshots: view.inYear.length, counted: view.counted };
+  if ((created ?? 0) + edited === 0 && change === null) return null;
+  return { created, edited, change, snapshots: view.inYear.length, counted };
 }
