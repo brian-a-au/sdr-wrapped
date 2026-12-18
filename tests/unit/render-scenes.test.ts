@@ -15,7 +15,8 @@ const { cja, aa } = expectedCounts();
 const YEAR = 2026;
 
 function scenesOf(folder: "cja" | "aa", implementation: string): Scene[] {
-  const cards = buildCards(modelOf(loadFixtures(folder)), YEAR);
+  // The grader files are for the CJA data view.
+  const cards = buildCards(modelOf(loadFixtures(...(folder === "cja" ? ["cja", "grader"] : [folder]))), YEAR);
   const summary = summaryWords(cards, { implementationName: implementation, sample: true });
   const all: Array<CardWords | SummaryWords> = [...cardWords(cards), ...(summary ? [summary] : [])];
   return all.map((one) => cardScene(one, { year: YEAR, implementation }, measure));
@@ -118,7 +119,7 @@ function checkScene(scene: Scene): void {
 }
 
 describe("the scenes of the CJA year", () => {
-  it("are the six cards and the summary, each on its own ground", () => {
+  it("are the eight cards and the summary, each on its own ground", () => {
     expect(cjaScenes.map((scene) => [scene.key, scene.background])).toEqual([
       ["year-in-numbers", COLORS.ink],
       ["busiest-month", COLORS.paper],
@@ -126,6 +127,8 @@ describe("the scenes of the CJA year", () => {
       ["vintage", COLORS.coral],
       ["most-complex", COLORS.ink],
       ["naming-style", COLORS.paper],
+      ["family-grew", COLORS.lime],
+      ["glow-up", COLORS.ink],
       ["summary", COLORS.coral],
     ]);
   });
@@ -135,17 +138,17 @@ describe("the scenes of the CJA year", () => {
   });
 
   it("carry the year, the name of the implementation and where the image came from", () => {
-    for (const scene of cjaScenes.slice(0, 6)) {
+    for (const scene of cjaScenes.slice(0, 8)) {
       expect(words(scene)).toContain(`SDR WRAPPED ${YEAR}`);
       expect(words(scene)).toContain(cja.implementation.name.toUpperCase());
       expect(words(scene)).toContain("Made with sdr-wrapped");
     }
-    expect(words(cjaScenes[6]!).replaceAll(/\s+/g, " ")).toContain(`${cja.implementation.name}, ${YEAR}`);
-    expect(words(cjaScenes[6]!)).toContain("Made with sdr-wrapped · brian-a-au.github.io/sdr-wrapped");
+    expect(words(cjaScenes[8]!).replaceAll(/\s+/g, " ")).toContain(`${cja.implementation.name}, ${YEAR}`);
+    expect(words(cjaScenes[8]!)).toContain("Made with sdr-wrapped · brian-a-au.github.io/sdr-wrapped");
   });
 
   it("draw the words of each card", () => {
-    const [numbers, busiest, builders, vintage, complex, naming, summary] = cjaScenes.map(words);
+    const [numbers, busiest, builders, vintage, complex, naming, family, glow, summary] = cjaScenes.map(words);
     for (const text of [
       "Your year in numbers",
       String(cja.built.created),
@@ -172,7 +175,31 @@ describe("the scenes of the CJA year", () => {
     }
     for (const text of ["Your naming style is", "Chaotic", "page_name", "PageName", `${cja.naming.describedPercent}%`, "have a tag"])
       expect(naming).toContain(text);
-    for (const text of ["CREATED", "BUSIEST MONTH", "TOP BUILDER", "NAMING STYLE", "VINTAGE AWARD", "MOST COMPLEX", "Sample data."])
+    for (const text of [
+      "The family grew",
+      String(cja.fields.january),
+      "in January",
+      String(cja.fields.december),
+      `+${cja.fields.added}`,
+      `\u2212${cja.fields.removed}`,
+      "removed during the year",
+      `Compared by component ID across ${cja.snapshots} snapshots.`,
+    ]) {
+      expect(family).toContain(text);
+    }
+    for (const text of [
+      "The glow-up",
+      cja.grades.first.grade,
+      cja.grades.last.grade,
+      `${cja.grades.first.overallPercent}% in January`,
+      "Governance",
+      "+27",
+      "findings stopped firing.",
+      "A review aid, not a certificate.",
+    ]) {
+      expect(glow).toContain(text);
+    }
+    for (const text of ["CREATED", "BUSIEST MONTH", "TOP BUILDER", "NAMING STYLE", "GREW BY", "GLOW-UP", "Sample data."])
       expect(summary).toContain(text);
   });
 
@@ -199,17 +226,54 @@ describe("the scenes of the CJA year", () => {
     const all = cjaScenes.map(words).join(" ");
     expect(all).not.toContain(cja.implementation.id);
     for (const builder of cja.builders) expect(all).not.toContain(builder.name);
+    for (const id of [...cja.grades.findingsStopped, ...cja.grades.findingsKept]) expect(all).not.toContain(id);
+  });
+
+  it("draw an arrow between the two counts, and between the two grades", () => {
+    for (const [scene, fill] of [
+      [cjaScenes[6]!, COLORS.ink],
+      [cjaScenes[7]!, COLORS.lime],
+    ] as const) {
+      const arrows = shapes(scene).filter((shape) => shape.d.split("M").length - 1 === 3);
+      expect(arrows).toHaveLength(1);
+      expect(arrows[0]).toMatchObject({ fill, stroke: null });
+      // It sits between the two big texts on its row.
+      const big = texts(scene).filter((item) => item.font.size >= 150);
+      expect(big).toHaveLength(2);
+      expect(arrows[0]!.x).toBeGreaterThan(big[0]!.x);
+      expect(arrows[0]!.x + arrows[0]!.width).toBeLessThan(big[1]!.x);
+    }
+  });
+
+  it("draw each category's bar as long as its later score, with a mark at the earlier one", () => {
+    const glow = shapes(cjaScenes[7]!);
+    const tracks = glow.filter((shape) => shape.fill === COLORS.ruleOnInk && shape.height === 18);
+    const bars = glow.filter((shape) => (shape.fill === COLORS.lime || shape.fill === COLORS.barOnInk) && shape.height === 18);
+    const marks = glow.filter((shape) => shape.fill === COLORS.paper && shape.width === 4);
+    const categories: Array<{ name: string; percent: number }> = cja.grades.last.categories;
+    const before: Array<{ name: string; percent: number }> = cja.grades.first.categories;
+    expect(tracks).toHaveLength(categories.length);
+    expect(bars).toHaveLength(categories.length);
+    expect(marks).toHaveLength(categories.length);
+    const width = tracks[0]!.width;
+    bars.forEach((bar, index) => {
+      expect(bar.width / width).toBeCloseTo((categories[index]?.percent ?? 0) / 100, 2);
+      expect((marks[index]!.x + 2 - tracks[index]!.x) / width).toBeCloseTo((before[index]?.percent ?? 0) / 100, 1);
+    });
+    // Only the category that rose most is in lime.
+    expect(bars.map((bar) => bar.fill === COLORS.lime)).toEqual([true, false, false, false]);
   });
 });
 
 describe("the scenes of the AA year", () => {
-  it("are five cards and the summary, and hold to the same rules", () => {
+  it("are six cards and the summary, and hold to the same rules", () => {
     expect(aaScenes.map((scene) => scene.key)).toEqual([
       "year-in-numbers",
       "busiest-month",
       "top-builders",
       "vintage",
       "naming-style",
+      "family-grew",
       "summary",
     ]);
     for (const scene of aaScenes) checkScene(scene);
@@ -362,6 +426,34 @@ describe("scenes with words that are hard to fit", () => {
         { big: "0%", label: "have a tag" },
       ],
       footnote,
+    },
+    {
+      key: "family-grew",
+      name: "The family grew",
+      title: "The family slimmed down",
+      lead: "Dimensions and metrics in the report suite, September 13 to September 28.",
+      before: { big: "1,234,567", label: "on September 13" },
+      after: { big: "1,234,560", label: "on September 28" },
+      added: { big: "+1,234,567", label: `added, newest: ${long}, ${sentence}` },
+      removed: { big: "\u22121,234,574", label: "removed during the year" },
+      footnote: "Compared by component ID across 1,234 snapshots.",
+    },
+    {
+      key: "glow-up",
+      name: "Glow-up",
+      title: "The glow-up",
+      before: "WWWWWWWW",
+      after: "WWWWWWWW",
+      detail: "100% on September 13, 100% on September 28.",
+      categories: [
+        { name: long, before: 0, after: 1, delta: "+100", top: true, line: "" },
+        { name: sentence, before: 1, after: 0, delta: "\u2212100", top: false, line: "" },
+        { name: "Naming consistency", before: 0.5, after: 0.5, delta: "+0", top: false, line: "" },
+        { name: "Schema hygiene", before: 1.4, after: -0.2, delta: "+18", top: false, line: "" },
+        { name: "Segment complexity", before: 0.81, after: 0.9, delta: "+9", top: false, line: "" },
+      ],
+      legend: "White mark: September 13. Bar: September 28. 1,234 findings stopped firing.",
+      footnote: "By sdr-grader's rubric, pack 12345678.12345678. A review aid, not a certificate.",
     },
     {
       key: "summary",

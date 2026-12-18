@@ -11,14 +11,17 @@ import {
   type BusiestMonthWords,
   type CardWords,
   CREDIT,
+  type FamilyGrewWords,
+  type GlowUpWords,
   type MostComplexWords,
   type NamingStyleWords,
+  type Row,
   type SummaryWords,
   type TopBuildersWords,
   type VintageWords,
   type YearInNumbersWords,
 } from "../cards/text.ts";
-import { type Block, boxed, column, ends, fit, flow, layers, row, shape, spread, text, textWidth, within } from "./layout.ts";
+import { arrow, type Block, boxed, column, ends, fit, flow, layers, row, shape, spread, text, textWidth, within } from "./layout.ts";
 import { COLORS, type Font, type Measure, type Scene, SIZE } from "./scene.ts";
 
 /** What every card shows besides its own words. */
@@ -480,6 +483,112 @@ function summary(measure: Measure, words: SummaryWords): Scene {
   return scene(words.key, theme, SUMMARY_PAD, [top, tiles(measure, words.tiles, height), foot]);
 }
 
+const ARROW_GAP = 36;
+const BOX_GAP = 20;
+
+/** A change in a box: a big number, and what it counts. */
+function changeBox(measure: Measure, words: Row, width: number, colors: { big: string; label: string }): Block {
+  const inner = width - 2 * 32;
+  return column(
+    [
+      text(measure, words.big, { font: heading(64), fill: colors.big, maxWidth: inner, maxLines: 1, lineHeight: 1 }),
+      text(measure, words.label, { font: body(24), fill: colors.label, maxWidth: inner, maxLines: 3 }),
+    ],
+    8,
+  );
+}
+
+function familyGrew(measure: Measure, words: FamilyGrewWords, context: SceneContext): Scene {
+  const theme = LIME;
+  const top = column(
+    [
+      fit(measure, words.title, { font: heading(0), sizes: [96, 80, 64], fill: theme.text, maxWidth: WIDTH, maxLines: 2, lineHeight: 1 }),
+      text(measure, words.lead, { font: body(34), fill: theme.sub, maxWidth: WIDTH, maxLines: 2 }),
+    ],
+    16,
+  );
+
+  const pointer = arrow(110, COLORS.ink);
+  const room = (WIDTH - pointer.width - 2 * ARROW_GAP) / 2;
+  const count = (line: Row, fill: string) =>
+    column([
+      fit(measure, line.big, { font: heading(0), sizes: [150, 120, 96, 72], fill, maxWidth: room, maxLines: 1, lineHeight: 0.9 }),
+      text(measure, line.label, { font: body(26), fill: theme.sub, maxWidth: room, maxLines: 1 }),
+    ]);
+  const counts = row([count(words.before, COLORS.softOnPaper), pointer, count(words.after, theme.text)], ARROW_GAP, "center");
+
+  // The two boxes are as tall as the taller one.
+  const width = (WIDTH - BOX_GAP) / 2;
+  const added = changeBox(measure, words.added, width, { big: COLORS.lime, label: COLORS.paper });
+  const removed = changeBox(measure, words.removed, width, { big: theme.text, label: theme.text });
+  const height = Math.max(added.height, removed.height);
+  const boxes = row(
+    [
+      boxed(within(added, width - 64, height), { width, padX: 32, padY: 28, fill: COLORS.ink, radii: 24 }),
+      boxed(within(removed, width - 64, height), { width, padX: 28, padY: 24, stroke: COLORS.ink, strokeWidth: 4, radii: 24 }),
+    ],
+    BOX_GAP,
+    "start",
+  );
+  return card(measure, words.key, theme, context, words.footnote, [top, counts, boxes]);
+}
+
+const SCORE_NAME = 290;
+const SCORE_DELTA = 110;
+const SCORE_GAP = 20;
+const SCORE_TRACK = 18;
+const SCORE_MARK = { width: 4, height: 30 };
+
+/** A share kept between none and all. */
+function share(value: number): number {
+  return Math.max(0, Math.min(1, value));
+}
+
+/** One category: its name, a bar for the later score with a mark at the earlier one, and the change. */
+function scoreRow(measure: Measure, words: GlowUpWords["categories"][number]): Block {
+  const color = words.top ? COLORS.lime : COLORS.barOnInk;
+  const width = WIDTH - SCORE_NAME - SCORE_DELTA - 2 * SCORE_GAP;
+  const down = (SCORE_MARK.height - SCORE_TRACK) / 2;
+  const filled = width * share(words.after);
+  const track: Block = {
+    width,
+    height: SCORE_MARK.height,
+    baseline: SCORE_MARK.height,
+    draw: (x, y) => [
+      ...shape(width, SCORE_TRACK, { fill: COLORS.ruleOnInk, radii: SCORE_TRACK / 2 }).draw(x, y + down),
+      ...(filled > 0 ? shape(Math.max(SCORE_TRACK, filled), SCORE_TRACK, { fill: color, radii: SCORE_TRACK / 2 }).draw(x, y + down) : []),
+      ...shape(SCORE_MARK.width, SCORE_MARK.height, { fill: COLORS.paper }).draw(x + (width - SCORE_MARK.width) * share(words.before), y),
+    ],
+  };
+  const name = text(measure, words.name, { font: body(26), fill: COLORS.paper, maxWidth: SCORE_NAME, maxLines: 1 });
+  const delta = text(measure, words.delta, { font: body(26, 600), fill: color, maxWidth: SCORE_DELTA, maxLines: 1 });
+  return row([within(name, SCORE_NAME, name.height), track, within(delta, SCORE_DELTA, delta.height, "end")], SCORE_GAP, "center");
+}
+
+function glowUp(measure: Measure, words: GlowUpWords, context: SceneContext): Scene {
+  const theme = INK;
+  const pointer = arrow(100, COLORS.lime);
+  const room = (WIDTH - pointer.width - 2 * ARROW_GAP) / 2;
+  const grade = (content: string, fill: string) =>
+    fit(measure, content, { font: heading(0), sizes: [170, 130, 100, 72], fill, maxWidth: room, maxLines: 1, lineHeight: 0.9 });
+  const top = column(
+    [
+      text(measure, words.title, { font: body(36), fill: theme.text, maxWidth: WIDTH, maxLines: 1 }),
+      row([grade(words.before, COLORS.mutedOnInk), pointer, grade(words.after, COLORS.lime)], ARROW_GAP, "center"),
+      text(measure, words.detail, { font: body(34), fill: theme.text, maxWidth: WIDTH, maxLines: 2 }),
+    ],
+    10,
+  );
+  const scores = column(
+    [
+      ...words.categories.map((category) => scoreRow(measure, category)),
+      text(measure, words.legend, { font: body(24), fill: theme.sub, maxWidth: WIDTH, maxLines: 2 }),
+    ],
+    18,
+  );
+  return card(measure, words.key, theme, context, words.footnote, [top, scores]);
+}
+
 /** The scene of one card, or of the summary. */
 export function cardScene(words: CardWords | SummaryWords, context: SceneContext, measure: Measure): Scene {
   switch (words.key) {
@@ -495,6 +604,10 @@ export function cardScene(words: CardWords | SummaryWords, context: SceneContext
       return mostComplex(measure, words, context);
     case "naming-style":
       return namingStyle(measure, words, context);
+    case "family-grew":
+      return familyGrew(measure, words, context);
+    case "glow-up":
+      return glowUp(measure, words, context);
     case "summary":
     default:
       return summary(measure, words);
