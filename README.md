@@ -4,7 +4,7 @@ Turn the SDR snapshots you already save into shareable "year in review" cards ab
 
 sdr-wrapped is a static web page. You drop files on it, and it reads them in your browser tab. Nothing is uploaded, and nothing is kept after you reload.
 
-**Status:** early. The page reads your files and lists what it read. The cards come next.
+**Status:** early. The page reads your files and shows six cards as plain text. The card images come next.
 
 ## What it reads
 

@@ -6,8 +6,10 @@ All notable changes to sdr-wrapped are listed here. The project follows [semanti
 
 ### Added
 
-- The page: a drop zone, a file picker and "Try with sample data". It lists each file it read, and says in plain words why a file was left out or not read. There are no cards yet.
-- Readers for cja_auto_sdr JSON output, aa_auto_sdr snapshots and sdr-grader JSON output. Each kind is told by its shape, never by its file name. Every field is checked, and text is cut to a limit.
+- The page: a drop zone, a file picker and "Try with sample data". It lists each file it read, and says in plain words why a file was left out or not read.
+- Six cards, as plain text for now: your year in numbers, busiest month, top builders, vintage award, most complex and your naming style. One snapshot is enough for them. Builders are shown as "Builder 1", never by name, and no ID is shown.
+- The naming style card gives one of six labels: Librarian, Purist, Chaotic Neutral, Version Collector, Minimalist or Easygoing.
+- Readers for cja_auto_sdr JSON output, aa_auto_sdr snapshots and sdr-grader JSON output. Each kind is told by its shape, never by its file name. Every field is checked, and text is cut to a limit. The CJA reader also takes the functions a component uses and the metrics a calculated metric is made of.
 - A stop, with the IDs named, when the files are from more than one data view or report suite.
 - Sample data: a made-up year for one CJA data view and one AA report suite, and two sdr-grader files, written by `npm run fixtures`.
 - A Content Security Policy that names no other site, and local copies of the fonts Inter and Space Grotesk.
