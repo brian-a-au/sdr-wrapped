@@ -123,7 +123,7 @@ describe("the fonts", () => {
 
   it("are never asked of another site", () => {
     const sources = [read("index.html"), read("src", "styles.css")].join("\n");
-    expect(sources).not.toMatch(/fonts\.googleapis|fonts\.gstatic|@import|https?:\/\/(?!github\.com\/brian-a-au")/);
+    expect(sources).not.toMatch(/fonts\.googleapis|fonts\.gstatic|@import|https?:\/\/(?!github\.com\/brian-a-au\/sdr-wrapped")/);
   });
 });
 

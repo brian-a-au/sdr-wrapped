@@ -25,3 +25,4 @@ All notable changes to sdr-wrapped are listed here. The project follows [semanti
 - Files with modified dates and no created dates, as aa_auto_sdr often writes them, no longer count every change as an edit. Your year in numbers shows one "created or edited" number for them and says why.
 - Grades of one snapshot by two rubric packs are both kept. Before, the second was left out as a copy. The glow-up picks its pack the same way whatever the order of the files, and names the pack when there is more than one.
 - In WebKit, a letter-spaced name at the top of a card could reach past the card's margin. Every line is now drawn at the width the layout measured.
+- The "GitHub" link at the top of the page goes to this repository, not to the owner's profile.

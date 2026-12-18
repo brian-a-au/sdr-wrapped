@@ -29,6 +29,8 @@ test("shows the heading, the drop zone, the privacy notes and the footer", async
     "Made from files that cja_auto_sdr, aa_auto_sdr and sdr-grader write. sdr-wrapped is a personal project and is not affiliated with Adobe. Adobe, Adobe Analytics and Customer Journey Analytics are trademarks of Adobe Inc.",
   );
   await expect(page.getByRole("navigation").getByRole("link")).toHaveText(["How it works", "Privacy", "GitHub"]);
+  // The link goes to the repository, not to the owner's profile.
+  await expect(page.getByRole("link", { name: "GitHub" })).toHaveAttribute("href", "https://github.com/brian-a-au/sdr-wrapped");
 });
 
 test("shows nothing about files, and no cards, before a file is loaded", async ({ page }) => {
