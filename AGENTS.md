@@ -48,7 +48,7 @@ Run `npm run check:all` before each push. The pre-push hook (`.githooks/pre-push
 ## Layout
 
 - `src/read/`: the readers. `read-file.ts` turns the text of one file into a snapshot, a grade or a plain message. `detect.ts` tells the kind from the shape. `cja.ts`, `aa.ts` and `grader.ts` read one kind each. `fields.ts` checks one field at a time. `build-model.ts` puts the readings into one model and stops a mixed set. `model.ts` has the types. `limits.ts` has every limit.
-- `src/page/`: the page. `describe.ts` makes the words (no DOM, unit-tested). `view.ts` draws them, and the cards as plain text. `dropped.ts` walks dropped folders. `sample.ts` fetches the sample data.
+- `src/page/`: the page. `describe.ts` makes the words (no DOM, unit-tested). `view.ts` draws them, and the cards as plain text. `dropped.ts` walks dropped folders. `sample.ts` fetches the CJA sample or the AA sample.
 - `src/cards/`: the cards, one file each, as pure functions with no DOM. `year-view.ts` works out what the model says about one year: which snapshot the cards read, and what was created and edited. `index.ts` builds every card, and a card whose input is missing is null. `naming-rules.ts` has the rules and thresholds of the naming style card in one table. `text.ts` makes the words of each card.
 - `src/render/`: a later phase.
 - `scripts/`: `make-fixtures.ts` with `fixtures/` beside it, and `check-bundle-size.ts`.

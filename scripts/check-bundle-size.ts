@@ -25,7 +25,8 @@ const BUDGETS: Budget[] = [
   { what: "Styles", matches: (file) => file.endsWith(".css"), measure: "gzip", limit: 4 * KB },
   { what: "Page", matches: (file) => file.endsWith(".html"), measure: "gzip", limit: 4 * KB },
   { what: "Fonts", matches: (file) => file.endsWith(".woff2"), measure: "raw", limit: 80 * KB },
-  { what: "Sample data", matches: (file) => file.endsWith(".json"), measure: "raw", limit: 3 * KB * KB },
+  // Two samples, a CJA year and an AA year. The page fetches one of them, and only when asked.
+  { what: "Sample data", matches: (file) => file.endsWith(".json"), measure: "raw", limit: 4 * KB * KB },
   { what: "Icon and license files", matches: (file) => file.endsWith(".svg") || file.endsWith(".txt"), measure: "raw", limit: 16 * KB },
 ];
 

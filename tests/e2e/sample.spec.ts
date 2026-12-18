@@ -9,7 +9,7 @@ function snapshotDetail(day: string, sizes: Record<string, number>): string {
 
 test("the sample data loads the made-up CJA year and lists what was read", async ({ page }) => {
   await page.goto("./");
-  await page.getByRole("button", { name: "Try with sample data" }).click();
+  await page.getByRole("button", { name: "Try CJA sample data" }).click();
 
   await expect(page.locator("#chips > *")).toHaveText([
     "Loaded:",
@@ -48,12 +48,68 @@ test("the sample data loads the made-up CJA year and lists what was read", async
   );
 });
 
+test("the AA sample loads the made-up AA year, with its cards", async ({ page }) => {
+  await page.goto("./");
+  await page.getByRole("button", { name: "Try AA sample data" }).click();
+
+  const aa = expected.aa;
+  await expect(page.locator("#chips > *")).toHaveText(["Loaded:", aa.implementation.name, `${aa.snapshots} snapshots, Jan to Dec`]);
+  await expect(page.locator("#status")).toHaveText(`Done. ${aa.snapshots} of ${aa.snapshots} read.`);
+  await expect(page.locator("#problem")).toBeHidden();
+  const list = await rows(page);
+  expect(list.map(([name]) => name)).toEqual(
+    Array.from({ length: 12 }, (_, month) => `aa-snapshot-2026-${String(month + 1).padStart(2, "0")}.json`),
+  );
+  expect(list.every(([, label]) => label === "Read")).toBe(true);
+
+  await expect(page.locator("#card-list article h3")).toHaveText([
+    "Your year in numbers",
+    "Busiest month",
+    "Top builders",
+    "Vintage award",
+    "Your naming style",
+  ]);
+  await expect(page.locator("#card-list article").first().locator("p").first()).toHaveText(`${aa.segments.created} segments created`);
+  await expect(page.locator("body")).not.toContainText(aa.implementation.id);
+});
+
+test("one sample takes the place of the other, and never mixes with it", async ({ page }) => {
+  await page.goto("./");
+  await page.getByRole("button", { name: "Try AA sample data" }).click();
+  await expect(page.locator("#chips > *").nth(1)).toHaveText(expected.aa.implementation.name);
+
+  await page.getByRole("button", { name: "Try CJA sample data" }).click();
+  await expect(page.locator("#chips > *").nth(1)).toHaveText(cja.implementation.name);
+  await expect(page.locator("#problem")).toBeHidden();
+  await expect(page.locator("#files .file")).toHaveCount(cja.snapshots + cja.grades.files);
+  await expect(page.locator("#card-list article")).toHaveCount(6);
+
+  await page.getByRole("button", { name: "Try AA sample data" }).click();
+  await expect(page.locator("#chips > *").nth(1)).toHaveText(expected.aa.implementation.name);
+  await expect(page.locator("#problem")).toBeHidden();
+  await expect(page.locator("#files .file")).toHaveCount(expected.aa.snapshots);
+  await expect(page.locator("#card-list article")).toHaveCount(5);
+});
+
+test("the page fetches only the sample that was asked for", async ({ page }) => {
+  const fetched: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith(".json")) fetched.push(new URL(request.url()).pathname.split("/").at(-1) ?? "");
+  });
+  await page.goto("./");
+  expect(fetched).toEqual([]);
+  await page.getByRole("button", { name: "Try AA sample data" }).click();
+  await expect(page.locator("#files .file")).toHaveCount(expected.aa.snapshots);
+  expect(fetched).toHaveLength(expected.aa.snapshots);
+  expect(fetched.every((name) => name.startsWith("aa-snapshot-"))).toBe(true);
+});
+
 test("the sample data takes the place of files that were loaded before", async ({ page }) => {
   await page.goto("./");
   await chooseFiles(page, [fixture("aa", "aa-snapshot-2026-01.json")]);
   await expect(page.locator("#chips > *")).toHaveText(["Loaded:", expected.aa.implementation.name, "1 snapshot, Jan 2026"]);
 
-  await page.getByRole("button", { name: "Try with sample data" }).click();
+  await page.getByRole("button", { name: "Try CJA sample data" }).click();
   await expect(page.locator("#chips > *").nth(1)).toHaveText(cja.implementation.name);
   await expect(page.locator("#problem")).toBeHidden();
   await expect(page.locator("#files .file")).toHaveCount(cja.snapshots + cja.grades.files);
@@ -61,7 +117,7 @@ test("the sample data takes the place of files that were loaded before", async (
 
 test("Start over clears what was read", async ({ page }) => {
   await page.goto("./");
-  await page.getByRole("button", { name: "Try with sample data" }).click();
+  await page.getByRole("button", { name: "Try CJA sample data" }).click();
   await expect(page.locator("#loaded")).toBeVisible();
   await page.getByRole("button", { name: "Start over" }).click();
   await expect(page.locator("#loaded")).toBeHidden();

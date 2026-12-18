@@ -18,7 +18,7 @@ async function cardNames(page: Page): Promise<string[]> {
 
 test("the sample data shows the six cards, with the mockup's words", async ({ page }) => {
   await page.goto("./");
-  await page.getByRole("button", { name: "Try with sample data" }).click();
+  await page.getByRole("button", { name: "Try CJA sample data" }).click();
 
   await expect(page.getByRole("heading", { level: 2, name: "Your cards" })).toBeVisible();
   await expect(page.locator("#cards-note")).toHaveText(`6 cards for ${cja.year}, as plain text for now.`);
@@ -93,7 +93,7 @@ test("the sample data shows the six cards, with the mockup's words", async ({ pa
 
 test("the cards show no ID and no owner name", async ({ page }) => {
   await page.goto("./");
-  await page.getByRole("button", { name: "Try with sample data" }).click();
+  await page.getByRole("button", { name: "Try CJA sample data" }).click();
   await expect(page.locator("#card-list article")).toHaveCount(6);
   const body = page.locator("body");
   await expect(body).not.toContainText(cja.implementation.id);
@@ -142,7 +142,7 @@ test("there are no cards for grades alone, for a mixed set, or after Start over"
   await expect(page.locator("#cards")).toBeHidden();
   await expect(page.locator("article")).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Try with sample data" }).click();
+  await page.getByRole("button", { name: "Try CJA sample data" }).click();
   await expect(page.locator("#card-list article")).toHaveCount(6);
 
   await chooseFiles(page, [fixture("aa", "aa-snapshot-2026-01.json")]);
@@ -150,7 +150,7 @@ test("there are no cards for grades alone, for a mixed set, or after Start over"
   await expect(page.locator("#cards")).toBeHidden();
   await expect(page.locator("article")).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Try with sample data" }).click();
+  await page.getByRole("button", { name: "Try CJA sample data" }).click();
   await expect(page.locator("#card-list article")).toHaveCount(6);
   await page.getByRole("button", { name: "Start over" }).click();
   await expect(page.locator("article")).toHaveCount(0);
@@ -183,7 +183,7 @@ test("a component name on a card is shown as text, never run as HTML", async ({ 
 test("the cards fit a narrow screen with no sideways scroll", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("./");
-  await page.getByRole("button", { name: "Try with sample data" }).click();
+  await page.getByRole("button", { name: "Try CJA sample data" }).click();
   await expect(page.locator("#card-list article")).toHaveCount(6);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
