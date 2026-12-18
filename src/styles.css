@@ -191,7 +191,19 @@ h1 {
 .buttons {
   display: flex;
   flex-wrap: wrap;
+  gap: 12px 24px;
+  align-items: center;
+}
+
+.sample {
+  display: flex;
+  flex-wrap: wrap;
   gap: 12px;
+  align-items: center;
+}
+
+.sample-label {
+  font-weight: 600;
 }
 
 .button {

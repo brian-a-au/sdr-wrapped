@@ -11,7 +11,7 @@ test("the page carries a Content Security Policy that names no other site", asyn
 
 test("the page has no inline script and no inline style", async ({ page }) => {
   await page.goto("./");
-  await page.getByRole("button", { name: "Try CJA sample data" }).click();
+  await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
   await expect(page.locator("#files .file")).not.toHaveCount(0);
   expect(await page.locator("script:not([src]), style, [style]").count()).toBe(0);
   expect(

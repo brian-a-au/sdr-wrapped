@@ -27,7 +27,7 @@ npm install
 npm run preview
 ```
 
-Open http://localhost:4173/ and choose "Try CJA sample data" or "Try AA sample data". Each sample is a made-up year, for one CJA data view or one AA report suite.
+Open http://localhost:4173/ and find "Try with sample SDR data". Choose "CJA" or "AA". Each sample is a made-up year, for one CJA data view or one AA report suite.
 
 ## Privacy
 

@@ -23,7 +23,7 @@ Do the steps in order. Stop at the first one that fails.
    ```
 5. **Switch the repository to public.** Settings > General > Danger Zone > Change repository visibility.
 6. **Set Pages to "GitHub Actions" as its source.** Settings > Pages > Build and deployment > Source. Then run the Pages workflow from the Actions tab. Its jobs run only when the repository is public.
-7. **Confirm the page loads** at https://brian-a-au.github.io/sdr-wrapped/. Choose "Try CJA sample data" and "Try AA sample data", and check in the browser's network panel that every request goes to brian-a-au.github.io.
+7. **Confirm the page loads** at https://brian-a-au.github.io/sdr-wrapped/. Under "Try with sample SDR data", choose "CJA" and then "AA", and check in the browser's network panel that every request goes to brian-a-au.github.io.
 8. **Turn on CodeQL and dependency review.** Settings > Code security: turn on CodeQL default setup, the dependency graph, Dependabot alerts, and secret scanning with push protection. Add the dependency review action to the CI workflow, pinned to a commit SHA.
 9. **Tag v0.1.0.** See the steps below.
 

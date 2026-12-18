@@ -9,7 +9,7 @@ function snapshotDetail(day: string, sizes: Record<string, number>): string {
 
 test("the sample data loads the made-up CJA year and lists what was read", async ({ page }) => {
   await page.goto("./");
-  await page.getByRole("button", { name: "Try CJA sample data" }).click();
+  await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
 
   await expect(page.locator("#chips > *")).toHaveText([
     "Loaded:",
@@ -50,7 +50,7 @@ test("the sample data loads the made-up CJA year and lists what was read", async
 
 test("the AA sample loads the made-up AA year, with its cards", async ({ page }) => {
   await page.goto("./");
-  await page.getByRole("button", { name: "Try AA sample data" }).click();
+  await page.getByRole("button", { name: "Try with sample AA SDR data" }).click();
 
   const aa = expected.aa;
   await expect(page.locator("#chips > *")).toHaveText(["Loaded:", aa.implementation.name, `${aa.snapshots} snapshots, Jan to Dec`]);
@@ -75,16 +75,16 @@ test("the AA sample loads the made-up AA year, with its cards", async ({ page })
 
 test("one sample takes the place of the other, and never mixes with it", async ({ page }) => {
   await page.goto("./");
-  await page.getByRole("button", { name: "Try AA sample data" }).click();
+  await page.getByRole("button", { name: "Try with sample AA SDR data" }).click();
   await expect(page.locator("#chips > *").nth(1)).toHaveText(expected.aa.implementation.name);
 
-  await page.getByRole("button", { name: "Try CJA sample data" }).click();
+  await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
   await expect(page.locator("#chips > *").nth(1)).toHaveText(cja.implementation.name);
   await expect(page.locator("#problem")).toBeHidden();
   await expect(page.locator("#files .file")).toHaveCount(cja.snapshots + cja.grades.files);
   await expect(page.locator("#card-list article")).toHaveCount(6);
 
-  await page.getByRole("button", { name: "Try AA sample data" }).click();
+  await page.getByRole("button", { name: "Try with sample AA SDR data" }).click();
   await expect(page.locator("#chips > *").nth(1)).toHaveText(expected.aa.implementation.name);
   await expect(page.locator("#problem")).toBeHidden();
   await expect(page.locator("#files .file")).toHaveCount(expected.aa.snapshots);
@@ -98,7 +98,7 @@ test("the page fetches only the sample that was asked for", async ({ page }) => 
   });
   await page.goto("./");
   expect(fetched).toEqual([]);
-  await page.getByRole("button", { name: "Try AA sample data" }).click();
+  await page.getByRole("button", { name: "Try with sample AA SDR data" }).click();
   await expect(page.locator("#files .file")).toHaveCount(expected.aa.snapshots);
   expect(fetched).toHaveLength(expected.aa.snapshots);
   expect(fetched.every((name) => name.startsWith("aa-snapshot-"))).toBe(true);
@@ -109,7 +109,7 @@ test("the sample data takes the place of files that were loaded before", async (
   await chooseFiles(page, [fixture("aa", "aa-snapshot-2026-01.json")]);
   await expect(page.locator("#chips > *")).toHaveText(["Loaded:", expected.aa.implementation.name, "1 snapshot, Jan 2026"]);
 
-  await page.getByRole("button", { name: "Try CJA sample data" }).click();
+  await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
   await expect(page.locator("#chips > *").nth(1)).toHaveText(cja.implementation.name);
   await expect(page.locator("#problem")).toBeHidden();
   await expect(page.locator("#files .file")).toHaveCount(cja.snapshots + cja.grades.files);
@@ -117,7 +117,7 @@ test("the sample data takes the place of files that were loaded before", async (
 
 test("Start over clears what was read", async ({ page }) => {
   await page.goto("./");
-  await page.getByRole("button", { name: "Try CJA sample data" }).click();
+  await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
   await expect(page.locator("#loaded")).toBeVisible();
   await page.getByRole("button", { name: "Start over" }).click();
   await expect(page.locator("#loaded")).toBeHidden();

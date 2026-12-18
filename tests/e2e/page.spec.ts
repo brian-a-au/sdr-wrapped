@@ -12,7 +12,11 @@ test("shows the heading, the drop zone, the privacy notes and the footer", async
   await expect(dropZone).toContainText(
     "cja_auto_sdr JSON output, aa_auto_sdr snapshots, and sdr-grader JSON. One file works. A folder of dated snapshots unlocks more cards.",
   );
-  await expect(dropZone.getByRole("button")).toHaveText(["Choose files", "Try CJA sample data", "Try AA sample data"]);
+  await expect(dropZone.getByRole("button")).toHaveText(["Choose files", "CJA", "AA"]);
+  const sample = dropZone.getByRole("group", { name: "Try with sample SDR data" });
+  await expect(sample.locator("#sample-label")).toHaveText("Try with sample SDR data");
+  await expect(sample.getByRole("button", { name: "Try with sample CJA SDR data" })).toHaveText("CJA");
+  await expect(sample.getByRole("button", { name: "Try with sample AA SDR data" })).toHaveText("AA");
 
   const privacy = page.getByRole("complementary", { name: "Your files stay here" });
   await expect(privacy.getByRole("listitem")).toHaveText([
@@ -84,7 +88,7 @@ test("opens the file picker from the keyboard", async ({ page }) => {
 test("fits a narrow screen with no sideways scroll", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("./");
-  await page.getByRole("button", { name: "Try CJA sample data" }).click();
+  await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
   await expect(page.locator("#files .file")).not.toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 });
