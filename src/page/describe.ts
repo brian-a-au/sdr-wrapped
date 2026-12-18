@@ -1,0 +1,109 @@
+/**
+ * The words the page shows for what it read. These are plain functions with no DOM, so unit
+ * tests can check every word. Nothing here shows an ID.
+ */
+import type { FileReading, Grade, Model, Snapshot } from "../read/model.ts";
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function monthOf(iso: string): string {
+  return MONTHS[Number(iso.slice(5, 7)) - 1] ?? "";
+}
+
+function yearOf(iso: string): string {
+  return iso.slice(0, 4);
+}
+
+/** A day in UTC, e.g., "Jan 28, 2026". The times in the model are ISO texts in UTC. */
+export function formatDay(iso: string): string {
+  return `${monthOf(iso)} ${Number(iso.slice(8, 10))}, ${yearOf(iso)}`;
+}
+
+/** A count with its word, e.g., "1 metric" or "1,204 metrics". */
+function count(n: number, one: string, many = `${one}s`): string {
+  return `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
+}
+
+function snapshotChip(snapshots: readonly Snapshot[]): string | null {
+  const first = snapshots[0]?.takenAt;
+  const last = snapshots.at(-1)?.takenAt;
+  if (first === undefined || last === undefined) return null;
+  const start = `${count(snapshots.length, "snapshot")}, `;
+  if (yearOf(first) !== yearOf(last)) return `${start}${monthOf(first)} ${yearOf(first)} to ${monthOf(last)} ${yearOf(last)}`;
+  if (monthOf(first) === monthOf(last)) return `${start}${monthOf(first)} ${yearOf(first)}`;
+  return `${start}${monthOf(first)} to ${monthOf(last)}`;
+}
+
+function rubricOf(grade: Grade): string {
+  return `${grade.rubricPack ?? ""} ${grade.rubricVersion ?? ""}`;
+}
+
+function gradeChip(grades: readonly Grade[]): string | null {
+  const first = grades[0];
+  if (!first) return null;
+  const start = count(grades.length, "grade");
+  const rubrics = new Set(grades.map(rubricOf));
+  if (rubrics.size > 1) return `${start}, ${rubrics.size} packs`;
+  return first.rubricVersion === null ? start : `${start}, pack ${first.rubricVersion}`;
+}
+
+/** The short labels after "Loaded:". */
+export function chipsFor(model: Model): string[] {
+  return [model.implementation.name, snapshotChip(model.snapshots), gradeChip(model.grades)].filter((chip) => chip !== null);
+}
+
+export interface FileRow {
+  name: string;
+  status: FileReading["status"];
+  label: "Read" | "Left out" | "Not read";
+  detail: string;
+  notes: string[];
+}
+
+function describeSnapshot(snapshot: Snapshot): string {
+  const parts = [
+    count(snapshot.dimensions.length, "dimension"),
+    count(snapshot.metrics.length, "metric"),
+    count(snapshot.segments.length, "segment"),
+    count(snapshot.calculatedMetrics.length, "calculated metric"),
+  ];
+  // Only CJA has derived fields.
+  if (snapshot.platform === "cja") parts.push(count(snapshot.derivedFields.length, "derived field"));
+  const what = snapshot.platform === "cja" ? "Data view snapshot" : "Report suite snapshot";
+  return `${what}, ${formatDay(snapshot.takenAt)}. ${parts.join(", ")}.`;
+}
+
+function describeGrade(grade: Grade): string {
+  const pack = grade.rubricVersion === null ? "" : `, pack ${grade.rubricVersion}`;
+  return `Grade, ${formatDay(grade.generatedAt)}. ${grade.grade}, ${grade.overallPct}%${pack}.`;
+}
+
+function timeOf(file: FileReading): string {
+  if (file.status !== "read") return "";
+  return file.item.kind === "snapshot" ? file.item.takenAt : file.item.generatedAt;
+}
+
+const ORDER = { read: 0, skipped: 1, bad: 2 } as const;
+
+/** One row for each file: the files that were read first, in order of time, then the rest. */
+export function fileRows(files: readonly FileReading[]): FileRow[] {
+  const sorted = files.toSorted((a, b) => ORDER[a.status] - ORDER[b.status] || timeOf(a).localeCompare(timeOf(b)));
+  return sorted.map((file): FileRow => {
+    if (file.status === "read") {
+      const detail = file.item.kind === "snapshot" ? describeSnapshot(file.item) : describeGrade(file.item);
+      return { name: file.name, status: "read", label: "Read", detail, notes: file.notes };
+    }
+    return {
+      name: file.name,
+      status: file.status,
+      label: file.status === "skipped" ? "Left out" : "Not read",
+      detail: file.message,
+      notes: [],
+    };
+  });
+}
+
+export function summaryLine(files: readonly FileReading[]): string {
+  const read = files.filter((file) => file.status === "read").length;
+  return `Read ${read.toLocaleString("en-US")} of ${count(files.length, "file")}.`;
+}

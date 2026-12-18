@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="description" content="Turn the SDR snapshots you already save into shareable cards about your team's year in CJA or Adobe Analytics. Your files stay in your browser." />
+    <title>sdr-wrapped</title>
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 7h16M4 12h10M4 17h6" />
+          </svg>
+        </span>
+        <span class="brand-name">sdr-wrapped</span>
+      </div>
+      <nav class="site-nav" aria-label="Page">
+        <a href="#how">How it works</a>
+        <a href="#privacy">Privacy</a>
+        <a href="https://github.com/brian-a-au" rel="noopener noreferrer">GitHub</a>
+      </nav>
+    </header>
+
+    <main class="page">
+      <div class="hero">
+        <h1>Your <span id="year">2026</span> implementation, wrapped.</h1>
+        <p class="lede">Drop the SDR snapshots you already save. Get a set of cards about your team's year in CJA or Adobe Analytics, ready to share.</p>
+      </div>
+
+      <div class="start">
+        <section id="drop-zone" class="drop-zone" aria-labelledby="drop-title">
+          <svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 16V4M7 9l5-5 5 5" />
+            <path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
+          </svg>
+          <h2 id="drop-title" class="drop-title">Drop snapshot files here</h2>
+          <p class="drop-text">cja_auto_sdr JSON output, aa_auto_sdr snapshots, and sdr-grader JSON. One file works. A folder of dated snapshots unlocks more cards.</p>
+          <div class="buttons">
+            <button type="button" id="choose-files" class="button button-solid">Choose files</button>
+            <button type="button" id="try-sample" class="button button-outline">Try with sample data</button>
+          </div>
+          <input type="file" id="file-input" multiple hidden />
+          <p id="status" class="status" role="status"></p>
+        </section>
+
+        <aside id="privacy" class="privacy" aria-labelledby="privacy-title">
+          <h2 id="privacy-title" class="privacy-title">Your files stay here</h2>
+          <ul>
+            <li>Read in this browser tab. Nothing is uploaded.</li>
+            <li>Gone when you reload the page.</li>
+            <li>Names off by default. No IDs on any card.</li>
+          </ul>
+        </aside>
+      </div>
+
+      <section id="loaded" class="loaded" aria-labelledby="files-title" hidden>
+        <div id="chips" class="chips"></div>
+        <p id="problem" class="problem" role="alert" hidden></p>
+        <div class="files-head">
+          <h2 id="files-title">What was read</h2>
+          <button type="button" id="start-over" class="button button-small">Start over</button>
+        </div>
+        <p id="files-summary" class="files-summary"></p>
+        <ul id="files" class="files"></ul>
+      </section>
+
+      <p id="how" class="footnote">
+        Made from files that cja_auto_sdr, aa_auto_sdr and sdr-grader write. sdr-wrapped is a personal project and is not affiliated with Adobe. Adobe, Adobe Analytics and
+        Customer Journey Analytics are trademarks of Adobe Inc.
+      </p>
+    </main>
+  </body>
+</html>
