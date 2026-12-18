@@ -20,6 +20,8 @@ const none: Cards = {
   vintage: null,
   mostComplex: null,
   namingStyle: null,
+  familyGrew: null,
+  glowUp: null,
 };
 
 const withChange = (count: number) =>
@@ -51,7 +53,7 @@ describe("the words of the cards on the CJA year", () => {
   const texts = cardTexts(buildCards(model, YEAR));
   const cards = byKey(texts);
 
-  it("has the six cards, in order", () => {
+  it("has the eight cards, in order", () => {
     expect(texts.map((text) => [text.key, text.name])).toEqual([
       ["year-in-numbers", "Your year in numbers"],
       ["busiest-month", "Busiest month"],
@@ -59,6 +61,8 @@ describe("the words of the cards on the CJA year", () => {
       ["vintage", "Vintage award"],
       ["most-complex", "Most complex"],
       ["naming-style", "Your naming style"],
+      ["family-grew", "The family grew"],
+      ["glow-up", "Glow-up"],
     ]);
   });
 

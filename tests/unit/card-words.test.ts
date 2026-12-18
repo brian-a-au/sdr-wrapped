@@ -1,7 +1,17 @@
 /** The words of each card in the parts the images are drawn from, and the words of the summary. */
 import { describe, expect, it } from "vitest";
+import type { FamilyGrewCard } from "../../src/cards/family-grew.ts";
+import type { GlowUpCard } from "../../src/cards/glow-up.ts";
 import { buildCards, type Cards } from "../../src/cards/index.ts";
-import { cardWords, type CardWords, summaryWords } from "../../src/cards/text.ts";
+import {
+  type CardKey,
+  CARDS_WITH_NAMES,
+  cardWords,
+  type CardWords,
+  linesOf,
+  summaryWords,
+  type TextOptions,
+} from "../../src/cards/text.ts";
 import { expectedCounts, loadFixtures, modelOf } from "./helpers/fixtures.ts";
 
 const { cja, aa } = expectedCounts();
@@ -9,8 +19,8 @@ const YEAR = 2026;
 const cjaCards = buildCards(modelOf(loadFixtures("cja", "grader")), YEAR);
 const aaCards = buildCards(modelOf(loadFixtures("aa")), YEAR);
 
-function word<K extends CardWords["key"]>(cards: Cards, key: K): Extract<CardWords, { key: K }> {
-  const found = cardWords(cards).find((words): words is Extract<CardWords, { key: K }> => words.key === key);
+function word<K extends CardWords["key"]>(cards: Cards, key: K, options: TextOptions = {}): Extract<CardWords, { key: K }> {
+  const found = cardWords(cards, options).find((words): words is Extract<CardWords, { key: K }> => words.key === key);
   if (!found) throw new Error(`There is no ${key} card.`);
   return found;
 }
@@ -76,6 +86,162 @@ describe("the parts of each card on the CJA year", () => {
   });
 });
 
+function familyWords(card: FamilyGrewCard) {
+  return word({ ...cjaCards, familyGrew: card }, "family-grew");
+}
+
+/** Every word of every card of the CJA year, as one text. */
+function all(options: TextOptions): string {
+  return JSON.stringify(cardWords(cjaCards, options));
+}
+
+describe("the words of the history cards", () => {
+  it("the family grew, on the CJA year", () => {
+    const words = word(cjaCards, "family-grew");
+    expect(words).toEqual({
+      key: "family-grew",
+      name: "The family grew",
+      title: "The family grew",
+      lead: "Dimensions and metrics in the data view, January to December.",
+      before: { big: String(cja.fields.january), label: "in January" },
+      after: { big: String(cja.fields.december), label: "in December" },
+      added: { big: `+${cja.fields.added}`, label: `added, newest: ${cja.fields.newest.join(", ")}` },
+      removed: { big: `\u2212${cja.fields.removed}`, label: "removed during the year" },
+      footnote: `Compared by component ID across ${cja.snapshots} snapshots.`,
+    });
+    expect(linesOf(words)).toEqual([
+      "The family grew",
+      "Dimensions and metrics in the data view, January to December.",
+      `${cja.fields.january} in January`,
+      `${cja.fields.december} in December`,
+      `+${cja.fields.added} added, newest: ${cja.fields.newest.join(", ")}`,
+      `\u2212${cja.fields.removed} removed during the year`,
+    ]);
+  });
+
+  it("the family grew, on the AA year: a report suite", () => {
+    const words = word(aaCards, "family-grew");
+    expect(words.lead).toBe("Dimensions and metrics in the report suite, January to December.");
+    expect(words.before.big).toBe(String(aa.fields.january));
+    expect(words.after.big).toBe(String(aa.fields.december));
+    expect(words.added.big).toBe(`+${aa.fields.added}`);
+    expect(words.removed.big).toBe(`\u2212${aa.fields.removed}`);
+  });
+
+  const family: FamilyGrewCard = {
+    platform: "cja",
+    counted: ["metric"],
+    first: { takenAt: "2026-03-03T10:00:00.000Z", count: 1200 },
+    last: { takenAt: "2026-03-28T10:00:00.000Z", count: 1190 },
+    added: 0,
+    removed: 10,
+    newest: [],
+    snapshots: 2,
+  };
+
+  it("the family grew: a smaller or a level family gets its own title, and one family is named alone", () => {
+    expect(familyWords(family)).toMatchObject({
+      title: "The family slimmed down",
+      lead: "Metrics in the data view, March 3 to March 28.",
+      before: { big: "1,200", label: "on March 3" },
+      after: { big: "1,190", label: "on March 28" },
+      added: { big: "+0", label: "added during the year" },
+      removed: { big: "\u221210", label: "removed during the year" },
+    });
+    const level = familyWords({ ...family, last: { takenAt: "2026-03-03T18:00:00.000Z", count: 1200 }, removed: 0 });
+    expect(level).toMatchObject({
+      title: "The family held steady",
+      lead: "Metrics in the data view, the first to the last.",
+      before: { label: "at first" },
+      after: { label: "at last" },
+      removed: { big: "0" },
+    });
+    const summary = summaryWords({ ...cjaCards, familyGrew: family }, { implementationName: "Ours", sample: true });
+    expect(summary?.tiles[4]).toEqual({ label: "CHANGED BY", big: "\u221210", small: "metrics" });
+  });
+
+  it("the glow-up, on the CJA year", () => {
+    const { first, last, findingsStopped } = cja.grades;
+    const words = word(cjaCards, "glow-up");
+    expect(words).toMatchObject({
+      key: "glow-up",
+      name: "Glow-up",
+      title: "The glow-up",
+      before: first.grade,
+      after: last.grade,
+      detail: `${first.overallPercent}% in January, ${last.overallPercent}% in December.`,
+      legend: `White mark: January. Bar: December. ${findingsStopped.length} findings stopped firing.`,
+      footnote: `By sdr-grader's rubric, pack ${cja.grades.rubric.version}. A review aid, not a certificate.`,
+    });
+    expect(words.categories).toEqual([
+      { name: "Governance", before: 0.52, after: 0.79, delta: "+27", top: true, line: "Governance: 52% to 79%" },
+      { name: "Naming consistency", before: 0.61, after: 0.74, delta: "+13", top: false, line: "Naming consistency: 61% to 74%" },
+      { name: "Schema hygiene", before: 0.7, after: 0.88, delta: "+18", top: false, line: "Schema hygiene: 70% to 88%" },
+      { name: "Segment complexity", before: 0.81, after: 0.9, delta: "+9", top: false, line: "Segment complexity: 81% to 90%" },
+    ]);
+    expect(linesOf(words)).toContain("Governance: 52% to 79%, +27");
+    expect(linesOf(words)).toContain(`${first.grade} to ${last.grade}`);
+    // A finding's ID never goes on a card.
+    for (const id of findingsStopped) expect(JSON.stringify(words)).not.toContain(id);
+  });
+
+  it("the glow-up: one finding in the singular, none left out, and a category that fell or stayed", () => {
+    const glow: GlowUpCard = {
+      first: { generatedAt: "2026-05-02T10:00:00.000Z", grade: "D", percent: 50 },
+      last: { generatedAt: "2026-05-30T10:00:00.000Z", grade: "C", percent: 60 },
+      categories: [
+        { name: "Fell", before: 70, after: 65, top: false },
+        { name: "Stayed", before: 70, after: 70, top: false },
+      ],
+      findingsStopped: 1,
+      rubricVersion: "3.1",
+    };
+    const words = word({ ...cjaCards, glowUp: glow }, "glow-up");
+    expect(words.detail).toBe("50% on May 2, 60% on May 30.");
+    expect(words.legend).toBe("White mark: May 2. Bar: May 30. 1 finding stopped firing.");
+    expect(words.categories.map((one) => one.delta)).toEqual(["\u22125", "+0"]);
+    expect(word({ ...cjaCards, glowUp: { ...glow, findingsStopped: 0 } }, "glow-up").legend).toBe("White mark: May 2. Bar: May 30.");
+  });
+});
+
+describe("names on the cards", () => {
+  it("are off by default for builders, and on when the person turns them on", () => {
+    for (const builder of cja.builders) expect(all({})).not.toContain(builder.name);
+    const named = word(cjaCards, "top-builders", { showNames: true });
+    expect(named.rows.map((row) => row.builder)).toEqual(cja.builders.slice(0, 3).map((builder: { name: string }) => builder.name));
+    expect(named.footnote).toBe("Segments and calculated metrics by owner.");
+    const summary = summaryWords(cjaCards, { implementationName: "Ours", sample: true, showNames: true });
+    expect(summary?.tiles[2]).toMatchObject({ label: "TOP BUILDER", big: cja.builders[0].name });
+  });
+
+  it("never show an AA owner, which is a number, also with names on", () => {
+    const text = JSON.stringify([
+      cardWords(aaCards, { showNames: true }),
+      summaryWords(aaCards, { implementationName: "Ours", sample: true, showNames: true }),
+    ]);
+    for (const builder of aa.builders) expect(text).not.toContain(builder.ownerId);
+    expect(word(aaCards, "top-builders", { showNames: true }).rows[0]?.builder).toBe("Builder 1");
+  });
+
+  it("can be hidden on each card that shows the name of a component", () => {
+    expect(CARDS_WITH_NAMES).toEqual(["vintage", "most-complex", "family-grew"]);
+    const shownNames = [cja.oldest.name, cja.mostComplex.name, ...cja.fields.newest];
+    for (const name of shownNames) expect(all({})).toContain(name);
+    expect(word(cjaCards, "vintage", { hideNames: new Set<CardKey>(["vintage"]) }).component).toBeNull();
+    expect(word(cjaCards, "most-complex", { hideNames: new Set<CardKey>(["most-complex"]) }).component).toBeNull();
+    expect(word(cjaCards, "family-grew", { hideNames: new Set<CardKey>(["family-grew"]) }).added.label).toBe("added during the year");
+    // One switch hides one card's name and no other.
+    const one = all({ hideNames: new Set<CardKey>(["vintage"]) });
+    expect(one).not.toContain(cja.oldest.name);
+    expect(one).toContain(cja.mostComplex.name);
+    // With every switch on, no component name is left on any card or on the summary.
+    const none =
+      all({ hideNames: new Set(CARDS_WITH_NAMES) }) +
+      JSON.stringify(summaryWords(cjaCards, { implementationName: "Ours", sample: true, hideNames: new Set(CARDS_WITH_NAMES) }));
+    for (const name of shownNames) expect(none).not.toContain(name);
+  });
+});
+
 describe("the words of the summary", () => {
   it("has a tile for each card of the CJA year, and says it is sample data", () => {
     expect(summaryWords(cjaCards, { implementationName: cja.implementation.name, sample: true })).toEqual({
@@ -89,17 +255,41 @@ describe("the words of the summary", () => {
         { label: "BUSIEST MONTH", big: cja.built.busiestMonth.name, small: `${cja.built.busiestMonth.count} creates and edits` },
         { label: "TOP BUILDER", big: "Builder 1", small: `${cja.builders[0].created} created` },
         { label: "NAMING STYLE", big: cja.naming.label, small: `${cja.naming.describedPercent}% described` },
-        { label: "VINTAGE AWARD", big: "Since 2019", small: "7 years without an edit" },
-        { label: "MOST COMPLEX", big: `${cja.mostComplex.score} / 100`, small: "complexity score" },
+        { label: "GREW BY", big: `+${cja.fields.december - cja.fields.january}`, small: "dimensions and metrics" },
+        {
+          label: "GLOW-UP",
+          big: `${cja.grades.first.grade} to ${cja.grades.last.grade}`,
+          small: `${cja.grades.first.overallPercent}% to ${cja.grades.last.overallPercent}%`,
+        },
       ],
       footnote: "Sample data.",
       credit: "Made with sdr-wrapped · brian-a-au.github.io/sdr-wrapped",
     });
   });
 
-  it("has five tiles for the AA year, and counts segments", () => {
+  it("gives the vintage award and the most complex build a tile when there is room", () => {
+    const words = summaryWords({ ...cjaCards, glowUp: null, familyGrew: null }, { implementationName: "Ours", sample: true });
+    expect(words?.tiles.slice(4)).toEqual([
+      { label: "VINTAGE AWARD", big: "Since 2019", small: "7 years without an edit" },
+      { label: "MOST COMPLEX", big: `${cja.mostComplex.score} / 100`, small: "complexity score" },
+    ]);
+  });
+
+  it("has six tiles for the AA year, and counts segments", () => {
     const words = summaryWords(aaCards, { implementationName: aa.implementation.name, sample: false });
-    expect(words?.tiles.map((tile) => tile.label)).toEqual(["CREATED", "BUSIEST MONTH", "TOP BUILDER", "NAMING STYLE", "VINTAGE AWARD"]);
+    expect(words?.tiles.map((tile) => tile.label)).toEqual([
+      "CREATED",
+      "BUSIEST MONTH",
+      "TOP BUILDER",
+      "NAMING STYLE",
+      "GREW BY",
+      "VINTAGE AWARD",
+    ]);
+    expect(words?.tiles[4]).toEqual({
+      label: "GREW BY",
+      big: `+${aa.fields.december - aa.fields.january}`,
+      small: "dimensions and metrics",
+    });
     expect(words?.tiles[0]).toEqual({ label: "CREATED", big: String(aa.segments.created), small: "segments" });
     expect(words?.footnote).toBe(`From ${aa.snapshots} snapshots.`);
   });
@@ -124,6 +314,8 @@ describe("the words of the summary", () => {
       vintage: null,
       mostComplex: null,
       namingStyle: null,
+      familyGrew: null,
+      glowUp: null,
     };
     expect(summaryWords(none, { implementationName: "Ours", sample: false })).toBeNull();
   });
@@ -144,6 +336,8 @@ describe("the words of the summary", () => {
       },
       mostComplex: null,
       namingStyle: null,
+      familyGrew: null,
+      glowUp: null,
     };
     const words = summaryWords(one, { implementationName: "Ours", sample: false });
     expect(words?.footnote).toBe("From 1 snapshot.");

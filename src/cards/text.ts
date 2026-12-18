@@ -6,6 +6,8 @@
  * unused. Show no ID, and no owner unless the person turns names on.
  */
 import type { BusiestMonthCard } from "./busiest-month.ts";
+import type { FamilyGrewCard, PlainFamily } from "./family-grew.ts";
+import type { GlowUpCard } from "./glow-up.ts";
 import type { Cards } from "./index.ts";
 import type { MostComplexCard } from "./most-complex.ts";
 import { EXAMPLE_OF, NAMING_RULES, type NamingLabel, type NamingStyle } from "./naming-rules.ts";
@@ -15,7 +17,18 @@ import type { VintageCard } from "./vintage.ts";
 import type { YearInNumbersCard } from "./year-in-numbers.ts";
 import type { DatedFamily } from "./year-view.ts";
 
-export type CardKey = "year-in-numbers" | "busiest-month" | "top-builders" | "vintage" | "most-complex" | "naming-style";
+export type CardKey =
+  | "year-in-numbers"
+  | "busiest-month"
+  | "top-builders"
+  | "vintage"
+  | "most-complex"
+  | "naming-style"
+  | "family-grew"
+  | "glow-up";
+
+/** The cards that show the name of a component. Each has a switch on the page to hide it. */
+export const CARDS_WITH_NAMES: readonly CardKey[] = ["vintage", "most-complex", "family-grew"];
 
 /** A big number or word, and the small text that says what it is. */
 export interface Row {
@@ -82,9 +95,39 @@ export interface NamingStyleWords extends Common<"naming-style"> {
   stats: Row[];
 }
 
-export type CardWords = YearInNumbersWords | BusiestMonthWords | TopBuildersWords | VintageWords | MostComplexWords | NamingStyleWords;
+export interface FamilyGrewWords extends Common<"family-grew"> {
+  title: string;
+  lead: string;
+  /** The count in the first snapshot of the year, and in the last. */
+  before: Row;
+  after: Row;
+  added: Row;
+  removed: Row;
+}
 
-/** The summary: one tile for each of up to six cards, on one image. */
+export interface GlowUpWords extends Common<"glow-up"> {
+  title: string;
+  /** The first grade of the year, and the last. */
+  before: string;
+  after: string;
+  detail: string;
+  /** `before` and `after` are scores as a share of 100%, from 0 to 1. `top` marks the category that rose most. */
+  categories: Array<{ name: string; before: number; after: number; delta: string; top: boolean; line: string }>;
+  /** How to read the bars, and how many findings stopped firing. */
+  legend: string;
+}
+
+export type CardWords =
+  | YearInNumbersWords
+  | BusiestMonthWords
+  | TopBuildersWords
+  | VintageWords
+  | MostComplexWords
+  | NamingStyleWords
+  | FamilyGrewWords
+  | GlowUpWords;
+
+/** The summary: one tile for each of the first six cards that have their input, on one image. */
 export interface SummaryWords extends Common<"summary"> {
   eyebrow: string;
   /** The name of the implementation. The image shows it with the year after it. */
@@ -108,6 +151,8 @@ export interface CardText {
 export interface TextOptions {
   /** Show owner names on the top builders card. Off unless the person turns it on. */
   showNames?: boolean;
+  /** The cards whose component name the person chose to hide. */
+  hideNames?: ReadonlySet<CardKey>;
 }
 
 /** The line at the foot of every card. */
@@ -143,9 +188,42 @@ function familyLabel(family: DatedFamily | "derivedField"): string {
   return { segment: "SEGMENT", calculatedMetric: "CALCULATED METRIC", derivedField: "DERIVED FIELD" }[family];
 }
 
+function hidden(key: CardKey, options: TextOptions): boolean {
+  return options.hideNames?.has(key) ?? false;
+}
+
+/** A minus sign as wide as a plus sign. A hyphen is too short beside a big number. */
+const MINUS = "\u2212";
+
+/** A change with its sign, e.g., "+52", "\u22128" or "+0". */
+function signed(n: number): string {
+  return n < 0 ? `${MINUS}${number(-n)}` : `+${number(n)}`;
+}
+
+function monthOf(iso: string): string {
+  return MONTHS[Number(iso.slice(5, 7)) - 1] ?? "";
+}
+
+/** A day in UTC with no year, e.g., "December 3". */
+function dayOf(iso: string): string {
+  return `${monthOf(iso)} ${Number(iso.slice(8, 10))}`;
+}
+
+/**
+ * How a card names two times of one year: by month, e.g., "January". When both are in one
+ * month, by day, e.g., "December 3". When both are on one day, by their order.
+ */
+function twoTimes(first: string, last: string): { first: string; last: string; inFirst: string; inLast: string } {
+  if (first.slice(0, 7) !== last.slice(0, 7))
+    return { first: monthOf(first), last: monthOf(last), inFirst: `in ${monthOf(first)}`, inLast: `in ${monthOf(last)}` };
+  if (first.slice(0, 10) !== last.slice(0, 10))
+    return { first: dayOf(first), last: dayOf(last), inFirst: `on ${dayOf(first)}`, inLast: `on ${dayOf(last)}` };
+  return { first: "the first", last: "the last", inFirst: "at first", inLast: "at last" };
+}
+
 /** A day in UTC, e.g., "March 14, 2019". */
 function longDay(iso: string): string {
-  return `${MONTHS[Number(iso.slice(5, 7)) - 1] ?? ""} ${Number(iso.slice(8, 10))}, ${iso.slice(0, 4)}`;
+  return `${dayOf(iso)}, ${iso.slice(0, 4)}`;
 }
 
 function yearInNumbersWords(card: YearInNumbersCard): YearInNumbersWords {
@@ -218,7 +296,7 @@ function topBuildersWords(card: TopBuildersCard, options: TextOptions): TopBuild
   };
 }
 
-function vintageWords(card: VintageCard): VintageWords {
+function vintageWords(card: VintageCard, options: TextOptions): VintageWords {
   const day = longDay(card.lastChanged);
   const since = card.neverEdited ? `Created ${day}, and not changed since.` : `Last changed ${day}.`;
   const years =
@@ -228,7 +306,7 @@ function vintageWords(card: VintageCard): VintageWords {
     name: "Vintage award",
     lead: "The vintage award goes to",
     kind: familyLabel(card.family),
-    component: card.name,
+    component: hidden("vintage", options) ? null : card.name,
     year: card.lastChanged.slice(0, 4),
     detail: `${since}${years}`,
     footnote: `Oldest ${families(card.counted, 1)} nobody changed this year.`,
@@ -250,7 +328,7 @@ function functionName(name: string): string {
     .join(" ");
 }
 
-function mostComplexWords(card: MostComplexCard): MostComplexWords {
+function mostComplexWords(card: MostComplexCard, options: TextOptions): MostComplexWords {
   const chips = card.functionsUsed.slice(0, MOST_FUNCTIONS).map(functionName);
   if (card.metricReferences !== null && card.metricReferences > 0)
     chips.push(`${number(card.metricReferences)} ${card.metricReferences === 1 ? "metric" : "metrics"}`);
@@ -259,7 +337,7 @@ function mostComplexWords(card: MostComplexCard): MostComplexWords {
     key: "most-complex",
     name: "Most complex",
     lead: "Your most complex build this year",
-    component: card.name,
+    component: hidden("most-complex", options) ? null : card.name,
     kind: familyLabel(card.family),
     score: String(score),
     outOf: `/ ${MAX_SCORE} complexity`,
@@ -320,15 +398,67 @@ function namingStyleWords(card: NamingStyleCard): NamingStyleWords {
   };
 }
 
+function plainFamilies(counted: readonly PlainFamily[]): string {
+  return counted.map((family) => `${family}s`).join(" and ");
+}
+
+function familyGrewWords(card: FamilyGrewCard, options: TextOptions): FamilyGrewWords {
+  const times = twoTimes(card.first.takenAt, card.last.takenAt);
+  const net = card.last.count - card.first.count;
+  const names = hidden("family-grew", options) ? [] : card.newest;
+  const where = card.platform === "cja" ? "data view" : "report suite";
+  return {
+    key: "family-grew",
+    name: "The family grew",
+    title: net > 0 ? "The family grew" : net < 0 ? "The family slimmed down" : "The family held steady",
+    lead: `${capital(plainFamilies(card.counted))} in the ${where}, ${times.first} to ${times.last}.`,
+    before: { big: number(card.first.count), label: times.inFirst },
+    after: { big: number(card.last.count), label: times.inLast },
+    added: { big: signed(card.added), label: names.length === 0 ? "added during the year" : `added, newest: ${names.join(", ")}` },
+    removed: { big: card.removed === 0 ? "0" : signed(-card.removed), label: "removed during the year" },
+    footnote: `Compared by component ID across ${number(card.snapshots)} snapshots.`,
+  };
+}
+
+const WHOLE = 100;
+
+function glowUpWords(card: GlowUpCard): GlowUpWords {
+  const times = twoTimes(card.first.generatedAt, card.last.generatedAt);
+  const stopped =
+    card.findingsStopped === 0
+      ? ""
+      : ` ${number(card.findingsStopped)} ${card.findingsStopped === 1 ? "finding" : "findings"} stopped firing.`;
+  return {
+    key: "glow-up",
+    name: "Glow-up",
+    title: "The glow-up",
+    before: card.first.grade,
+    after: card.last.grade,
+    detail: `${card.first.percent}% ${times.inFirst}, ${card.last.percent}% ${times.inLast}.`,
+    categories: card.categories.map((category) => ({
+      name: category.name,
+      before: category.before / WHOLE,
+      after: category.after / WHOLE,
+      delta: signed(category.after - category.before),
+      top: category.top,
+      line: `${category.name}: ${category.before}% to ${category.after}%`,
+    })),
+    legend: `White mark: ${times.first}. Bar: ${times.last}.${stopped}`,
+    footnote: `By sdr-grader's rubric, pack ${card.rubricVersion}. A review aid, not a certificate.`,
+  };
+}
+
 /** The words of every card that has its input, in the order of the cards, in the parts an image is drawn from. */
 export function cardWords(cards: Cards, options: TextOptions = {}): CardWords[] {
   return [
     cards.yearInNumbers && yearInNumbersWords(cards.yearInNumbers),
     cards.busiestMonth && busiestMonthWords(cards.busiestMonth),
     cards.topBuilders && topBuildersWords(cards.topBuilders, options),
-    cards.vintage && vintageWords(cards.vintage),
-    cards.mostComplex && mostComplexWords(cards.mostComplex),
+    cards.vintage && vintageWords(cards.vintage, options),
+    cards.mostComplex && mostComplexWords(cards.mostComplex, options),
     cards.namingStyle && namingStyleWords(cards.namingStyle),
+    cards.familyGrew && familyGrewWords(cards.familyGrew, options),
+    cards.glowUp && glowUpWords(cards.glowUp),
   ].filter((words) => words !== null);
 }
 
@@ -344,7 +474,7 @@ const MOST_TILES = 6;
 /** The summary of the cards that have their input, or null when there is none. */
 export function summaryWords(cards: Cards, options: SummaryOptions): SummaryWords | null {
   const tiles: SummaryWords["tiles"] = [];
-  const { yearInNumbers, busiestMonth, topBuilders, namingStyle, vintage, mostComplex } = cards;
+  const { yearInNumbers, busiestMonth, topBuilders, namingStyle, familyGrew, glowUp, vintage, mostComplex } = cards;
   if (yearInNumbers) {
     // "calc metrics" is short for the small tile. The card itself spells it out.
     const one = yearInNumbers.created === 1;
@@ -367,6 +497,18 @@ export function summaryWords(cards: Cards, options: SummaryOptions): SummaryWord
   if (topBuilders && first)
     tiles.push({ label: "TOP BUILDER", big: builderName(topBuilders, 0, options), small: `${number(first.created)} created` });
   if (namingStyle) tiles.push({ label: "NAMING STYLE", big: namingStyle.label, small: `${namingStyle.describedPercent}% described` });
+  if (familyGrew) {
+    const net = familyGrew.last.count - familyGrew.first.count;
+    tiles.push({ label: net < 0 ? "CHANGED BY" : "GREW BY", big: signed(net), small: plainFamilies(familyGrew.counted) });
+  }
+  if (glowUp) {
+    tiles.push({
+      label: "GLOW-UP",
+      big: `${glowUp.first.grade} to ${glowUp.last.grade}`,
+      small: `${glowUp.first.percent}% to ${glowUp.last.percent}%`,
+    });
+  }
+  // The vintage award and the most complex build get a tile when there is room left.
   if (vintage) {
     const years = vintage.fullYears;
     const small = years === 0 ? "the longest without an edit" : `${number(years)} ${years === 1 ? "year" : "years"} without an edit`;
@@ -425,6 +567,16 @@ export function linesOf(words: CardWords | SummaryWords): string[] {
         words.blurb,
         ...(words.examples.length === 0 ? [] : [words.examples.map((example) => example.text).join(", ")]),
         ...words.stats.map(rowLine),
+      ];
+    case "family-grew":
+      return [words.title, words.lead, ...[words.before, words.after, words.added, words.removed].map(rowLine)];
+    case "glow-up":
+      return [
+        words.title,
+        `${words.before} to ${words.after}`,
+        words.detail,
+        ...words.categories.map((category) => `${category.line}, ${category.delta}`),
+        words.legend,
       ];
     case "summary":
     default:
