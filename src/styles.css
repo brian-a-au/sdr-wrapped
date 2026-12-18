@@ -103,15 +103,12 @@ select:focus-visible {
   gap: 12px;
 }
 
+/* The gift chart. Its colors are in the SVG, so the mark looks the same as the favicon. */
 .brand-mark {
   display: flex;
-  align-items: center;
-  justify-content: center;
+  flex-shrink: 0;
   width: 36px;
   height: 36px;
-  border-radius: 9px;
-  background: var(--ink);
-  color: var(--lime);
 }
 
 .brand-name {
