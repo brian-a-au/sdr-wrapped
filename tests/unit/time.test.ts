@@ -1,0 +1,53 @@
+import { describe, expect, it } from "vitest";
+import { parseTimestamp } from "../../src/read/time.ts";
+
+describe("parseTimestamp", () => {
+  it("reads ISO times with Z, with an offset, and with fractions of a second", () => {
+    expect(parseTimestamp("2026-03-28T13:00:00Z")?.iso).toBe("2026-03-28T13:00:00.000Z");
+    expect(parseTimestamp("2026-03-28T06:00:00-07:00")?.iso).toBe("2026-03-28T13:00:00.000Z");
+    expect(parseTimestamp("2026-03-28T15:30:00.123456+02:30")?.iso).toBe("2026-03-28T13:00:00.123Z");
+    expect(parseTimestamp("2026-03-28T13:00:00+0000")?.iso).toBe("2026-03-28T13:00:00.000Z");
+  });
+
+  it("reads a time with no zone, and a date alone, as UTC", () => {
+    expect(parseTimestamp("2026-03-28 13:00")?.iso).toBe("2026-03-28T13:00:00.000Z");
+    expect(parseTimestamp("2026-03-28T13:00:05")?.iso).toBe("2026-03-28T13:00:05.000Z");
+    expect(parseTimestamp("2026-03-28")?.iso).toBe("2026-03-28T00:00:00.000Z");
+    expect(parseTimestamp("  2026-03-28  ")?.zoneGuessed).toBeNull();
+  });
+
+  it("reads the zone names that cja_auto_sdr writes after the time", () => {
+    expect(parseTimestamp("2026-03-28 06:00:00 PDT")?.iso).toBe("2026-03-28T13:00:00.000Z");
+    expect(parseTimestamp("2026-01-28 06:00:00 PST")?.iso).toBe("2026-01-28T14:00:00.000Z");
+    expect(parseTimestamp("2026-01-28 06:00:00 UTC")?.iso).toBe("2026-01-28T06:00:00.000Z");
+    expect(parseTimestamp("2026-07-01 12:00:00 CEST")?.iso).toBe("2026-07-01T10:00:00.000Z");
+    expect(parseTimestamp("2026-01-28 06:00:00 pst")?.zoneGuessed).toBeNull();
+  });
+
+  it("reads a time with a zone name it does not know as UTC, and says which name it was", () => {
+    const parsed = parseTimestamp("2026-03-28 06:00:00 CST");
+    expect(parsed?.iso).toBe("2026-03-28T06:00:00.000Z");
+    expect(parsed?.zoneGuessed).toBe("CST");
+  });
+
+  it("gives null for text that is not a time", () => {
+    for (const bad of [
+      "",
+      "-",
+      "yesterday",
+      "2026-13-01",
+      "2026-02-30",
+      "2026-03-28T25:00:00Z",
+      "2026-03-28T13:61:00Z",
+      "28/03/2026",
+      "2026-03-28T13:00:00+99:00",
+    ]) {
+      expect(parseTimestamp(bad), bad).toBeNull();
+    }
+  });
+
+  it("gives null for a year far outside the range of a snapshot", () => {
+    expect(parseTimestamp("0001-01-01T00:00:00Z")).toBeNull();
+    expect(parseTimestamp("9999-12-31T23:59:59Z")).toBeNull();
+  });
+});

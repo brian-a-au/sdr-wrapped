@@ -1,0 +1,256 @@
+import { describe, expect, it } from "vitest";
+import type { Snapshot } from "../../src/read/model.ts";
+import { readFile } from "../../src/read/read-file.ts";
+import { cjaFlatOutput, cjaOutput, text } from "./helpers/samples.ts";
+
+type Json = Record<string, unknown>;
+
+function readSnapshot(data: unknown): { snapshot: Snapshot; notes: string[] } {
+  const reading = readFile("any-name.json", text(data));
+  if (reading.status !== "read" || reading.item.kind !== "snapshot") throw new Error(`not read: ${JSON.stringify(reading)}`);
+  return { snapshot: reading.item, notes: reading.notes };
+}
+
+function badMessage(data: unknown): string {
+  const reading = readFile("any-name.json", text(data));
+  if (reading.status !== "bad") throw new Error(`read without a problem: ${reading.status}`);
+  return reading.message;
+}
+
+/** The first record of a section that holds its records under a key, e.g. segments.segments[0]. */
+function firstRecord(data: Json, section: string, key: string): Json {
+  return ((data[section] as Json)[key] as Json[])[0]!;
+}
+
+describe("cja_auto_sdr JSON output", () => {
+  it("reads the data view, the time inside the file, and every family", () => {
+    const { snapshot, notes } = readSnapshot(cjaOutput());
+    expect(snapshot.platform).toBe("cja");
+    expect(snapshot.implementationId).toBe("dv_test_one");
+    expect(snapshot.implementationName).toBe("Test data view");
+    expect(snapshot.takenAt).toBe("2026-03-28T13:00:00.000Z");
+    expect(snapshot.metrics.map((m) => m.id)).toEqual(["metrics/test_orders", "metrics/test_revenue"]);
+    expect(snapshot.dimensions.map((d) => d.name)).toEqual(["Page name", "marketing_channel"]);
+    expect(snapshot.segments).toHaveLength(2);
+    expect(snapshot.calculatedMetrics).toHaveLength(1);
+    expect(snapshot.derivedFields).toEqual([{ id: "variables/test_derived", name: "Channel group", complexityScore: 41.5 }]);
+    expect(notes).toEqual([]);
+  });
+
+  it('reads "-", an empty text and null as no description', () => {
+    const { snapshot } = readSnapshot(cjaOutput());
+    expect(snapshot.metrics.map((m) => m.description)).toEqual(["Completed orders", null]);
+    expect(snapshot.dimensions.map((d) => d.description)).toEqual([null, null]);
+    expect(snapshot.segments.map((s) => s.description)).toEqual([null, "People who used the app"]);
+  });
+
+  it("reads the fields of a segment and of a calculated metric", () => {
+    const { snapshot } = readSnapshot(cjaOutput());
+    expect(snapshot.segments[0]).toEqual({
+      id: "s_test_1",
+      name: "Returning visitors",
+      description: null,
+      tags: [],
+      owner: "Test Owner B",
+      created: "2021-06-01T09:00:00.000Z",
+      modified: "2026-01-12T16:30:00.123Z",
+      approved: false,
+      sharedTo: 0,
+      complexityScore: 12,
+    });
+    expect(snapshot.segments[1]).toMatchObject({ owner: null, created: null, modified: null, tags: ["app"] });
+    expect(snapshot.calculatedMetrics[0]).toMatchObject({
+      id: "cm_test_1",
+      name: "Conversion rate",
+      owner: "Test Owner A",
+      approved: true,
+      sharedTo: 3,
+      complexityScore: 22.5,
+      tags: ["kpi"],
+    });
+  });
+
+  it("reads tags written as a list, as a JSON list in text, and as a comma list", () => {
+    const { snapshot } = readSnapshot(cjaOutput());
+    expect(snapshot.dimensions[0]?.tags).toEqual(["web", "core"]);
+    const flat = readSnapshot(cjaFlatOutput()).snapshot;
+    expect(flat.segments[0]?.tags).toEqual(["loyalty", "web"]);
+    expect(flat.calculatedMetrics[0]?.tags).toEqual([]);
+  });
+
+  it("reads the flat shape too: id, name, Yes and No, shared_to, and times with no zone", () => {
+    const { snapshot } = readSnapshot(cjaFlatOutput());
+    expect(snapshot.takenAt).toBe("2026-03-28T13:00:00.000Z");
+    expect(snapshot.segments[0]).toMatchObject({
+      id: "s_test_1",
+      name: "Returning visitors",
+      description: null,
+      approved: false,
+      sharedTo: null,
+      created: "2021-06-01T09:00:00.000Z",
+      modified: "2026-01-12T16:30:00.000Z",
+    });
+    expect(snapshot.calculatedMetrics[0]).toMatchObject({ id: "cm_test_1", owner: null, approved: true, sharedTo: 3 });
+    expect(snapshot.derivedFields[0]).toEqual({ id: "variables/test_derived", name: "Channel group", complexityScore: 41.5 });
+  });
+
+  it("reads a file with no segments, calculated metrics or derived fields", () => {
+    const data = cjaOutput();
+    data.segments = {};
+    data.calculated_metrics = {};
+    delete data.derived_fields;
+    const { snapshot } = readSnapshot(data);
+    expect(snapshot.segments).toEqual([]);
+    expect(snapshot.calculatedMetrics).toEqual([]);
+    expect(snapshot.derivedFields).toEqual([]);
+  });
+
+  it("says so when the zone name after the time is one it does not know", () => {
+    const data = cjaOutput();
+    (data.metadata as Json)["Generated Date & timestamp and timezone"] = "2026-03-28 06:00:00 CST";
+    const { snapshot, notes } = readSnapshot(data);
+    expect(snapshot.takenAt).toBe("2026-03-28T06:00:00.000Z");
+    expect(notes).toEqual(['The time zone "CST" is not one this page knows, so the snapshot time was read as UTC.']);
+  });
+
+  it("keeps a date it cannot read as no date, and counts it in a note", () => {
+    const data = cjaOutput();
+    firstRecord(data, "segments", "segments").created = "last spring";
+    const { snapshot, notes } = readSnapshot(data);
+    expect(snapshot.segments[0]?.created).toBeNull();
+    expect(notes).toEqual(["1 date could not be read and was left empty."]);
+  });
+
+  it("cuts text that is too long", () => {
+    const data = cjaOutput();
+    firstRecord(data, "segments", "segments").segment_name = "n".repeat(5000);
+    firstRecord(data, "segments", "segments").description = "d".repeat(50_000);
+    (data.metadata as Json)["Data View Name"] = "v".repeat(9000);
+    const { snapshot } = readSnapshot(data);
+    expect(snapshot.segments[0]?.name).toHaveLength(300);
+    expect(snapshot.segments[0]?.description).toHaveLength(2000);
+    expect(snapshot.implementationName).toHaveLength(300);
+  });
+
+  it("gives no name, never the ID, to a component that has none", () => {
+    const data = cjaOutput();
+    delete firstRecord(data, "segments", "segments").segment_name;
+    expect(readSnapshot(data).snapshot.segments[0]?.name).toBeNull();
+  });
+
+  describe("a file with a problem", () => {
+    const cases: Array<[string, (data: Json) => void, string]> = [
+      [
+        "no data view ID",
+        (d) => delete (d.metadata as Json)["Data View ID"],
+        'This looks like cja_auto_sdr output, but metadata."Data View ID" is missing.',
+      ],
+      [
+        "a data view ID that is not text",
+        (d) => ((d.metadata as Json)["Data View ID"] = 42),
+        'This looks like cja_auto_sdr output, but metadata."Data View ID" is not text.',
+      ],
+      [
+        "no snapshot time",
+        (d) => delete (d.metadata as Json)["Generated Date & timestamp and timezone"],
+        "This looks like cja_auto_sdr output, but it has no time this page can read. The page takes the time from inside the file.",
+      ],
+      [
+        "a snapshot time that is not a time",
+        (d) => ((d.metadata as Json)["Generated Date & timestamp and timezone"] = "N/A"),
+        "This looks like cja_auto_sdr output, but it has no time this page can read. The page takes the time from inside the file.",
+      ],
+      ["metrics that are not a list", (d) => (d.metrics = "none"), "This looks like cja_auto_sdr output, but metrics is not a list."],
+      [
+        "a metric that is not an object",
+        (d) => ((d.metrics as unknown[])[1] = "Revenue"),
+        "This looks like cja_auto_sdr output, but metrics[1] is not an object.",
+      ],
+      [
+        "a dimension with no ID",
+        (d) => delete (d.dimensions as Json[])[0]!.id,
+        "This looks like cja_auto_sdr output, but dimensions[0].id is missing.",
+      ],
+      [
+        "a name that is not text",
+        (d) => ((d.dimensions as Json[])[1]!.name = { first: "x" }),
+        "This looks like cja_auto_sdr output, but dimensions[1].name is not text.",
+      ],
+      [
+        "a description that is not text",
+        (d) => ((d.metrics as Json[])[0]!.description = 7),
+        "This looks like cja_auto_sdr output, but metrics[0].description is not text.",
+      ],
+      [
+        "segments that are not an object or a list",
+        (d) => (d.segments = 12),
+        "This looks like cja_auto_sdr output, but segments is not an object or a list.",
+      ],
+      [
+        "a segment list that is not a list",
+        (d) => ((d.segments as Json).segments = {}),
+        "This looks like cja_auto_sdr output, but segments.segments is not a list.",
+      ],
+      [
+        "a segment with no ID",
+        (d) => delete firstRecord(d, "segments", "segments").segment_id,
+        "This looks like cja_auto_sdr output, but segments.segments[0].segment_id is missing.",
+      ],
+      [
+        "an owner that is not text",
+        (d) => (firstRecord(d, "segments", "segments").owner = ["a"]),
+        "This looks like cja_auto_sdr output, but segments.segments[0].owner is not text.",
+      ],
+      [
+        "a created date that is not text",
+        (d) => (firstRecord(d, "segments", "segments").created = 1_700_000_000),
+        "This looks like cja_auto_sdr output, but segments.segments[0].created is not text.",
+      ],
+      [
+        "tags that are not a list or text",
+        (d) => (firstRecord(d, "segments", "segments").tags = 5),
+        "This looks like cja_auto_sdr output, but segments.segments[0].tags is not a list or text.",
+      ],
+      [
+        "a tag that is not text",
+        (d) => (firstRecord(d, "segments", "segments").tags = ["a", 3]),
+        "This looks like cja_auto_sdr output, but segments.segments[0].tags[1] is not text.",
+      ],
+      [
+        "an approved flag that is not yes or no",
+        (d) => (firstRecord(d, "segments", "segments").approved = "maybe"),
+        "This looks like cja_auto_sdr output, but segments.segments[0].approved is not true, false, Yes or No.",
+      ],
+      [
+        "a share count that is not a number",
+        (d) => (firstRecord(d, "segments", "segments").shared_to_count = "many"),
+        "This looks like cja_auto_sdr output, but segments.segments[0].shared_to_count is not a number.",
+      ],
+      [
+        "a complexity score that is not a number",
+        (d) => (firstRecord(d, "calculated_metrics", "metrics").complexity_score = "high"),
+        "This looks like cja_auto_sdr output, but calculated_metrics.metrics[0].complexity_score is not a number.",
+      ],
+      [
+        "a derived field with no ID",
+        (d) => delete firstRecord(d, "derived_fields", "fields").component_id,
+        "This looks like cja_auto_sdr output, but derived_fields.fields[0].component_id is missing.",
+      ],
+      [
+        "an ID that is too long",
+        (d) => ((d.metrics as Json[])[0]!.id = "x".repeat(600)),
+        "This looks like cja_auto_sdr output, but metrics[0].id is longer than 512 characters.",
+      ],
+      [
+        "the same ID twice in one family",
+        (d) => ((d.metrics as Json[])[1]!.id = "metrics/test_orders"),
+        "This looks like cja_auto_sdr output, but metrics[1].id is in the list twice.",
+      ],
+    ];
+    it.each(cases)("%s", (_name, change, message) => {
+      const data = cjaOutput();
+      change(data);
+      expect(badMessage(data)).toBe(message);
+    });
+  });
+});
