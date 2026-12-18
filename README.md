@@ -11,7 +11,7 @@ sdr-wrapped is a static web page. You drop files on it, and it reads them in you
 | File | Written by |
 |---|---|
 | cja_auto_sdr JSON output | [cja_auto_sdr](https://github.com/brian-a-au/cja_auto_sdr) |
-| aa_auto_sdr snapshots | [aa_auto_sdr](https://github.com/brian-a-au/aa_auto_sdr) |
+| aa_auto_sdr snapshots, or its JSON output (`--format json`) | [aa_auto_sdr](https://github.com/brian-a-au/aa_auto_sdr) |
 | sdr-grader JSON output | [sdr-grader](https://github.com/brian-a-au/sdr-grader) |
 
 One file works. A folder of dated snapshots of one data view or one report suite gives more. The page tells each kind of file by what is inside it, and takes the date from inside the file too, so you can name your files as you like.

@@ -265,3 +265,24 @@ export function graderOutput(): Json {
 export function text(data: unknown): string {
   return JSON.stringify(data);
 }
+
+/**
+ * aa_auto_sdr JSON output: what `aa_auto_sdr <rsid> --format json` writes. It holds the same
+ * components as a snapshot, at the top level, with no schema field.
+ */
+export function aaOutput(): Json {
+  const snapshot = aaSnapshot();
+  return {
+    report_suite: { rsid: "testsuiteone", name: "Test report suite", timezone: "UTC", currency: "USD", parent_rsid: null },
+    captured_at: snapshot.captured_at,
+    tool_version: snapshot.tool_version,
+    collected_components: snapshot.collected_components,
+    coverage: { families: [], quality: { state: "skipped" } },
+    fetch_status: {},
+    quality: null,
+    references: { segments: [], calculated_metrics: [], virtual_report_suites: [] },
+    classifications: [],
+    virtual_report_suites: [],
+    ...(snapshot.components as Json),
+  };
+}

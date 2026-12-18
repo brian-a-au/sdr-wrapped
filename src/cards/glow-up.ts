@@ -26,21 +26,44 @@ export interface GlowUpCard {
   categories: GlowUpCategory[];
   /** Findings of the first grade that the last grade no longer has. */
   findingsStopped: number;
+  rubricPack: string;
   rubricVersion: string;
+  /** True when the year's grades are from more than one pack, so the card must say which one it shows. */
+  packNamed: boolean;
 }
 
-function sameRubric(a: Grade, b: Grade): boolean {
-  return a.rubricPack !== null && a.rubricVersion !== null && a.rubricPack === b.rubricPack && a.rubricVersion === b.rubricVersion;
+/** The pack and version of a grade as one key, or null when the file does not give both. */
+function rubricOf(grade: Grade): string | null {
+  return grade.rubricPack === null || grade.rubricVersion === null ? null : JSON.stringify([grade.rubricPack, grade.rubricVersion]);
+}
+
+/**
+ * The first and the last grade of the year by one rubric, when the score rose. With more than
+ * one rubric, the one with the latest grade is taken, and the first by name when two are level,
+ * so the order of the files never changes the card.
+ */
+function compared(grades: readonly Grade[]): { first: Grade; last: Grade } | null {
+  const byRubric = new Map<string, Grade[]>();
+  for (const grade of grades) {
+    const key = rubricOf(grade);
+    if (key !== null) byRubric.set(key, [...(byRubric.get(key) ?? []), grade]);
+  }
+  const rises = [...byRubric].flatMap(([key, list]) => {
+    const first = list[0];
+    const last = list.at(-1);
+    // The card shows whole percents, so the rise must show in them.
+    if (!first || !last || first === last || Math.round(last.overallPct) <= Math.round(first.overallPct)) return [];
+    return [{ key, first, last }];
+  });
+  const chosen = rises.toSorted((a, b) => b.last.generatedAt.localeCompare(a.last.generatedAt) || (a.key < b.key ? -1 : 1))[0];
+  return chosen ? { first: chosen.first, last: chosen.last } : null;
 }
 
 export function glowUp(model: Model, year: number): GlowUpCard | null {
   const inYear = model.grades.filter((grade) => grade.generatedAt.startsWith(`${year}-`));
-  const last = inYear.at(-1);
-  if (!last || last.rubricVersion === null) return null;
-  // The oldest grade of the year that the last one can be compared with.
-  const first = inYear.find((grade) => grade !== last && sameRubric(grade, last));
-  // The card shows whole percents, so the rise must show in them.
-  if (!first || Math.round(last.overallPct) <= Math.round(first.overallPct)) return null;
+  const pair = compared(inYear);
+  if (!pair) return null;
+  const { first, last } = pair;
 
   // A category is taken once, by its name. A file can repeat a name, and then the first one counts.
   const before = new Map<string, number>();
@@ -69,6 +92,8 @@ export function glowUp(model: Model, year: number): GlowUpCard | null {
     last: { generatedAt: last.generatedAt, grade: last.grade, percent: Math.round(last.overallPct) },
     categories,
     findingsStopped,
-    rubricVersion: last.rubricVersion,
+    rubricPack: last.rubricPack ?? "",
+    rubricVersion: last.rubricVersion ?? "",
+    packNamed: new Set(inYear.map((grade) => grade.rubricPack)).size > 1,
   };
 }

@@ -24,27 +24,38 @@ export function buildModel(readings: readonly FileReading[]): Loaded {
     return { ok: false, message, ids, files };
   }
 
-  // The first file with a given time is kept. A later one with the same time is a copy.
+  // The first file with a given time is kept. A later one with the same time is a copy. One
+  // snapshot can be graded by more than one rubric pack, so a grade is a copy only when its
+  // pack and version are the same too.
   const snapshots = new Map<string, Snapshot>();
   const grades = new Map<string, Grade>();
   const firstFile = new Map<string, string>();
   for (const [index, file] of files.entries()) {
     if (file.status !== "read") continue;
     const item = file.item;
-    const key = item.kind === "snapshot" ? `snapshot ${item.takenAt}` : `grade ${item.generatedAt}`;
+    const key =
+      item.kind === "snapshot"
+        ? `snapshot ${item.takenAt}`
+        : `grade ${JSON.stringify([item.generatedAt, item.rubricPack, item.rubricVersion])}`;
     const first = firstFile.get(key);
     if (first !== undefined) {
-      files[index] = { name: file.name, status: "skipped", message: `This has the same time as ${first}, so it was left out.` };
+      const same = item.kind === "snapshot" ? "the same time" : "the same time and rubric";
+      files[index] = { name: file.name, status: "skipped", message: `This has ${same} as ${first}, so it was left out.` };
       continue;
     }
     firstFile.set(key, file.name);
     if (item.kind === "snapshot") snapshots.set(item.takenAt, item);
-    else grades.set(item.generatedAt, item);
+    else grades.set(key, item);
   }
 
-  // ISO times in UTC sort as text.
+  // ISO times in UTC sort as text. Grades of one time go in the order of their pack and version.
   const sortedSnapshots = [...snapshots.entries()].toSorted(([a], [b]) => a.localeCompare(b)).map(([, snapshot]) => snapshot);
-  const sortedGrades = [...grades.entries()].toSorted(([a], [b]) => a.localeCompare(b)).map(([, grade]) => grade);
+  const sortedGrades = [...grades.values()].toSorted(
+    (a, b) =>
+      a.generatedAt.localeCompare(b.generatedAt) ||
+      (a.rubricPack ?? "").localeCompare(b.rubricPack ?? "") ||
+      (a.rubricVersion ?? "").localeCompare(b.rubricVersion ?? ""),
+  );
   return { ok: true, model: modelOf(sortedSnapshots, sortedGrades), files };
 }
 

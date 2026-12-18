@@ -83,7 +83,7 @@ test("a file the page cannot use gets a plain message", async ({ page }) => {
     [
       "other.json",
       "Not read",
-      "This is not a file this page knows. It reads cja_auto_sdr JSON output, aa_auto_sdr snapshots and sdr-grader JSON output.",
+      "This is not a file this page knows. It reads cja_auto_sdr JSON output, aa_auto_sdr snapshots or JSON output, and sdr-grader JSON output.",
     ],
     ["broken.json", "Not read", "This looks like an aa_auto_sdr snapshot, but components.segments is not a list."],
     ["empty.json", "Not read", "This file is empty."],

@@ -4,8 +4,8 @@
  */
 import { isRecord, own } from "./fields.ts";
 
-/** The three kinds the page reads, and two kinds the same tools write that it does not read. */
-export type DetectedKind = "cja" | "aa" | "grader" | "cja-diff-snapshot" | "aa-sdr-json";
+/** The kinds the page reads, and a kind the same tools write that it does not read. */
+export type DetectedKind = "cja" | "aa" | "aa-output" | "grader" | "cja-diff-snapshot";
 
 export const AA_SCHEMA_START = "aa-sdr-snapshot/";
 
@@ -18,17 +18,19 @@ export function detectKind(data: unknown): DetectedKind | null {
   // aa_auto_sdr snapshot: schema starts with "aa-sdr-snapshot/".
   const schema = own(data, "schema");
   const aa = typeof schema === "string" && schema.startsWith(AA_SCHEMA_START);
+  // aa_auto_sdr JSON output: the same components at the top level, with a report_suite object that has an rsid.
+  const reportSuite = own(data, "report_suite");
+  const aaOutput = isRecord(reportSuite) && Object.hasOwn(reportSuite, "rsid") && has("dimensions") && has("metrics");
   // sdr-grader JSON output: schema_version, overall_pct and categories at the top level.
   const grader = has("schema_version") && has("overall_pct") && has("categories");
 
-  const matches = [cja, aa, grader].filter(Boolean).length;
+  const matches = [cja, aa, aaOutput, grader].filter(Boolean).length;
   if (matches > 1) return null;
   if (cja) return "cja";
   if (aa) return "aa";
+  if (aaOutput) return "aa-output";
   if (grader) return "grader";
 
   if (has("snapshot_version") && has("data_view_id")) return "cja-diff-snapshot";
-  const reportSuite = own(data, "report_suite");
-  if (isRecord(reportSuite) && Object.hasOwn(reportSuite, "rsid") && has("dimensions") && has("metrics")) return "aa-sdr-json";
   return null;
 }

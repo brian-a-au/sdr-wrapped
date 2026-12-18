@@ -113,7 +113,9 @@ describe("the history cards on the CJA year", () => {
         top: category.name === "Governance",
       })),
       findingsStopped: findingsStopped.length,
+      rubricPack: rubric.pack,
       rubricVersion: rubric.version,
+      packNamed: false,
     });
   });
 

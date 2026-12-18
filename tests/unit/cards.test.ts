@@ -142,6 +142,66 @@ describe("your year in numbers", () => {
   });
 });
 
+describe("files with modified dates and no created dates, as aa_auto_sdr writes them", () => {
+  // Every segment and calculated metric has a modified date and no created date.
+  const model = modelOf(
+    snapshot("2026-02-28", {
+      platform: "aa",
+      segments: [built("s1", { owner: "7001", modified: at("2025-11-03") }), built("s2", { owner: "7002", modified: at("2026-02-10") })],
+      calculatedMetrics: [built("c1", { modified: at("2026-01-20") })],
+    }),
+    snapshot("2026-05-31", {
+      platform: "aa",
+      segments: [
+        built("s1", { owner: "7001", modified: at("2026-04-02") }),
+        built("s2", { owner: "7002", modified: at("2026-02-10") }),
+        built("s3", { owner: "7001", modified: at("2026-05-12") }),
+      ],
+      calculatedMetrics: [built("c1", { modified: at("2026-01-20") })],
+    }),
+  );
+  const cards = buildCards(model, YEAR);
+
+  it("count creates and edits together, since a change cannot be told from a creation", () => {
+    expect(cards.yearInNumbers).toEqual({
+      created: null,
+      // s2 in February, c1 in January, s1 in April and s3 in May.
+      edited: 4,
+      change: { count: 1, sinceMonth: 1 },
+      snapshots: 2,
+      counted: ["segment", "calculatedMetric"],
+    });
+  });
+
+  it("still find the busiest month and the vintage award", () => {
+    expect(cards.busiestMonth?.months.slice(0, 5)).toEqual([1, 1, 0, 1, 1]);
+    expect(cards.vintage).toBeNull();
+  });
+
+  it("have no top builders, since nobody is known to have created anything", () => {
+    expect(cards.topBuilders).toBeNull();
+  });
+
+  it("count created and edited for the families that have created dates only", () => {
+    const mixed = buildCards(
+      modelOf(
+        snapshot("2026-05-31", {
+          platform: "aa",
+          segments: [
+            built("s1", { created: at("2026-03-01"), modified: at("2026-03-01") }),
+            built("s2", { created: at("2024-01-01"), modified: at("2026-04-01") }),
+          ],
+          calculatedMetrics: [built("c1", { modified: at("2026-02-01") }), built("c2", { modified: at("2026-02-02") })],
+        }),
+      ),
+      YEAR,
+    );
+    expect(mixed.yearInNumbers).toMatchObject({ created: 1, edited: 1, counted: ["segment"] });
+    // The busiest month counts every change it knows of.
+    expect(mixed.busiestMonth?.months.slice(0, 4)).toEqual([0, 2, 1, 1]);
+  });
+});
+
 describe("busiest month", () => {
   it("takes the earlier month when two are level, and looks for the quietest only up to the newest snapshot", () => {
     const cards = buildCards(

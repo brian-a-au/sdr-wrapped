@@ -201,7 +201,9 @@ describe("the words of the history cards", () => {
         { name: "Stayed", before: 70, after: 70, top: false },
       ],
       findingsStopped: 1,
+      rubricPack: "made-up",
       rubricVersion: "3.1",
+      packNamed: false,
     };
     const words = word({ ...cjaCards, glowUp: glow }, "glow-up");
     expect(words.detail).toBe("50% on May 2, 60% on May 30.");
@@ -224,6 +226,30 @@ describe("the words of the history cards", () => {
     expect(sameDay.detail).toBe("50% at the start, 60% at the end.");
     expect(sameDay.legend).toBe("White mark: the start. Bar: the end. 1 finding stopped firing.");
     expect(sameDay.footnote).toBe(`By sdr-grader's rubric, pack ${"9".repeat(16)}…. A review aid, not a certificate.`);
+
+    // With grades from more than one pack, the footnote names the pack.
+    const named = word({ ...cjaCards, glowUp: { ...glow, packNamed: true } }, "glow-up");
+    expect(named.footnote).toBe("By sdr-grader's rubric, pack made-up 3.1. A review aid, not a certificate.");
+    const long = word({ ...cjaCards, glowUp: { ...glow, packNamed: true, rubricPack: "p".repeat(120) } }, "glow-up");
+    expect(long.footnote).toBe(`By sdr-grader's rubric, pack ${"p".repeat(24)}… 3.1. A review aid, not a certificate.`);
+  });
+});
+
+describe("the words for files with no created dates", () => {
+  const counts = { created: null, edited: 4, change: null, snapshots: 2, counted: ["segment", "calculatedMetric"] } as const;
+  const cards: Cards = { ...aaCards, yearInNumbers: { ...counts, counted: [...counts.counted] } };
+
+  it("say creates and edits are counted together, and why", () => {
+    const words = word(cards, "year-in-numbers");
+    expect(words.rows).toEqual([{ big: "4", label: "segments and calculated metrics created or edited" }]);
+    expect(words.footnote).toBe("The files give no created dates. 2 snapshots.");
+    const one = word({ ...cards, yearInNumbers: { ...counts, edited: 1, counted: ["segment"] } }, "year-in-numbers");
+    expect(one.rows[0]).toEqual({ big: "1", label: "segment created or edited" });
+  });
+
+  it("give the summary a tile for changes, not for what was created", () => {
+    const summary = summaryWords(cards, { implementationName: "Ours", sample: false });
+    expect(summary?.tiles[0]).toEqual({ label: "CHANGES", big: "4", small: "segments and calc metrics, created or edited" });
   });
 });
 

@@ -12,9 +12,9 @@ Everything committed here goes public with the repository one day, and so does t
 
 sdr-wrapped is a static web page. It turns SDR snapshots into shareable "year in review" cards about a team's year in Adobe Analytics (AA) or Customer Journey Analytics (CJA). There is no backend. Files are read in the browser tab and are gone on reload.
 
-It reads three kinds of file: cja_auto_sdr JSON output, aa_auto_sdr snapshots, and sdr-grader JSON output.
+It reads cja_auto_sdr JSON output, aa_auto_sdr snapshots and aa_auto_sdr JSON output (the same components in another shape), and sdr-grader JSON output.
 
-The work is done in phases, one branch and one pull request each. The owner reviews and merges. Phase 1 was the skeleton, the readers and the fixtures. Phase 2 added cards 1 to 6. Phase 3 draws each card as a 1080 by 1080 image, adds the summary card, and lets the person download the images as PNG files. Phase 4 adds the two cards that compare files, the family grew and the glow-up, and what the person chooses before sharing: the year, the name on the cards, builders by name, and a switch on a card that hides a component's name.
+The work is done in phases, one branch and one pull request each. The owner reviews and merges. Phase 1 was the skeleton, the readers and the fixtures. Phase 2 added cards 1 to 6. Phase 3 draws each card as a 1080 by 1080 image, adds the summary card, and lets the person download the images as PNG files. Phase 4 adds the two cards that compare files, the family grew and the glow-up, and what the person chooses before sharing: the year, the name on the cards, builders by name, and a switch on a card that hides a component's name. Phase 5 tried the page on real files on the owner's computer, kept outside the repository, and fixed what they showed.
 
 The plan of record and the mockup are in `docs/plans/` on the owner's computer. That folder is git-ignored on purpose. Follow the plan. If part of it looks wrong, say why before you change course.
 
@@ -47,7 +47,7 @@ Run `npm run check:all` before each push. The pre-push hook (`.githooks/pre-push
 
 ## Layout
 
-- `src/read/`: the readers. `read-file.ts` turns the text of one file into a snapshot, a grade or a plain message. `detect.ts` tells the kind from the shape. `cja.ts`, `aa.ts` and `grader.ts` read one kind each. `fields.ts` checks one field at a time. `build-model.ts` puts the readings into one model and stops a mixed set. `model.ts` has the types. `limits.ts` has every limit.
+- `src/read/`: the readers. `read-file.ts` turns the text of one file into a snapshot, a grade or a plain message. `detect.ts` tells the kind from the shape. `cja.ts`, `aa.ts` and `grader.ts` read one tool each. `aa.ts` reads both shapes that aa_auto_sdr writes. `fields.ts` checks one field at a time. `build-model.ts` puts the readings into one model and stops a mixed set. `model.ts` has the types. `limits.ts` has every limit.
 - `src/page/`: the page. `describe.ts` makes the words (no DOM, unit-tested). `view.ts` draws them. `cards-view.ts` draws the card images, holds what the person chose for them, and saves them as PNG files. `dropped.ts` walks dropped folders. `sample.ts` fetches the CJA sample or the AA sample.
 - `src/cards/`: the cards, one file each, as pure functions with no DOM. `year-view.ts` works out what the model says about one year: which snapshot the cards read, and what was created and edited. `index.ts` builds every card, and a card whose input is missing is null. `naming-rules.ts` has the rules and thresholds of the naming style card in one table. `text.ts` makes the words of each card and of the summary, in the parts an image is drawn from.
 - `src/render/`: the card images. `scenes.ts` lays out each card as a scene: a list of shapes and lines of text, each at its place. `layout.ts` wraps text and stacks blocks. `svg.ts` draws a scene as SVG for the page, and `canvas.ts` draws the same scene on a canvas for the PNG. `zip.ts` puts the PNG files in one archive. `scene.ts` has the types, the colors and the fonts.
@@ -71,17 +71,19 @@ Run `npm run check:all` before each push. The pre-push hook (`.githooks/pre-push
 - **A card is a pure function of the model and the year.** The same files give the same card every time, so break a tie by name. A card with no input is null, and the page leaves it out.
 - **Celebrate, never shame.** Say what a number counts. Never call a component unused: the files cannot show that.
 - **Only segments and calculated metrics carry dates**, and in AA files only segments do. The words of a card name the families it counted.
+- **A family with no created dates cannot tell a creation from an edit.** aa_auto_sdr files often give only modified dates. Your year in numbers then shows one number, "created or edited", and says the files give no created dates.
 - **An empty list is not a count of zero.** A file can be made without segments, calculated metrics or derived fields. Compare two snapshots only when both have the family.
 - **A component name goes on the vintage, most complex and family grew cards only**, and each of them has a switch that hides it (`CARDS_WITH_NAMES`). The examples on the naming style card are made up.
 - **The family grew compares the first and the last snapshot of the year by ID**, with the family as part of the key.
 - **The glow-up compares two grades only when their rubric pack and version match**, and only shows a rise. It says "by sdr-grader's rubric" and names the pack version. A finding's ID never goes on a card.
+- **One snapshot can have grades from more than one rubric pack.** The model keeps one grade for each pack and version at each time. The glow-up takes the pack with the latest grade, the first by name when two are level, and names the pack when there is more than one.
 - **Change a naming label's threshold in `NAMING_RULES`**, and keep a unit test for each label.
 
 ### Card images
 
 - **One scene, drawn twice.** The SVG on the page and the PNG file come from the same list of shapes and text, so the download is the image that was shown. Change a card's look in `scenes.ts`, never in `svg.ts` or `canvas.ts`.
 - **A scene chooses no word and works out no number.** It takes the words from `src/cards/text.ts` as they are.
-- **Text never leaves the image.** Text that is too long is made smaller, then cut with three dots. A unit test checks every scene with very long words, and a browser test checks the sample with the real fonts.
+- **Text never leaves the image.** Text that is too long is made smaller, then cut with three dots. Each text item carries the width the layout measured, and the SVG sets `textLength` to it, so no browser draws a line wider than the PNG has it. A unit test checks every scene with very long words, and a browser test checks the sample with the real fonts against each card's margin.
 - **All text has a contrast of 4.5 to 1 or more.** A unit test checks every text against the color under it.
 - **The PNG is drawn on a canvas from the scene.** The page loads no image for it, so the Content Security Policy needs no `blob:` or `data:` source. Keep it that way.
 - **A file name holds the year and the card**, and nothing from the files.
