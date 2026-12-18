@@ -1,0 +1,56 @@
+# Version 1 of the Dependabot standard in brian-a-au/bau-claude-skills.
+# Dependabot opens one pull request each week for the minor and patch updates of
+# each group. A major update gets its own pull request. The owner merges every
+# update: this repository has no auto-merge workflow, because the review script
+# of the standard reads PyPI and does not cover npm.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 4
+    groups:
+      # A package goes into the first group that matches it, so this group stays first.
+      # These tools check the code and never touch the built page. Exact names, no wildcard.
+      dev-minor-and-patch:
+        patterns:
+          - "@playwright/test"
+          - "@types/node"
+          - knip
+          - oxfmt
+          - oxlint
+          - oxlint-tsgolint
+          - typescript
+          - vitest
+        update-types:
+          - minor
+          - patch
+      # Everything else, e.g., vite, which makes the files that are published.
+      runtime-minor-and-patch:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+    commit-message:
+      prefix: build
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: wednesday
+    cooldown:
+      default-days: 7
+    groups:
+      actions-minor-and-patch:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+    commit-message:
+      prefix: ci
