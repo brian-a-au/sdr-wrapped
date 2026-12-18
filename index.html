@@ -66,6 +66,20 @@
         <div id="chips" class="chips"></div>
         <p id="problem" class="problem" role="alert" hidden></p>
         <div id="cards" class="cards" hidden>
+          <div class="controls">
+            <div class="control">
+              <label for="year-select">Year</label>
+              <select id="year-select" class="field"></select>
+            </div>
+            <div class="control">
+              <label for="card-name">Name on the cards</label>
+              <input type="text" id="card-name" class="field field-text" maxlength="60" autocomplete="off" spellcheck="false" />
+            </div>
+            <button type="button" id="names-switch" class="switch" aria-pressed="false" hidden>
+              <span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
+              <span id="names-label">Names hidden</span>
+            </button>
+          </div>
           <div class="cards-head">
             <h2 id="cards-title">Your cards</h2>
             <button type="button" id="download-all" class="button button-solid">Download all as PNG</button>

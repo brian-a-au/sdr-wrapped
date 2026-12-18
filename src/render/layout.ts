@@ -4,7 +4,7 @@
  *
  * A block knows its size, and draws its items once it is told where it goes.
  */
-import { type Font, FONT_METRICS, type Item, type Measure, type Radii, round, roundedRect } from "./scene.ts";
+import { capsule, type Font, FONT_METRICS, type Item, type Measure, type Radii, round, roundedRect } from "./scene.ts";
 
 export interface Block {
   width: number;
@@ -175,6 +175,46 @@ export function shape(width: number, height: number, style: ShapeStyle): Block {
         fill: style.fill ?? null,
         stroke: style.stroke ?? null,
         strokeWidth: style.stroke === undefined ? 0 : (style.strokeWidth ?? 0),
+      },
+    ],
+  };
+}
+
+/** The mockup's arrow, in a box of 110 by 60: a line with a head, drawn with a round pen of 7. */
+const ARROW = {
+  width: 110,
+  height: 60,
+  pen: 7,
+  lines: [
+    [6, 30, 98, 30],
+    [74, 8, 98, 30],
+    [74, 52, 98, 30],
+  ],
+} as const;
+
+/** An arrow that points right, as wide as given and in the mockup's proportions. */
+export function arrow(width: number, fill: string): Block {
+  const scale = width / ARROW.width;
+  const height = ARROW.height * scale;
+  return {
+    width,
+    height,
+    baseline: height,
+    draw: (x, y) => [
+      {
+        kind: "shape",
+        d: ARROW.lines
+          .map(([fromX, fromY, toX, toY]) =>
+            capsule(x + fromX * scale, y + fromY * scale, x + toX * scale, y + toY * scale, ARROW.pen * scale),
+          )
+          .join(" "),
+        x: round(x),
+        y: round(y),
+        width: round(width),
+        height: round(height),
+        fill,
+        stroke: null,
+        strokeWidth: 0,
       },
     ],
   };

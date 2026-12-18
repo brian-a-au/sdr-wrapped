@@ -31,6 +31,10 @@ export const COLORS = {
   bar: "#C9C3B4",
   /** A plain chip on paper. */
   chip: "#E6E1D4",
+  /** The earlier of two grades on ink: it steps back for the later one. */
+  mutedOnInk: "#8A93A6",
+  /** A bar on ink that is not the one that leads. */
+  barOnInk: "#E4E0D6",
   /** An empty track on lime: ink at 15%. */
   trackOnLime: "rgba(18,24,38,0.15)",
 } as const;
@@ -125,5 +129,20 @@ export function roundedRect(x: number, y: number, width: number, height: number,
     ` L${right} ${round(bottom - fitted(bottomRight))}${corner(fitted(bottomRight), right - fitted(bottomRight), bottom)}` +
     ` L${round(left + fitted(bottomLeft))} ${bottom}${corner(fitted(bottomLeft), left, bottom - fitted(bottomLeft))}` +
     ` L${left} ${round(top + fitted(topLeft))}${corner(fitted(topLeft), left + fitted(topLeft), top)} Z`
+  );
+}
+
+/** A line with round ends, as a filled SVG path: the shape a stroke of this thickness would leave. */
+export function capsule(fromX: number, fromY: number, toX: number, toY: number, thickness: number): string {
+  const length = Math.hypot(toX - fromX, toY - fromY) || 1;
+  const radius = round(thickness / 2);
+  // A step of half the thickness, at a right angle to the line.
+  const sideX = (-(toY - fromY) / length) * (thickness / 2);
+  const sideY = ((toX - fromX) / length) * (thickness / 2);
+  const point = (x: number, y: number) => `${round(x)} ${round(y)}`;
+  return (
+    `M${point(fromX + sideX, fromY + sideY)} L${point(toX + sideX, toY + sideY)}` +
+    ` A${radius} ${radius} 0 0 0 ${point(toX - sideX, toY - sideY)}` +
+    ` L${point(fromX - sideX, fromY - sideY)} A${radius} ${radius} 0 0 0 ${point(fromX + sideX, fromY + sideY)} Z`
   );
 }
