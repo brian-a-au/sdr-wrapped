@@ -60,7 +60,14 @@ function draw(pen: CanvasRenderingContext2D, scene: Scene): void {
       pen.fillText(item.text, item.x, item.y);
       continue;
     }
-    // Wide-set text is drawn letter by letter. Not every browser can space letters on a canvas.
+    if (typeof pen.letterSpacing === "string") {
+      // The browser spaces the letters, as it does for the SVG, so joined and right-to-left scripts stay whole.
+      pen.letterSpacing = `${item.spacing}px`;
+      pen.fillText(item.text, item.x, item.y);
+      pen.letterSpacing = "0px";
+      continue;
+    }
+    // An older browser cannot space letters on a canvas, so the text is drawn letter by letter.
     let x = item.x;
     for (const letter of letters(item.text)) {
       pen.fillText(letter, x, item.y);

@@ -50,10 +50,12 @@ async function add(getSources: () => Promise<FileSource[]>, sample = false): Pro
       showStatus("No files were found in what you dropped.");
       return;
     }
-    // A sample takes the place of what was loaded. Files that are added to a sample make it the person's own data.
+    // A sample takes the place of what was loaded. A file of the person's own that is read on top of it makes the data theirs.
     if (sample) held = [];
-    onlySample = sample;
-    held = [...held, ...(await readSources(sources, held.length))];
+    const added = await readSources(sources, held.length);
+    if (sample) onlySample = true;
+    else if (added.some((file) => file.status === "read")) onlySample = false;
+    held = [...held, ...added];
     const loaded = buildModel(held);
     await fonts;
     showLoaded(loaded, onlySample);

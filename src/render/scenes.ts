@@ -88,9 +88,15 @@ function card(measure: Measure, key: string, theme: Theme, context: SceneContext
   return scene(key, theme, PAD, [header(measure, theme, context), ...groups, footer(measure, theme, footnote, CREDIT, WIDTH)]);
 }
 
+/** The least space between the groups of a card, top to bottom. */
+const GROUP_GAP = 24;
+/** The sizes of a label beside a big number, largest first. */
+const ROW_LABEL_SIZES = [34, 30, 26, 22] as const;
+
 function yearInNumbers(measure: Measure, words: YearInNumbersWords, context: SceneContext): Scene {
   const theme = INK;
-  const rows = words.rows.map((line) => {
+  const title = text(measure, words.title, { font: heading(72), fill: theme.text, maxWidth: WIDTH, lineHeight: 1 });
+  const numbers = words.rows.map((line) => {
     const big = fit(measure, line.big, {
       font: heading(0),
       sizes: [150, 120, 96, 72],
@@ -100,12 +106,33 @@ function yearInNumbers(measure: Measure, words: YearInNumbersWords, context: Sce
       lineHeight: 0.95,
     });
     // The numbers share a column, so the labels start in one line.
-    const number = within(big, Math.max(350, big.width), big.height);
-    const label = text(measure, line.label, { font: body(34), fill: theme.text, maxWidth: WIDTH - number.width - 28, maxLines: 3 });
-    return column([shape(WIDTH, 2, { fill: COLORS.ruleOnInk }), row([number, label], 28)], 20);
+    return within(big, Math.max(350, big.width), big.height);
   });
-  const title = text(measure, words.title, { font: heading(72), fill: theme.text, maxWidth: WIDTH, lineHeight: 1 });
-  return card(measure, words.key, theme, context, words.footnote, [column([title, column(rows, 20)], 36)]);
+  const rowsAt = (size: number) =>
+    column(
+      [
+        title,
+        column(
+          words.rows.map((line, index) => {
+            const number = numbers[index] ?? shape(350, 0, {});
+            const label = text(measure, line.label, {
+              font: body(size),
+              fill: theme.text,
+              maxWidth: WIDTH - number.width - 28,
+              maxLines: 3,
+            });
+            return column([shape(WIDTH, 2, { fill: COLORS.ruleOnInk }), row([number, label], 28)], 20);
+          }),
+          20,
+        ),
+      ],
+      36,
+    );
+  // Labels of three lines make tall rows. They get smaller until the rows leave room for the top and the bottom line.
+  const room =
+    SIZE - 2 * PAD - header(measure, theme, context).height - footer(measure, theme, words.footnote, CREDIT, WIDTH).height - 2 * GROUP_GAP;
+  const size = ROW_LABEL_SIZES.find((candidate) => rowsAt(candidate).height <= room) ?? ROW_LABEL_SIZES.at(-1) ?? 22;
+  return card(measure, words.key, theme, context, words.footnote, [rowsAt(size)]);
 }
 
 const COMPACT = new Intl.NumberFormat("en-US", { notation: "compact", maximumSignificantDigits: 3 });
@@ -120,6 +147,7 @@ const CHART_HEIGHT = 330;
 const BAR_HEIGHT = 230;
 const BAR_GAP = 14;
 const BAR_LABEL_GAP = 10;
+const MIN_BAR = 4;
 
 /** One bar for each month, its count above it and the month's letter below it. */
 function chart(measure: Measure, words: BusiestMonthWords): Block {
@@ -146,8 +174,10 @@ function chart(measure: Measure, words: BusiestMonthWords): Block {
           maxLines: 1,
         });
         values.push(within(value, barWidth, value.height, "center"));
+        // Any count above zero gets a bar that can be seen, however small it is beside the busiest month.
+        const height = bar.value > 0 ? Math.max(MIN_BAR, Math.round((bar.value / most) * BAR_HEIGHT)) : 0;
         bars.push(
-          shape(barWidth, Math.round((bar.value / most) * BAR_HEIGHT), {
+          shape(barWidth, height, {
             fill: bar.top ? COLORS.coral : COLORS.bar,
             radii: [10, 10, 0, 0],
           }),
@@ -391,7 +421,7 @@ function tile(measure: Measure, words: SummaryWords["tiles"][number], colors: Ti
   const small = text(measure, words.small, { font: body(22), fill: colors.sub, maxWidth, maxLines: 2 });
   const bigStyle = { font: { family: "heading", weight: 700 }, fill: colors.big, maxWidth, lineHeight: 1 } as const;
   // On one line when that leaves the text large enough, else on two.
-  const oneLine = words.big.split(/\s+/).length < 3 && textWidth(measure, words.big, heading(TILE_ONE_LINE.at(-1) ?? 0)) <= maxWidth;
+  const oneLine = textWidth(measure, words.big, heading(TILE_ONE_LINE.at(-1) ?? 0)) <= maxWidth;
   const big = oneLine
     ? fit(measure, words.big, { ...bigStyle, sizes: TILE_ONE_LINE, maxLines: 1 })
     : fit(measure, words.big, { ...bigStyle, sizes: TILE_TWO_LINES, maxLines: 2, maxHeight: room - label.height - small.height - 2 * 8 });
@@ -433,6 +463,8 @@ function summary(measure: Measure, words: SummaryWords): Scene {
     [
       text(measure, words.eyebrow, { font: body(26, 600), fill: theme.sub, maxWidth: SUMMARY_WIDTH, maxLines: 1, spacing: 0.08 }),
       fit(measure, words.title, {
+        // The year stays when a long name is cut.
+        tail: `, ${words.year}`,
         font: heading(0),
         sizes: [104, 88, 72, 60],
         fill: theme.text,

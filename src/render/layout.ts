@@ -39,12 +39,18 @@ export function wrap(measure: Measure, content: string, font: Font, maxWidth: nu
       continue;
     }
     if (line !== "") lines.push(line);
+    // A word wider than the line is cut into pieces. The most letters that fit are found by halving.
     let rest = letters(word);
     while (rest.length > 1 && !fits(rest.join(""))) {
-      let count = rest.length - 1;
-      while (count > 1 && !fits(rest.slice(0, count).join(""))) count -= 1;
-      lines.push(rest.slice(0, count).join(""));
-      rest = rest.slice(count);
+      let fitting = 1;
+      let tooMany = rest.length;
+      while (tooMany - fitting > 1) {
+        const middle = Math.floor((fitting + tooMany) / 2);
+        if (fits(rest.slice(0, middle).join(""))) fitting = middle;
+        else tooMany = middle;
+      }
+      lines.push(rest.slice(0, fitting).join(""));
+      rest = rest.slice(fitting);
     }
     line = rest.join("");
   }
@@ -52,13 +58,22 @@ export function wrap(measure: Measure, content: string, font: Font, maxWidth: nu
   return lines;
 }
 
-/** Keeps the first lines, and ends the last one kept with three dots when lines were left out. */
-function clampLines(measure: Measure, lines: string[], maxLines: number, font: Font, maxWidth: number, spacing: number): string[] {
-  if (lines.length <= maxLines) return lines;
-  const kept = lines.slice(0, maxLines);
+/**
+ * Keeps the first lines, and ends the last one kept with three dots when lines were left out.
+ * A tail, e.g., ", 2026", is put back after the dots, so cutting a name never loses the year.
+ */
+function clampLines(
+  measure: Measure,
+  lines: string[],
+  style: { maxLines: number; font: Font; maxWidth: number; spacing: number; tail: string },
+): string[] {
+  if (lines.length <= style.maxLines) return lines;
+  const kept = lines.slice(0, style.maxLines);
+  const end = `${ELLIPSIS}${style.tail}`;
   let last = letters(kept.pop() ?? "");
-  while (last.length > 0 && textWidth(measure, `${last.join("")}${ELLIPSIS}`, font, spacing) > maxWidth) last = last.slice(0, -1);
-  return [...kept, `${last.join("").trimEnd()}${ELLIPSIS}`];
+  while (last.length > 0 && textWidth(measure, `${last.join("").trimEnd()}${end}`, style.font, style.spacing) > style.maxWidth)
+    last = last.slice(0, -1);
+  return [...kept, `${last.join("").trimEnd()}${end}`];
 }
 
 export interface TextStyle {
@@ -70,6 +85,8 @@ export interface TextStyle {
   maxLines?: number;
   /** Extra space between letters, as a share of the font size. */
   spacing?: number;
+  /** Text that follows the content and stays when the content is cut, e.g., ", 2026". */
+  tail?: string;
 }
 
 const LINE_HEIGHT = 1.2;
@@ -78,14 +95,14 @@ const LINE_HEIGHT = 1.2;
 export function text(measure: Measure, content: string, style: TextStyle): Block {
   const { font, fill, maxWidth } = style;
   const spacing = (style.spacing ?? 0) * font.size;
-  const lines = clampLines(
-    measure,
-    wrap(measure, content, font, maxWidth, spacing),
-    style.maxLines ?? Number.POSITIVE_INFINITY,
+  const tail = style.tail ?? "";
+  const lines = clampLines(measure, wrap(measure, `${content}${tail}`, font, maxWidth, spacing), {
+    maxLines: style.maxLines ?? Number.POSITIVE_INFINITY,
     font,
     maxWidth,
     spacing,
-  );
+    tail,
+  });
   const lineHeight = (style.lineHeight ?? LINE_HEIGHT) * font.size;
   // The font's own height is centered in the line, as a browser does it.
   const { ascent, descent } = FONT_METRICS[font.family];
@@ -121,11 +138,12 @@ export interface FitStyle extends Omit<TextStyle, "font"> {
 
 export function fit(measure: Measure, content: string, style: FitStyle): Block {
   const spacing = style.spacing ?? 0;
-  const words = content.split(/\s+/).filter((part) => part !== "");
+  const full = `${content}${style.tail ?? ""}`;
+  const words = full.split(/\s+/).filter((part) => part !== "");
   for (const size of style.sizes) {
     const font = { ...style.font, size };
     const whole = words.every((word) => textWidth(measure, word, font, spacing * size) <= style.maxWidth);
-    const lines = wrap(measure, content, font, style.maxWidth, spacing * size).length;
+    const lines = wrap(measure, full, font, style.maxWidth, spacing * size).length;
     const low = lines * (style.lineHeight ?? LINE_HEIGHT) * size <= (style.maxHeight ?? Number.POSITIVE_INFINITY);
     if (whole && low && lines <= (style.maxLines ?? Number.POSITIVE_INFINITY)) return text(measure, content, { ...style, font });
   }

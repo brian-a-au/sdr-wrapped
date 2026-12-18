@@ -82,7 +82,8 @@ describe("the words of the summary", () => {
       key: "summary",
       name: "Summary",
       eyebrow: "SDR WRAPPED",
-      title: `${cja.implementation.name}, ${YEAR}`,
+      title: cja.implementation.name,
+      year: String(YEAR),
       tiles: [
         { label: "CREATED", big: String(cja.built.created), small: "segments and calc metrics" },
         { label: "BUSIEST MONTH", big: cja.built.busiestMonth.name, small: `${cja.built.busiestMonth.count} creates and edits` },

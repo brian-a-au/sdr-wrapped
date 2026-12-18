@@ -1,7 +1,7 @@
 /** The card images: drawn as SVG on the page, and downloaded as PNG files. */
 import { readFile } from "node:fs/promises";
 import type { Download, Page } from "@playwright/test";
-import { expected } from "./helpers/files.ts";
+import { chooseFiles, expected, fixtureText } from "./helpers/files.ts";
 import { isPng, readPng, readZip } from "./helpers/png.ts";
 import { expect, test } from "./helpers/test.ts";
 
@@ -101,8 +101,60 @@ test("the images carry the words of the cards", async ({ page }) => {
   );
 });
 
-test("the images are drawn with the page's own fonts", async ({ page }) => {
+test("the summary says it is sample data until a file of the person's own is read", async ({ page }) => {
   await loadSample(page, "CJA", 7);
+  expect(await drawn(page, "Summary")).toContain("Sample data.");
+
+  // A file the page cannot read changes nothing about where the data came from.
+  await chooseFiles(page, [{ name: "notes.txt", text: "not a snapshot" }]);
+  await expect(page.locator("#files .file")).toHaveCount(cja.snapshots + cja.grades.files + 1);
+  expect(await drawn(page, "Summary")).toContain("Sample data.");
+
+  // One more snapshot of the same data view, taken two days later: now it is not only the sample.
+  const own = JSON.parse(fixtureText("cja", "cja-sdr-2026-12.json")) as { metadata: Record<string, string> };
+  own.metadata["Generated Date & timestamp and timezone"] = "2026-12-30 06:00:00 PST";
+  await chooseFiles(page, [{ name: "mine.json", text: JSON.stringify(own) }]);
+  await expect(page.locator("#files .file")).toHaveCount(cja.snapshots + cja.grades.files + 2);
+  expect(await drawn(page, "Summary")).toContain(`From ${cja.snapshots + 1} snapshots.`);
+  expect(await drawn(page, "Summary")).not.toContain("Sample data.");
+
+  // The sample button brings the mark back.
+  await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
+  await expect(page.locator("#files .file")).toHaveCount(cja.snapshots + cja.grades.files);
+  expect(await drawn(page, "Summary")).toContain("Sample data.");
+});
+
+test("the images are drawn with the page's own fonts", async ({ page }) => {
+  // The font files come late, so a layout that did not wait for them would be measured with another font.
+  await page.route("**/*.woff2", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.continue();
+  });
+  // The click comes before the fonts do: the page is not waited for beyond its markup.
+  await page.goto("./", { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
+  await expect(page.locator("#card-list article svg")).toHaveCount(7);
+  await page.evaluate(() => document.fonts.ready);
+  // Both font files were fetched and are in use.
+  const loaded = await page.evaluate(() => [
+    ...new Set([...document.fonts].filter((face) => face.status === "loaded").map((face) => face.family.replaceAll('"', ""))),
+  ]);
+  expect(loaded.toSorted((a, b) => a.localeCompare(b))).toEqual(["Inter", "Space Grotesk"]);
+  // The layout was measured with them: measured again now, the name in the top right corner ends at the margin.
+  // A layout that ran before the fonts were ready would have used the width of another font.
+  const ends = await page.locator("#card-list article svg").evaluateAll((images) => {
+    const pen = document.createElement("canvas").getContext("2d");
+    if (!pen) return [];
+    pen.font = "600 26px Inter";
+    return images.slice(0, 6).map((image) => {
+      const name = image.querySelectorAll("text")[1];
+      const content = name?.textContent ?? "";
+      const spacing = Number(name?.getAttribute("letter-spacing")) * (content.length - 1);
+      return Number(name?.getAttribute("x")) + pen.measureText(content).width + spacing;
+    });
+  });
+  expect(ends).toHaveLength(6);
+  for (const end of ends) expect(Math.abs(end - (1080 - 88))).toBeLessThan(0.5);
   expect(
     await page.evaluate(() => ['700 72px "Space Grotesk"', "400 34px Inter", "600 26px Inter"].map((font) => document.fonts.check(font))),
   ).toEqual([true, true, true]);

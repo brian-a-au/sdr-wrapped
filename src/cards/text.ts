@@ -87,7 +87,9 @@ export type CardWords = YearInNumbersWords | BusiestMonthWords | TopBuildersWord
 /** The summary: one tile for each of up to six cards, on one image. */
 export interface SummaryWords extends Common<"summary"> {
   eyebrow: string;
+  /** The name of the implementation. The image shows it with the year after it. */
   title: string;
+  year: string;
   tiles: Array<{ label: string; big: string; small: string }>;
   /** Where the image came from, with the page's address. */
   credit: string;
@@ -379,7 +381,8 @@ export function summaryWords(cards: Cards, options: SummaryOptions): SummaryWord
     key: "summary",
     name: "Summary",
     eyebrow: "SDR WRAPPED",
-    title: `${options.implementationName}, ${cards.year}`,
+    title: options.implementationName,
+    year: String(cards.year),
     tiles: tiles.slice(0, MOST_TILES),
     footnote: options.sample ? "Sample data." : from,
     credit: `${CREDIT} · ${PAGE_ADDRESS}`,
@@ -425,7 +428,7 @@ export function linesOf(words: CardWords | SummaryWords): string[] {
       ];
     case "summary":
     default:
-      return [words.title, ...words.tiles.map((tile) => `${tile.label}: ${tile.big}, ${tile.small}`)];
+      return [`${words.title}, ${words.year}`, ...words.tiles.map((tile) => `${tile.label}: ${tile.big}, ${tile.small}`)];
   }
 }
 

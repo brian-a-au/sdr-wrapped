@@ -90,7 +90,8 @@ function groundOf(scene: Scene, item: TextItem): string {
 
 /** Everything a scene must hold to, whatever is on it. */
 function checkScene(scene: Scene): void {
-  const edge = 79;
+  // The summary has a padding of 80, and the cards one of 88.
+  const edge = scene.key === "summary" ? 79 : 87;
   for (const item of texts(scene)) {
     const box = boxOf(item);
     expect(item.text.trim(), "no empty text").not.toBe("");
@@ -139,7 +140,7 @@ describe("the scenes of the CJA year", () => {
       expect(words(scene)).toContain(cja.implementation.name.toUpperCase());
       expect(words(scene)).toContain("Made with sdr-wrapped");
     }
-    expect(words(cjaScenes[6]!)).toContain(`${cja.implementation.name}, ${YEAR}`);
+    expect(words(cjaScenes[6]!).replaceAll(/\s+/g, " ")).toContain(`${cja.implementation.name}, ${YEAR}`);
     expect(words(cjaScenes[6]!)).toContain("Made with sdr-wrapped · brian-a-au.github.io/sdr-wrapped");
   });
 
@@ -233,6 +234,18 @@ describe("scenes with words that are hard to fit", () => {
         { big: "1,234,567", label: "segments and calculated metrics created" },
         { big: "2,345,678", label: "edits to the ones you already had" },
         { big: "+3,456,789", label: "more segments and calculated metrics than in September" },
+      ],
+      footnote: "Created and edited count segments only. From a later snapshot.",
+    },
+    {
+      key: "year-in-numbers",
+      name: "Your year in numbers",
+      title: "Your year in numbers",
+      // Short numbers at full size, each with a label of three lines: the tallest rows.
+      rows: [
+        { big: "7", label: "segments and calculated metrics created by the people of this team in all" },
+        { big: "8", label: "edits to the ones you already had before this year began, all of them" },
+        { big: "+9", label: "more segments and calculated metrics than there were back in September" },
       ],
       footnote: "Created and edited count segments only. From a later snapshot.",
     },
@@ -354,7 +367,8 @@ describe("scenes with words that are hard to fit", () => {
       key: "summary",
       name: "Summary",
       eyebrow: "SDR WRAPPED",
-      title: `${sentence}, 2026`,
+      title: sentence,
+      year: "2026",
       tiles: [
         { label: "CREATED", big: "1,234,567", small: "segments and calc metrics" },
         { label: "BUSIEST MONTH", big: "September", small: "1,234,567 creates and edits" },
@@ -375,16 +389,48 @@ describe("scenes with words that are hard to fit", () => {
   });
 
   it("cut a long name short with three dots, and never drop it", () => {
-    const vintage = words(cardScene(hard[3]!, { year: YEAR, implementation: long }, measure));
+    const vintage = words(cardScene(hard[4]!, { year: YEAR, implementation: long }, measure));
     expect(vintage).toContain("Supercali");
     expect(vintage).toContain("…");
+  });
+
+  it("keep the year on the summary when the name is cut", () => {
+    for (const title of [long, sentence]) {
+      const summary = { ...(hard.at(-1) as SummaryWords), title };
+      const drawn = words(cardScene(summary, { year: YEAR, implementation: "Ours" }, measure));
+      expect(drawn).toContain("…, 2026");
+    }
+  });
+
+  it("put a short score on one line of its tile, also a score of 100", () => {
+    const summary = hard.at(-1) as SummaryWords;
+    const scene = cardScene({ ...summary, title: "Ours" }, { year: YEAR, implementation: "Ours" }, measure);
+    expect(texts(scene).map((item) => item.text)).toContain("100 / 100");
+  });
+
+  it("draw a bar for every month that has a count, however small beside the busiest", () => {
+    const bars = Array.from({ length: 12 }, (_, month) => ({
+      letter: "JFMAMJJASOND".charAt(month),
+      short: "",
+      value: [5000, 0][month - 3] ?? 1,
+      top: month === 3,
+    }));
+    const scene = cardScene(
+      { ...(hard[2] as CardWords & { key: "busiest-month" }), bars },
+      { year: YEAR, implementation: "Ours" },
+      measure,
+    );
+    const drawn = shapes(scene).filter((shape) => shape.fill === COLORS.coral || shape.fill === COLORS.bar);
+    expect(drawn).toHaveLength(11);
+    expect(Math.min(...drawn.map((bar) => bar.height))).toBeGreaterThanOrEqual(4);
+    checkScene(scene);
   });
 
   it("lay out the summary with any number of tiles", () => {
     const summary = hard.at(-1) as SummaryWords;
     for (let count = 1; count <= 6; count += 1) {
       const scene = cardScene(
-        { ...summary, title: "Ours, 2026", tiles: summary.tiles.slice(0, count) },
+        { ...summary, title: "Ours", tiles: summary.tiles.slice(0, count) },
         { year: YEAR, implementation: "Ours" },
         measure,
       );
@@ -394,13 +440,13 @@ describe("scenes with words that are hard to fit", () => {
   });
 
   it("draw no bar for a month with nothing, and a full track for a full score", () => {
-    const busiest = cardScene(hard[1]!, { year: YEAR, implementation: "Ours" }, measure);
+    const busiest = cardScene(hard[2]!, { year: YEAR, implementation: "Ours" }, measure);
     expect(shapes(busiest).filter((shape) => shape.fill === COLORS.coral || shape.fill === COLORS.bar)).toHaveLength(11);
-    const complex = shapes(cardScene(hard[6]!, { year: YEAR, implementation: "Ours" }, measure)).filter(
+    const complex = shapes(cardScene(hard[7]!, { year: YEAR, implementation: "Ours" }, measure)).filter(
       (shape) => shape.fill === COLORS.coral,
     );
     expect(complex.map((shape) => shape.width)).toEqual([904]);
-    const none = shapes(cardScene(hard[7]!, { year: YEAR, implementation: "Ours" }, measure)).filter(
+    const none = shapes(cardScene(hard[8]!, { year: YEAR, implementation: "Ours" }, measure)).filter(
       (shape) => shape.fill === COLORS.coral,
     );
     expect(none).toEqual([]);

@@ -22,6 +22,18 @@ describe("wrap", () => {
     expect(wrap(measure, "abcdefghij kl", font, 24)).toEqual(["abcd", "efgh", "ij", "kl"]);
   });
 
+  it("cuts a very long word without measuring it over and over", () => {
+    let calls = 0;
+    const counting: typeof measure = (content, face) => {
+      calls += 1;
+      return measure(content, face);
+    };
+    const lines = wrap(counting, "x".repeat(300), font, 60);
+    expect(lines).toHaveLength(30);
+    expect(lines.every((line) => line.length === 10)).toBe(true);
+    expect(calls).toBeLessThan(600);
+  });
+
   it("gives no line for no text", () => {
     expect(wrap(measure, "   ", font, 100)).toEqual([]);
   });
@@ -42,6 +54,16 @@ describe("text", () => {
     expect(lines.map((line) => line.x)).toEqual([100, 100]);
     expect((lines[1]?.y ?? 0) - (lines[0]?.y ?? 0)).toBe(20);
     for (const line of lines) expect(textWidth(measure, line.text, font)).toBeLessThanOrEqual(45);
+  });
+
+  it("keeps the tail of a cut text, e.g., the year after a long name", () => {
+    const whole = text(measure, "one two", { ...style, maxWidth: 100, maxLines: 1, tail: ", 2026" });
+    expect(texts(whole.draw(0, 0)).map((line) => line.text)).toEqual(["one two, 2026"]);
+    const cut = text(measure, "one two three four five six", { ...style, maxWidth: 80, maxLines: 2, tail: ", 2026" });
+    const lines = texts(cut.draw(0, 0)).map((line) => line.text);
+    expect(lines).toHaveLength(2);
+    expect(lines[1]?.endsWith("…, 2026")).toBe(true);
+    for (const line of lines) expect(textWidth(measure, line, font)).toBeLessThanOrEqual(80);
   });
 
   it("puts the first baseline below the top by the font's ascent", () => {
