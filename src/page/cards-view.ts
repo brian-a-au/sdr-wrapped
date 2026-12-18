@@ -26,17 +26,25 @@ interface Drawn {
 /** What the person chose for the cards on the page. */
 interface Choices {
   year: number;
+  /** True once the person picked a year. Until then the year follows the newest snapshot. */
+  yearPicked: boolean;
   /** The name on the cards. Empty means the name from the files. */
   name: string;
+  /** True once the person typed in the name field. Until then the name follows the files. */
+  nameTyped: boolean;
   showNames: boolean;
   hideNames: Set<CardKey>;
+}
+
+function noChoices(year: number): Choices {
+  return { year, yearPicked: false, name: "", nameTyped: false, showNames: false, hideNames: new Set() };
 }
 
 /** The images on the page now. */
 let drawn: Drawn[] = [];
 /** What the cards are made from, or null when there is none. */
 let shown: { model: Model; sample: boolean; onError: () => void } | null = null;
-let choices: Choices = { year: 0, name: "", showNames: false, hideNames: new Set() };
+let choices: Choices = noChoices(0);
 
 function element(id: string): HTMLElement {
   const found = document.getElementById(id);
@@ -71,9 +79,12 @@ async function savePng(image: Drawn): Promise<void> {
 
 /** Saves every image in one zip file. Returns how many there were. */
 export async function saveAll(): Promise<number> {
+  // The images and the year as they are now. A choice made while the files are drawn does not change this archive.
+  const images = drawn;
+  const { year } = choices;
   const files = [];
-  for (const image of drawn) files.push({ name: image.file, data: await sceneToPng(image.scene) });
-  save(new Uint8Array(zip(files)), "application/zip", `sdr-wrapped-${choices.year}.zip`);
+  for (const image of images) files.push({ name: image.file, data: await sceneToPng(image.scene) });
+  save(new Uint8Array(zip(files)), "application/zip", `sdr-wrapped-${year}.zip`);
   return files.length;
 }
 
@@ -180,12 +191,14 @@ export function showCards(model: Model | null, sample: boolean, onError: () => v
   // What the person chose stays while they add files of the same implementation. Another one starts with names off again.
   const same = shown !== null && model !== null && shown.model.implementation.id === model.implementation.id;
   shown = model ? { model, sample, onError } : null;
-  choices = same && model ? { ...choices, year: model.year } : { year: model?.year ?? 0, name: "", showNames: false, hideNames: new Set() };
+  if (!same) choices = noChoices(model?.year ?? 0);
 
+  // A year the person picked stays while it still has cards. Else the year is the one of the newest snapshot.
+  const years = model ? yearsWithCards(model) : [];
+  if (model && !(choices.yearPicked && years.includes(choices.year))) choices = { ...choices, year: model.year, yearPicked: false };
   const select = element("year-select");
-  const name = element("card-name");
   select.replaceChildren(
-    ...(model ? yearsWithCards(model) : []).map((year) => {
+    ...years.map((year) => {
       const option = document.createElement("option");
       option.value = String(year);
       option.textContent = String(year);
@@ -193,8 +206,11 @@ export function showCards(model: Model | null, sample: boolean, onError: () => v
     }),
   );
   if (select instanceof HTMLSelectElement) select.value = String(choices.year);
+
+  // A name the person typed stays. Else the field shows the name from the files, which a newer file can change.
+  const name = element("card-name");
   if (name instanceof HTMLInputElement) {
-    if (!same) name.value = model?.implementation.name ?? "";
+    if (!choices.nameTyped) name.value = model?.implementation.name ?? "";
     choices.name = name.value;
   }
   render();
@@ -203,12 +219,14 @@ export function showCards(model: Model | null, sample: boolean, onError: () => v
 element("year-select").addEventListener("change", (event) => {
   if (!(event.target instanceof HTMLSelectElement) || !shown) return;
   choices.year = Number(event.target.value);
+  choices.yearPicked = true;
   render();
 });
 
 element("card-name").addEventListener("input", (event) => {
   if (!(event.target instanceof HTMLInputElement) || !shown) return;
   choices.name = event.target.value;
+  choices.nameTyped = true;
   render();
 });
 

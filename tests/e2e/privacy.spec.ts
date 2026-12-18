@@ -99,6 +99,7 @@ test("each card that shows a component's name has a switch that hides it", async
   for (const name of [cja.oldest.name, cja.mostComplex.name, ...cja.fields.newest])
     await expect(page.locator("#cards")).not.toContainText(name);
   expect(await drawn(page, "The family grew")).toContain("added during the year");
+  expect(await drawn(page, "The family grew")).not.toContain("newest");
   expect(await drawn(page, "Vintage award")).toContain("SEGMENT");
 
   // One switch back off shows that card's name again, and no other.
@@ -131,6 +132,20 @@ test("the name on the cards can be changed, and an empty field gives the name fr
   expect(await drawn(page, "Summary")).toContain("<img");
   await expect(page.locator("#loaded").locator("img, script")).toHaveCount(0);
   await expect(page).toHaveTitle("sdr-wrapped");
+});
+
+test("a name field the person has not touched follows the files", async ({ page }) => {
+  await page.goto("./");
+  await chooseFiles(page, [fixture("cja", "cja-sdr-2026-11.json")]);
+  await expect(page.getByLabel("Name on the cards")).toHaveValue(cja.implementation.name);
+
+  // The December snapshot of the same data view, after somebody gave the data view a new name.
+  const renamed = JSON.parse(fixtureText("cja", "cja-sdr-2026-12.json")) as { metadata: Record<string, string> };
+  renamed.metadata["Data View Name"] = "Sample data view, renamed";
+  await chooseFiles(page, [{ name: "december.json", text: JSON.stringify(renamed) }]);
+  await expect(page.locator("#files .file")).toHaveCount(2);
+  await expect(page.getByLabel("Name on the cards")).toHaveValue("Sample data view, renamed");
+  expect(await drawn(page, "Your year in numbers")).toContain("SAMPLE DATA VIEW, RENAMED");
 });
 
 test("the year can be changed to another year the files know about", async ({ page }) => {
@@ -175,6 +190,13 @@ test("what the person chose stays while they add files, and is gone with another
   expect(await drawn(page, "Top builders")).toContain(BUILDERS[0]);
   await expect(page.getByRole("button", { name: "Name hidden" })).toHaveCount(1);
 
+  // A year the person picked stays too, when a file is added.
+  await page.getByLabel("Year", { exact: true }).selectOption(String(cja.year - 1));
+  await chooseFiles(page, [{ name: "notes.txt", text: "not a snapshot" }]);
+  await expect(page.locator("#files .file")).toHaveCount(cja.snapshots + cja.grades.files + 2);
+  await expect(page.getByLabel("Year", { exact: true })).toHaveValue(String(cja.year - 1));
+  expect(await drawn(page, "Your year in numbers")).toContain(`SDR WRAPPED ${cja.year - 1}`);
+
   // Start over forgets every choice: names are off again.
   await page.getByRole("button", { name: "Start over" }).click();
   await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
@@ -184,12 +206,23 @@ test("what the person chose stays while they add files, and is gone with another
   await expect(page.getByRole("button", { name: "Name hidden" })).toHaveCount(0);
   for (const builder of cja.builders) await expect(page.locator("body")).not.toContainText(builder.name);
 
-  // So does another implementation.
+  // So does another implementation, loaded straight over this one.
+  await page.locator("#names-switch").click();
   await page.getByLabel("Name on the cards").fill("Our CJA");
+  await page.getByLabel("Year", { exact: true }).selectOption(String(cja.year - 1));
+  await page.getByRole("article", { name: "Vintage award" }).getByRole("button", { name: "Hide name" }).click();
   await page.getByRole("button", { name: "Try with sample AA SDR data" }).click();
   await expect(page.locator("#card-list article")).toHaveCount(7);
   await expect(page.getByLabel("Name on the cards")).toHaveValue(aa.implementation.name);
+  await expect(page.getByLabel("Year", { exact: true })).toHaveValue(String(aa.year));
+  await expect(page.getByRole("button", { name: "Name hidden" })).toHaveCount(0);
   expect(await everyImage(page)).not.toContain("OUR CJA");
+  // Back on the first one, names are off again.
+  await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
+  await expect(page.locator("#card-list article")).toHaveCount(9);
+  await expect(page.locator("#names-switch")).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByRole("button", { name: "Name hidden" })).toHaveCount(0);
+  for (const builder of cja.builders) await expect(page.locator("body")).not.toContainText(builder.name);
 });
 
 test("nothing the person chooses is stored, and a reload forgets it", async ({ page }) => {

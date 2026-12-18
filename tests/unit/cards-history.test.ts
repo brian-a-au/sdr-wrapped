@@ -176,6 +176,18 @@ describe("the glow-up", () => {
     expect(card?.categories.filter((one) => one.top).map((one) => one.name)).toEqual(["B"]);
   });
 
+  it("takes a category name once, however often a file repeats it", () => {
+    const repeated = Array.from({ length: 14 }, (_, index) => category("Governance", 60 + index));
+    const card = glow(
+      grade("2026-01-15", { overallPct: 50, categories: [category("Governance", 40), category("Governance", 10), category("Naming", 50)] }),
+      grade("2026-12-15", { overallPct: 70, categories: [...repeated, category("Naming", 55)] }),
+    );
+    expect(card?.categories).toEqual([
+      { name: "Governance", before: 40, after: 60, top: true },
+      { name: "Naming", before: 50, after: 55, top: false },
+    ]);
+  });
+
   it("counts the findings of the first grade that the last grade no longer has", () => {
     const card = glow(
       grade("2026-01-15", { overallPct: 50, findings: [finding("R1"), finding("R2"), finding("R2"), finding("R3")] }),

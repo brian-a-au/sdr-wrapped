@@ -240,7 +240,7 @@ describe("the scenes of the CJA year", () => {
       // It sits between the two big texts on its row.
       const big = texts(scene).filter((item) => item.font.size >= 150);
       expect(big).toHaveLength(2);
-      expect(arrows[0]!.x).toBeGreaterThan(big[0]!.x);
+      expect(arrows[0]!.x).toBeGreaterThan(boxOf(big[0]!).right);
       expect(arrows[0]!.x + arrows[0]!.width).toBeLessThan(big[1]!.x);
     }
   });
@@ -258,7 +258,9 @@ describe("the scenes of the CJA year", () => {
     const width = tracks[0]!.width;
     bars.forEach((bar, index) => {
       expect(bar.width / width).toBeCloseTo((categories[index]?.percent ?? 0) / 100, 2);
-      expect((marks[index]!.x + 2 - tracks[index]!.x) / width).toBeCloseTo((before[index]?.percent ?? 0) / 100, 1);
+      expect(categories[index]?.name).toBe(before[index]?.name);
+      // The mark is 4 wide and stays inside the track.
+      expect((marks[index]!.x - tracks[index]!.x) / (width - 4)).toBeCloseTo((before[index]?.percent ?? 0) / 100, 3);
     });
     // Only the category that rose most is in lime.
     expect(bars.map((bar) => bar.fill === COLORS.lime)).toEqual([true, false, false, false]);
@@ -516,6 +518,22 @@ describe("scenes with words that are hard to fit", () => {
     expect(drawn).toHaveLength(11);
     expect(Math.min(...drawn.map((bar) => bar.height))).toBeGreaterThanOrEqual(4);
     checkScene(scene);
+  });
+
+  it("lay out the glow-up with any number of categories, and with no legend", () => {
+    const glow = hard.find((one) => one.key === "glow-up");
+    if (glow?.key !== "glow-up") throw new Error("There is no glow-up among the hard words.");
+    for (let count = 0; count <= 5; count += 1) {
+      for (const legend of [glow.legend, ""]) {
+        const scene = cardScene(
+          { ...glow, categories: glow.categories.slice(0, count), legend },
+          { year: YEAR, implementation: "Ours" },
+          measure,
+        );
+        checkScene(scene);
+        expect(shapes(scene).filter((shape) => shape.fill === COLORS.ruleOnInk && shape.height === 18)).toHaveLength(count);
+      }
+    }
   });
 
   it("lay out the summary with any number of tiles", () => {

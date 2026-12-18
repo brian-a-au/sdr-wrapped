@@ -582,11 +582,11 @@ function glowUp(measure: Measure, words: GlowUpWords, context: SceneContext): Sc
   const scores = column(
     [
       ...words.categories.map((category) => scoreRow(measure, category)),
-      text(measure, words.legend, { font: body(24), fill: theme.sub, maxWidth: WIDTH, maxLines: 2 }),
+      ...(words.legend === "" ? [] : [text(measure, words.legend, { font: body(24), fill: theme.sub, maxWidth: WIDTH, maxLines: 2 })]),
     ],
     18,
   );
-  return card(measure, words.key, theme, context, words.footnote, [top, scores]);
+  return card(measure, words.key, theme, context, words.footnote, scores.height === 0 ? [top] : [top, scores]);
 }
 
 /** The scene of one card, or of the summary. */

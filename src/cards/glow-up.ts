@@ -42,10 +42,17 @@ export function glowUp(model: Model, year: number): GlowUpCard | null {
   // The card shows whole percents, so the rise must show in them.
   if (!first || Math.round(last.overallPct) <= Math.round(first.overallPct)) return null;
 
-  const before = new Map(first.categories.map((category) => [category.name, category.pct]));
+  // A category is taken once, by its name. A file can repeat a name, and then the first one counts.
+  const before = new Map<string, number>();
+  for (const category of first.categories) {
+    if (!before.has(category.name)) before.set(category.name, category.pct);
+  }
+  const seen = new Set<string>();
   const both = last.categories.flatMap((category) => {
     const was = before.get(category.name);
-    return was === undefined ? [] : [{ name: category.name, before: Math.round(was), after: Math.round(category.pct) }];
+    if (was === undefined || seen.has(category.name)) return [];
+    seen.add(category.name);
+    return [{ name: category.name, before: Math.round(was), after: Math.round(category.pct) }];
   });
   // The rise that leads. Level rises go by name, so the same files always give the same card.
   const byRise = both.toSorted((a, b) => b.after - b.before - (a.after - a.before) || (a.name < b.name ? -1 : 1));

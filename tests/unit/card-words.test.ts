@@ -148,16 +148,23 @@ describe("the words of the history cards", () => {
       added: { big: "+0", label: "added during the year" },
       removed: { big: "\u221210", label: "removed during the year" },
     });
-    const level = familyWords({ ...family, last: { takenAt: "2026-03-03T18:00:00.000Z", count: 1200 }, removed: 0 });
+    // Two snapshots on one day are the start and the end of that day.
+    const sameDay = { ...family, last: { takenAt: "2026-03-03T18:00:00.000Z", count: 1200 }, removed: 0 };
+    const level = familyWords(sameDay);
     expect(level).toMatchObject({
+      name: "The family held steady",
       title: "The family held steady",
-      lead: "Metrics in the data view, the first to the last.",
-      before: { label: "at first" },
-      after: { label: "at last" },
+      lead: "Metrics in the data view, on March 3.",
+      before: { label: "at the start" },
+      after: { label: "at the end" },
       removed: { big: "0" },
     });
+    // The card's name on the page says what the image says.
+    expect(familyWords(family).name).toBe("The family slimmed down");
     const summary = summaryWords({ ...cjaCards, familyGrew: family }, { implementationName: "Ours", sample: true });
     expect(summary?.tiles[4]).toEqual({ label: "CHANGED BY", big: "\u221210", small: "metrics" });
+    const steady = summaryWords({ ...cjaCards, familyGrew: sameDay }, { implementationName: "Ours", sample: true });
+    expect(steady?.tiles[4]).toEqual({ label: "HELD STEADY AT", big: "1,200", small: "metrics" });
   });
 
   it("the glow-up, on the CJA year", () => {
@@ -201,6 +208,22 @@ describe("the words of the history cards", () => {
     expect(words.legend).toBe("White mark: May 2. Bar: May 30. 1 finding stopped firing.");
     expect(words.categories.map((one) => one.delta)).toEqual(["\u22125", "+0"]);
     expect(word({ ...cjaCards, glowUp: { ...glow, findingsStopped: 0 } }, "glow-up").legend).toBe("White mark: May 2. Bar: May 30.");
+
+    // With no category to draw, the legend does not explain bars that are not there.
+    const bare = word({ ...cjaCards, glowUp: { ...glow, categories: [] } }, "glow-up");
+    expect(bare.legend).toBe("1 finding stopped firing.");
+    const empty = word({ ...cjaCards, glowUp: { ...glow, categories: [], findingsStopped: 0 } }, "glow-up");
+    expect(empty.legend).toBe("");
+    expect(linesOf(empty)).toEqual(["The glow-up", "D to C", "50% on May 2, 60% on May 30."]);
+
+    // Two grades on one day, and a pack version too long for the small line: the disclaimer stays.
+    const sameDay = word(
+      { ...cjaCards, glowUp: { ...glow, last: { ...glow.last, generatedAt: "2026-05-02T18:00:00.000Z" }, rubricVersion: "9".repeat(120) } },
+      "glow-up",
+    );
+    expect(sameDay.detail).toBe("50% at the start, 60% at the end.");
+    expect(sameDay.legend).toBe("White mark: the start. Bar: the end. 1 finding stopped firing.");
+    expect(sameDay.footnote).toBe(`By sdr-grader's rubric, pack ${"9".repeat(16)}…. A review aid, not a certificate.`);
   });
 });
 

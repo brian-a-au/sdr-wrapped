@@ -113,7 +113,7 @@ export interface GlowUpWords extends Common<"glow-up"> {
   detail: string;
   /** `before` and `after` are scores as a share of 100%, from 0 to 1. `top` marks the category that rose most. */
   categories: Array<{ name: string; before: number; after: number; delta: string; top: boolean; line: string }>;
-  /** How to read the bars, and how many findings stopped firing. */
+  /** How to read the bars, and how many findings stopped firing. Empty when there is neither. */
   legend: string;
 }
 
@@ -209,16 +209,31 @@ function dayOf(iso: string): string {
   return `${monthOf(iso)} ${Number(iso.slice(8, 10))}`;
 }
 
+/** How a card names two times of one year. */
+interface TwoTimes {
+  first: string;
+  last: string;
+  /** With the word that goes before it, e.g., "in January". */
+  inFirst: string;
+  inLast: string;
+  /** Both in a few words, e.g., "January to December". */
+  range: string;
+}
+
 /**
- * How a card names two times of one year: by month, e.g., "January". When both are in one
- * month, by day, e.g., "December 3". When both are on one day, by their order.
+ * Two times of one year by month, e.g., "January". When both are in one month, by day, e.g.,
+ * "December 3". When both are on one day, as the start and the end of that day.
  */
-function twoTimes(first: string, last: string): { first: string; last: string; inFirst: string; inLast: string } {
-  if (first.slice(0, 7) !== last.slice(0, 7))
-    return { first: monthOf(first), last: monthOf(last), inFirst: `in ${monthOf(first)}`, inLast: `in ${monthOf(last)}` };
-  if (first.slice(0, 10) !== last.slice(0, 10))
-    return { first: dayOf(first), last: dayOf(last), inFirst: `on ${dayOf(first)}`, inLast: `on ${dayOf(last)}` };
-  return { first: "the first", last: "the last", inFirst: "at first", inLast: "at last" };
+function twoTimes(first: string, last: string): TwoTimes {
+  if (first.slice(0, 7) !== last.slice(0, 7)) {
+    const [from, to] = [monthOf(first), monthOf(last)];
+    return { first: from, last: to, inFirst: `in ${from}`, inLast: `in ${to}`, range: `${from} to ${to}` };
+  }
+  if (first.slice(0, 10) !== last.slice(0, 10)) {
+    const [from, to] = [dayOf(first), dayOf(last)];
+    return { first: from, last: to, inFirst: `on ${from}`, inLast: `on ${to}`, range: `${from} to ${to}` };
+  }
+  return { first: "the start", last: "the end", inFirst: "at the start", inLast: "at the end", range: `on ${dayOf(first)}` };
 }
 
 /** A day in UTC, e.g., "March 14, 2019". */
@@ -407,11 +422,13 @@ function familyGrewWords(card: FamilyGrewCard, options: TextOptions): FamilyGrew
   const net = card.last.count - card.first.count;
   const names = hidden("family-grew", options) ? [] : card.newest;
   const where = card.platform === "cja" ? "data view" : "report suite";
+  // The name on the page says what the image says.
+  const title = net > 0 ? "The family grew" : net < 0 ? "The family slimmed down" : "The family held steady";
   return {
     key: "family-grew",
-    name: "The family grew",
-    title: net > 0 ? "The family grew" : net < 0 ? "The family slimmed down" : "The family held steady",
-    lead: `${capital(plainFamilies(card.counted))} in the ${where}, ${times.first} to ${times.last}.`,
+    name: title,
+    title,
+    lead: `${capital(plainFamilies(card.counted))} in the ${where}, ${times.range}.`,
     before: { big: number(card.first.count), label: times.inFirst },
     after: { big: number(card.last.count), label: times.inLast },
     added: { big: signed(card.added), label: names.length === 0 ? "added during the year" : `added, newest: ${names.join(", ")}` },
@@ -421,13 +438,18 @@ function familyGrewWords(card: FamilyGrewCard, options: TextOptions): FamilyGrew
 }
 
 const WHOLE = 100;
+const MOST_VERSION = 16;
 
 function glowUpWords(card: GlowUpCard): GlowUpWords {
   const times = twoTimes(card.first.generatedAt, card.last.generatedAt);
   const stopped =
     card.findingsStopped === 0
-      ? ""
-      : ` ${number(card.findingsStopped)} ${card.findingsStopped === 1 ? "finding" : "findings"} stopped firing.`;
+      ? []
+      : [`${number(card.findingsStopped)} ${card.findingsStopped === 1 ? "finding" : "findings"} stopped firing.`];
+  // The bars are explained only when there are bars.
+  const bars = card.categories.length === 0 ? [] : [`White mark: ${times.first}. Bar: ${times.last}.`];
+  // A pack version is text from a file. A long one is cut, so the line that follows it stays on the card.
+  const version = card.rubricVersion.length > MOST_VERSION ? `${card.rubricVersion.slice(0, MOST_VERSION)}…` : card.rubricVersion;
   return {
     key: "glow-up",
     name: "Glow-up",
@@ -443,8 +465,8 @@ function glowUpWords(card: GlowUpCard): GlowUpWords {
       top: category.top,
       line: `${category.name}: ${category.before}% to ${category.after}%`,
     })),
-    legend: `White mark: ${times.first}. Bar: ${times.last}.${stopped}`,
-    footnote: `By sdr-grader's rubric, pack ${card.rubricVersion}. A review aid, not a certificate.`,
+    legend: [...bars, ...stopped].join(" "),
+    footnote: `By sdr-grader's rubric, pack ${version}. A review aid, not a certificate.`,
   };
 }
 
@@ -499,7 +521,9 @@ export function summaryWords(cards: Cards, options: SummaryOptions): SummaryWord
   if (namingStyle) tiles.push({ label: "NAMING STYLE", big: namingStyle.label, small: `${namingStyle.describedPercent}% described` });
   if (familyGrew) {
     const net = familyGrew.last.count - familyGrew.first.count;
-    tiles.push({ label: net < 0 ? "CHANGED BY" : "GREW BY", big: signed(net), small: plainFamilies(familyGrew.counted) });
+    const small = plainFamilies(familyGrew.counted);
+    if (net === 0) tiles.push({ label: "HELD STEADY AT", big: number(familyGrew.last.count), small });
+    else tiles.push({ label: net < 0 ? "CHANGED BY" : "GREW BY", big: signed(net), small });
   }
   if (glowUp) {
     tiles.push({
@@ -576,7 +600,7 @@ export function linesOf(words: CardWords | SummaryWords): string[] {
         `${words.before} to ${words.after}`,
         words.detail,
         ...words.categories.map((category) => `${category.line}, ${category.delta}`),
-        words.legend,
+        ...(words.legend === "" ? [] : [words.legend]),
       ];
     case "summary":
     default:
