@@ -1,0 +1,6 @@
+sdr-wrapped
+Copyright 2026 Brian Au
+
+This product includes the fonts Inter and Space Grotesk, each under the SIL
+Open Font License, Version 1.1. The license texts are in public/fonts/, and
+the build copies them to fonts/ at the root of the site.

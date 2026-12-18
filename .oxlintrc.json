@@ -1,0 +1,51 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "vitest", "import", "oxc", "unicorn"],
+  "categories": { "correctness": "error", "suspicious": "error" },
+  "env": { "browser": true, "es2024": true },
+  "ignorePatterns": ["dist", "fixtures", "test-results", "playwright-report"],
+  "rules": {
+    // An import cycle makes the order in which modules run depend on which one loads first.
+    "import/no-cycle": "error",
+
+    // A promise that is neither awaited nor handled loses its rejection. These rules need type
+    // information, so npm run lint runs Oxlint with --type-aware (the oxlint-tsgolint package).
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": "error",
+
+    // An assertion or a conversion that changes nothing hides what the code does, and any turns
+    // off the type checks for a value. The readers take unknown and narrow it step by step.
+    "typescript/no-unnecessary-type-assertion": "error",
+    "typescript/no-unnecessary-type-arguments": "error",
+    "typescript/no-unnecessary-type-conversion": "error",
+    "typescript/no-explicit-any": "error",
+
+    // The page must never turn text from a file into HTML. Text goes in with textContent.
+    "no-restricted-properties": [
+      "error",
+      { "property": "innerHTML", "message": "Text from a file is never HTML. Use textContent." },
+      { "property": "outerHTML", "message": "Text from a file is never HTML. Use textContent." },
+      { "property": "insertAdjacentHTML", "message": "Text from a file is never HTML. Use textContent." }
+    ],
+
+    // Playwright's fixtures take their values through an object pattern, which this rule reads as unused code.
+    "no-empty-pattern": "off",
+
+    // A stylesheet is imported for what it does, with no name to assign.
+    "import/no-unassigned-import": ["error", { "allow": ["**/*.css"] }],
+
+    // Vitest takes a message as the second argument of expect, e.g., expect(value, "which file").
+    "vitest/valid-expect": ["error", { "maxArgs": 2 }],
+
+    // Some tests do their checks in a helper whose name starts with "check" or "expect".
+    "vitest/expect-expect": ["error", { "assertFunctionNames": ["expect*", "check*"] }]
+  },
+  "overrides": [
+    {
+      // Tests take sample files apart to break one field at a time, and read fixture JSON as loose
+      // data. An assertion there says what the sample is. The code in src never needs one.
+      "files": ["tests/**"],
+      "rules": { "typescript/no-unsafe-type-assertion": "off" }
+    }
+  ]
+}

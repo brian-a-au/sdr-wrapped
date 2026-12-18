@@ -1,0 +1,8 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  // The config files of Vite, Vitest and Playwright are entries too, through the plugins knip
+  // turns on for them.
+  "entry": ["src/main.ts", "scripts/*.ts", "tests/unit/**/*.test.ts", "tests/e2e/**/*.spec.ts"],
+  // A type that names a part of an exported type is exported with it, e.g., the parts of the model.
+  "ignoreExportsUsedInFile": { "interface": true, "type": true }
+}

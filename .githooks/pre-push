@@ -1,0 +1,13 @@
+#!/bin/sh
+# Runs every check before a push. npm install turns the hook on (the "prepare"
+# script sets core.hooksPath). While the repository is private, these local
+# checks are the ones that count.
+# git push --no-verify skips the hook.
+
+for check in format:check check lint check:unused test build check:size test:e2e; do
+  echo "pre-push: npm run $check"
+  if ! npm run --silent "$check"; then
+    echo "pre-push: npm run $check failed, so the push stopped. git push --no-verify skips this hook." >&2
+    exit 1
+  fi
+done

@@ -1,0 +1,41 @@
+{
+  "name": "sdr-wrapped",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A static web page that turns SDR snapshots into shareable year in review cards.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "prepreview": "npm run build",
+    "preview": "vite preview",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "check": "tsc -p tsconfig.json",
+    "lint": "oxlint --type-aware --report-unused-disable-directives-severity=error",
+    "check:unused": "knip --no-progress",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check:size": "node scripts/check-bundle-size.ts",
+    "test:e2e": "playwright test",
+    "test:e2e:chromium": "playwright test --project=chromium",
+    "check:all": "npm run format:check && npm run check && npm run lint && npm run check:unused && npm test && npm run build && npm run check:size && npm run test:e2e",
+    "fixtures": "node scripts/make-fixtures.ts",
+    "prepare": "git config core.hooksPath .githooks 2>/dev/null || true"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "@types/node": "^26.6.12",
+    "knip": "^6.56.0",
+    "oxfmt": "0.83.0",
+    "oxlint": "1.98.0",
+    "oxlint-tsgolint": "7.0.2009",
+    "typescript": "7.0.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 140,
+  "semi": true,
+  "singleQuote": false,
+  "trailingComma": "all",
+  "ignorePatterns": ["/dist/", "/docs/", "/fixtures/", "/test-results/", "/playwright-report/", "*.md", "*.json", "*.jsonc", "*.css", "*.html", "*.yml", "*.yaml", "*.svg"],
+  "embeddedLanguageFormatting": "off"
+}

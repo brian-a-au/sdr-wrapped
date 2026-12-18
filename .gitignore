@@ -1,0 +1,22 @@
+node_modules/
+dist/
+coverage/
+test-results/
+playwright-report/
+*.tsbuildinfo
+.DS_Store
+.env
+.env.*
+.claude/
+.superpowers/
+
+# The plan and the mockup are working notes. They stay on the owner's computer.
+docs/plans/
+
+# Real snapshots never go into this repository, not even for a moment.
+# Keep them outside it. These folder names are here as a second guard.
+real-snapshots/
+snapshots/
+private/
+local-data/
+*.real.json

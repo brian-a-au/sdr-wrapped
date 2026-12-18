@@ -1,0 +1,2 @@
+# The fixture script writes these files. GitHub folds them in a pull request.
+fixtures/** linguist-generated=true
