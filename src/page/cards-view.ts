@@ -114,8 +114,10 @@ async function copiedPng(image: Drawn, isShown: () => boolean): Promise<Blob> {
   return png;
 }
 
-async function savePng(image: Drawn): Promise<void> {
-  save(await cardPng(image), image.file);
+/** Saves a card's PNG. When the cards were drawn again before it was made, it saves nothing, since the image shown now may differ. */
+async function savePng(image: Drawn, isShown: () => boolean): Promise<void> {
+  const png = await cardPng(image);
+  if (isShown()) save(png, image.file);
 }
 
 /** Saves every image in one zip file. Returns how many there were. */
@@ -241,7 +243,8 @@ function drawCard(words: CardWords | SummaryWords, image: Drawn, canHide: boolea
     );
   buttons.append(
     cardButton(`png-${words.key}`, "PNG", `Download ${words.name} as PNG`, () => {
-      savePng(image).catch(onError);
+      const at = draws;
+      savePng(image, () => draws === at).catch(onError);
     }),
   );
   const bar = make("div", "card-bar", "");
@@ -317,7 +320,7 @@ function yearsWithCards(model: Model): number[] {
  * `sample` is true for the page's own sample data, and the summary then says so.
  */
 export function showCards(model: Model | null, sample: boolean, onError: () => void): void {
-  // What the person chose stays while they add files of the same implementation. Another one starts with names off again.
+  // What the person chose stays while they add files of the same implementation. Another one starts with people's names off again.
   const same = shown !== null && model !== null && shown.model.implementation.id === model.implementation.id;
   shown = model ? { model, sample, onError } : null;
   if (!same) choices = noChoices(model?.year ?? 0);

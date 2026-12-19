@@ -190,16 +190,23 @@ test("a refused copy reads Not copied, and nothing else happens", async ({ page 
 });
 
 test("a choice that draws the cards again ends the Copied state at once", async ({ page }) => {
+  // The page's timers run on a clock the test moves. The clock stands still while the cards are
+  // drawn again, so the old timer cannot empty the live region: only the redraw can.
+  await page.clock.install();
   await recordClipboard(page);
   await loadSample(page);
   const copy = page.getByRole("button", { name: "Copy Approved as an image" });
   await copy.click();
   await expect(copy).toHaveText("Copied", MAKING_PNG);
+  // Past the live region's short wait, and well inside the two seconds a result is shown.
+  await page.clock.runFor(500);
   await expect(page.locator("#card-status")).toHaveText("Copied");
   await page.getByLabel("Name on the cards").fill("Orbit Lab");
-  // Read at once: the old timer would also empty the live region, but only two seconds later.
   expect(await page.locator("#card-status").textContent()).toBe("");
   expect(await page.getByRole("button", { name: "Copy Approved as an image" }).textContent()).toBe("Copy");
+  // Nothing comes back when the old timers would have run.
+  await page.clock.runFor(3000);
+  expect(await page.locator("#card-status").textContent()).toBe("");
 });
 
 test("a copy whose PNG comes after the cards were drawn again copies nothing and shows nothing", async ({ page }) => {

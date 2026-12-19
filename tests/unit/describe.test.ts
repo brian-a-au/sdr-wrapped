@@ -226,6 +226,11 @@ describe("imageName", () => {
     expect(imageName(2026, "naming-style", 4)).toBe("sdr-wrapped-2026-5-naming-style.png");
     expect(imageName(2025, "summary", 5)).toBe("sdr-wrapped-2025-summary.png");
   });
+
+  it("names the files of the cards with a tag or a name to hide by the year and the card alone", () => {
+    expect(imageName(2026, "top-tags", 8)).toBe("sdr-wrapped-2026-9-top-tags.png");
+    expect(imageName(2026, "most-shared", 9)).toBe("sdr-wrapped-2026-10-most-shared.png");
+  });
 });
 
 describe("altText", () => {

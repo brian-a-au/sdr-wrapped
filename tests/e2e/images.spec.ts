@@ -2,6 +2,7 @@
 import { readFile } from "node:fs/promises";
 import type { Download, Page, Route } from "@playwright/test";
 import { chooseFiles, expected, fixtureText } from "./helpers/files.ts";
+import { holdPng, pngsRead, releasePng } from "./helpers/hold-png.ts";
 import { isPng, readPng, readZip } from "./helpers/png.ts";
 import { expect, test } from "./helpers/test.ts";
 
@@ -399,6 +400,53 @@ test("a card's PNG is kept for one draw: the same bytes twice, and new bytes aft
   const hidden = await download();
   expect(isPng(hidden)).toBe(true);
   expect(hidden.equals(first)).toBe(false);
+});
+
+test("a single PNG that is made after the cards were drawn again is not saved", async ({ page }) => {
+  await holdPng(page);
+  await loadSample(page, "CJA", CJA_CARDS.length);
+  const downloads: Download[] = [];
+  page.on("download", (file) => downloads.push(file));
+  const card = page.getByRole("article", { name: "Vintage award", exact: true });
+  const png = card.getByRole("button", { name: "Download Vintage award as PNG" });
+  await png.click();
+  // The held PNG shows the name. The image on the page now hides it.
+  await card.getByRole("button", { name: "Hide name", pressed: false }).click();
+  await expect(card.getByRole("button", { name: "Hide name", pressed: true })).toBeVisible();
+  await releasePng(page);
+  // Once the page has the PNG's bytes, it decides before the test can look.
+  await expect.poll(async () => pngsRead(page)).toBe(1);
+  // Two downloads of the image shown now. Had the held one been saved, it would have come first.
+  await png.click();
+  await expect.poll(() => downloads.length).toBeGreaterThanOrEqual(1);
+  await png.click();
+  await expect.poll(() => downloads.length).toBeGreaterThanOrEqual(2);
+  const [first, second] = await Promise.all(downloads.slice(0, 2).map(saved));
+  expect(first?.equals(second ?? Buffer.alloc(0))).toBe(true);
+  expect(downloads).toHaveLength(2);
+});
+
+test("while Download all runs, the controls of the cards are off, and come back after", async ({ page }) => {
+  await holdPng(page);
+  await loadSample(page, "CJA", CJA_CARDS.length);
+  const card = page.getByRole("article", { name: "Vintage award", exact: true });
+  const controls = [
+    card.getByRole("button", { name: "Hide name" }),
+    card.getByRole("button", { name: "Download Vintage award as PNG" }),
+    page.getByLabel("Year", { exact: true }),
+    page.getByLabel("Name on the cards"),
+    page.locator("#names-switch"),
+  ];
+  const all = page.getByRole("button", { name: "Download all as PNG" });
+  const arrived = page.waitForEvent("download");
+  await all.focus();
+  await page.keyboard.press("Enter");
+  for (const control of controls) await expect(control).toBeDisabled();
+  await releasePng(page);
+  const download = await arrived;
+  expect(download.suggestedFilename()).toBe(`sdr-wrapped-${cja.year}.zip`);
+  for (const control of controls) await expect(control).toBeEnabled();
+  await expect(all).toBeFocused();
 });
 
 test("Download all as PNG gives one archive with every image", async ({ page }) => {

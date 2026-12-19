@@ -600,6 +600,24 @@ describe("most shared", () => {
     });
   });
 
+  it("takes a named component before one with no name at a level count, in either file order", () => {
+    const segments = [built("s1", { name: null, sharedTo: 5 }), built("s2", { name: "Beta", sharedTo: 5 })];
+    for (const order of [segments, segments.toReversed()])
+      expect(buildCards(modelOf(snapshot("2026-04-30", { segments: order })), YEAR).mostShared?.name).toBe("Beta");
+  });
+
+  it("gives the same card for level components with the same name, or none, in either file order", () => {
+    for (const name of ["Visits", null]) {
+      const segments = [built("s2", { name, sharedTo: 5 }), built("s1", { name, sharedTo: 5 })];
+      const calculatedMetrics = [built("c1", { name, sharedTo: 5 })];
+      const cards = [segments, segments.toReversed()].map(
+        (order) => buildCards(modelOf(snapshot("2026-04-30", { segments: order, calculatedMetrics: calculatedMetrics })), YEAR).mostShared,
+      );
+      expect(cards[0]).toEqual(cards[1]);
+      expect(cards[0]).toMatchObject({ family: "segment", name, sharedTo: 5, shared: 3 });
+    }
+  });
+
   it("keeps a component with no name, and never puts its ID in its place", () => {
     const model = modelOf(snapshot("2026-04-30", { segments: [built("s1", { name: null, sharedTo: 3 })] }));
     expect(buildCards(model, YEAR).mostShared).toMatchObject({ family: "segment", name: null, sharedTo: 3 });

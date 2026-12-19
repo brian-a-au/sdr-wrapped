@@ -26,10 +26,30 @@ let held: Held = { files: [], onlySample: false, sampleFiles: 0 };
 let busy = false;
 /** True when the fonts came late while the page was busy, so the cards are drawn again after. */
 let redrawLater = false;
+/** What had the focus when the page became busy, to give it back after. */
+let focusedBefore: Element | null = null;
+
+/**
+ * The choices for the cards and every control on a card. They are off while the page is busy, so
+ * nothing draws the cards again while, e.g., "Download all" makes the archive from them.
+ */
+function cardControls(): Element[] {
+  return [element("year-select"), element("card-name"), element("names-switch"), ...element("card-list").querySelectorAll("button")];
+}
 
 function setBusy(value: boolean): void {
   busy = value;
-  for (const button of buttons) button.toggleAttribute("disabled", value);
+  if (value) focusedBefore = document.activeElement;
+  for (const control of [...buttons, ...cardControls()]) control.toggleAttribute("disabled", value);
+  // A browser can take the focus from a control that was turned off. It goes back if nothing else has it.
+  if (
+    !value &&
+    focusedBefore instanceof HTMLElement &&
+    focusedBefore.isConnected &&
+    (document.activeElement ?? document.body) === document.body
+  )
+    focusedBefore.focus();
+  if (!value) focusedBefore = null;
   if (!value && redrawLater) {
     redrawLater = false;
     redrawCards();
