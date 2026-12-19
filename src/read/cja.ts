@@ -53,6 +53,8 @@ interface Section {
   listKey: string;
   idKeys: readonly [string, string];
   nameKeys: readonly [string, string];
+  /** True when the section is the list itself, as in a snapshot, and never an object around it. */
+  listOnly?: boolean;
 }
 
 const SEGMENTS: Section = { key: "segments", listKey: "segments", idKeys: ["segment_id", "id"], nameKeys: ["segment_name", "name"] };
@@ -69,8 +71,8 @@ const DERIVED_FIELDS: Section = {
   nameKeys: ["component_name", "name"],
 };
 
-const SNAPSHOT_SEGMENTS: Section = { ...SEGMENTS, key: "segments_inventory" };
-const SNAPSHOT_CALCULATED_METRICS: Section = { ...CALCULATED_METRICS, key: "calculated_metrics_inventory" };
+const SNAPSHOT_SEGMENTS: Section = { ...SEGMENTS, key: "segments_inventory", listOnly: true };
+const SNAPSHOT_CALCULATED_METRICS: Section = { ...CALCULATED_METRICS, key: "calculated_metrics_inventory", listOnly: true };
 
 export type Read<T> = { ok: true; value: T; notes: string[] } | { ok: false; message: string };
 
@@ -158,6 +160,7 @@ function components(problems: Problems, value: unknown, where: string): Componen
  */
 function sectionRecords(problems: Problems, data: Json, section: Section): Array<[Json, string]> {
   const value = own(data, section.key);
+  if (section.listOnly) return records(problems, value, section.key);
   if (value === undefined || value === null) return [];
   if (Array.isArray(value)) return records(problems, value, section.key);
   if (!isRecord(value)) {

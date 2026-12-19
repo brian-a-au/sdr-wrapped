@@ -3,7 +3,7 @@
  * Pages workflow, the ignored folders, the fonts and their licenses, and the wording rules.
  */
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -128,11 +128,21 @@ describe("the fonts", () => {
     expect(sources).not.toMatch(/fonts\.googleapis|fonts\.gstatic|@import|https?:\/\/(?!github\.com\/brian-a-au\/sdr-wrapped")/);
   });
 
-  it("point the link preview only at the page's own site", () => {
-    const addresses = read("index.html").match(/https?:\/\/[^"]+/g) ?? [];
-    const own = addresses.filter((address) => !address.startsWith("https://github.com/brian-a-au/sdr-wrapped"));
-    expect(own.length).toBeGreaterThan(0);
-    for (const address of own) expect(address.startsWith("https://brian-a-au.github.io/sdr-wrapped/")).toBe(true);
+  it("point the link preview only at the page's own site, and at an image the build has", () => {
+    const page = read("index.html");
+    const values = [...page.matchAll(/<meta property="og:[a-z:]+" content="([^"]*)"/g)].map((match) => match[1] ?? "");
+    const addresses = values.filter((value) => /^[a-z]+:\/\//i.test(value));
+    expect(addresses.length).toBeGreaterThan(1);
+    for (const address of addresses) expect(address.startsWith("https://brian-a-au.github.io/sdr-wrapped/")).toBe(true);
+    const image = /<meta property="og:image" content="https:\/\/brian-a-au\.github\.io\/sdr-wrapped\/([^"]+)"/.exec(page)?.[1];
+    expect(image && existsSync(path.join(root, "public", image))).toBe(true);
+    // Outside the preview tags, the only full address is the link to this repository.
+    const others = page
+      .split("\n")
+      .filter((line) => !line.trim().startsWith('<meta property="og:'))
+      .join("\n")
+      .match(/https?:\/\/[^"\s]+/g);
+    expect(others).toEqual(["https://github.com/brian-a-au/sdr-wrapped"]);
   });
 });
 

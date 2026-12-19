@@ -13,7 +13,7 @@ All notable changes to sdr-wrapped are listed here. The project follows [semanti
 - Two cards that compare files. "The family grew" counts the dimensions and metrics added and removed between the first and the last snapshot of the year. "Glow-up" shows the first and the last sdr-grader grade of the year, when both use one rubric pack and version and the score rose.
 - Choices before sharing: the year, the name on the cards, a switch that shows builders by name, and a "Hide name" switch on each card that shows the name of a component. Names are off until you turn them on, and no choice is stored.
 - The naming style card gives one of six labels: Librarian, Purist, Chaotic Neutral, Version Collector, Minimalist or Easygoing.
-- Readers for cja_auto_sdr JSON output, aa_auto_sdr snapshots and JSON output, and sdr-grader JSON output. Each kind is told by its shape, never by its file name. Every field is checked, and text is cut to a limit. The CJA reader also takes the functions a component uses and the metrics a calculated metric is made of.
+- Readers for the JSON output and the snapshots of cja_auto_sdr and aa_auto_sdr, and for sdr-grader JSON output. Each kind is told by its shape, never by its file name. Every field is checked, and text is cut to a limit. The CJA reader also takes the functions a component uses and the metrics a calculated metric is made of.
 - A stop, with the IDs named, when the files are from more than one data view or report suite.
 - Sample data: a made-up year for one CJA data view and one AA report suite, and two sdr-grader files, written by `npm run fixtures`.
 - A Content Security Policy that names no other site, and local copies of the fonts Inter and Space Grotesk.
@@ -23,7 +23,6 @@ All notable changes to sdr-wrapped are listed here. The project follows [semanti
 - The page is published at https://brian-a-au.github.io/sdr-wrapped/, and the README shows the cards and the page.
 - CI runs every check on each pull request and on `main`, and dependency review checks new dependencies.
 
-- The page reads cja_auto_sdr snapshots too, as it already read aa_auto_sdr snapshots. Before, it turned them away.
 
 - A preview card for links to the page and to the repository.
 - `SECURITY.md`, with private reporting, and issue templates that ask people to leave out real names, IDs and files.
