@@ -4,6 +4,7 @@
  */
 import { SIZE } from "../render/scene.ts";
 import type { FileReading, Grade, Model, Snapshot } from "../read/model.ts";
+import { type CardWords, linesOf, type SummaryWords } from "../cards/text.ts";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -136,31 +137,83 @@ export function imageName(year: number, key: string, index: number): string {
   return key === "summary" ? `sdr-wrapped-${year}-summary.png` : `sdr-wrapped-${year}-${index + 1}-${key}.png`;
 }
 
-/** The kind of a component, as a card draws it in capitals. */
-const KINDS = new Set(["SEGMENT", "CALCULATED METRIC", "DERIVED FIELD"]);
-
-/** A text in capitals in sentence case, e.g., "BUSIEST MONTH" as "Busiest month". */
+/** A text the page wrote in capitals, in sentence case, e.g., "BUSIEST MONTH" as "Busiest month". */
 function sentenceCase(text: string): string {
   return text.charAt(0) + text.slice(1).toLowerCase();
 }
 
+/** One sentence of the alt text. `runsOn` is true for a lead the page wrote that runs into the next line. */
+interface AltLine {
+  text: string;
+  runsOn: boolean;
+}
+
+function plain(text: string): AltLine {
+  return { text, runsOn: false };
+}
+
+/** A lead the page wrote, e.g., "Your busiest month was". It runs on when it ends in "is", "was" or "to". */
+function lead(text: string): AltLine {
+  return { text, runsOn: /\b(?:is|was|to)$/.test(text) };
+}
+
+/** The kind the card draws in capitals: "a segment" after a lead that runs on, else "Segment". */
+function kind(text: string, afterRunOn: boolean): AltLine {
+  return plain(afterRunOn ? `a ${text.toLowerCase()}` : sentenceCase(text));
+}
+
+/**
+ * The lines of a card for its alt text. Only the page's own words are changed: a lead, a kind, the
+ * labels of the summary's tiles, and the most complex card's "out of". Every text from the files,
+ * and the name the person typed, is passed through as it is.
+ */
+function altLines(words: CardWords | SummaryWords): AltLine[] {
+  switch (words.key) {
+    case "vintage": {
+      const first = lead(words.lead);
+      const component = words.component === null ? [] : [plain(words.component)];
+      return [first, kind(words.kind, first.runsOn), ...component, plain(words.year), plain(words.detail)];
+    }
+    case "most-shared": {
+      const first = lead(words.lead);
+      const component = words.component === null ? [] : [plain(words.component)];
+      return [first, kind(words.kind, first.runsOn), ...component, plain(words.detail), plain(`${words.stat.big} ${words.stat.label}`)];
+    }
+    case "most-complex": {
+      const first = lead(words.lead);
+      const component = words.component === null ? [] : [plain(words.component)];
+      // The image draws "94" and "/ 100 complexity". Read aloud, "of" says what the slash means.
+      const outOf = words.outOf.replace(/^\/ /, "of ");
+      return [first, ...component, kind(words.kind, false), plain(`${words.score} ${outOf}`), ...words.chips.map(plain)];
+    }
+    case "summary":
+      return [
+        plain(`${words.title}, ${words.year}`),
+        ...words.tiles.map((tile) => plain(`${sentenceCase(tile.label)}: ${tile.big}, ${tile.small}`)),
+      ];
+    default: {
+      const lines = linesOf(words).map(plain);
+      const [first] = lines;
+      if (first && "lead" in words && first.text === words.lead) first.runsOn = lead(words.lead).runsOn;
+      return lines;
+    }
+  }
+}
+
 /**
  * A card's words as one paragraph to paste as the alt text of its image, e.g., "Your busiest month
- * was October. 71 creates and edits." Each line becomes a sentence. A lead that ends in "is", "was"
- * or "to" runs into the next line. A kind or a label in capitals is written in sentence case, so it
- * is read as a word. A name from the files is left as it is.
+ * was October. 71 creates and edits." Each line becomes a sentence, with a period added where it
+ * has none. It is made from the same words as the image, so a name hidden on the card is not in it.
  */
-export function altText(lines: readonly string[]): string {
-  let text = "";
+export function altText(words: CardWords | SummaryWords): string {
+  const sentences: string[] = [];
   let runOn = false;
-  for (const raw of lines) {
-    let line = raw.trim().replaceAll(" / ", " of ");
-    if (line === "") continue;
-    if (KINDS.has(line)) line = runOn ? `a ${line.toLowerCase()}` : sentenceCase(line);
-    else line = line.replace(/^[A-Z][A-Z -]*[A-Z](?=: )/, sentenceCase);
-    text += (text === "" ? "" : " ") + line;
-    runOn = /\b(?:is|was|to)$/.test(line);
-    if (!runOn && !/[.!?]$/.test(line)) text += ".";
+  for (const line of altLines(words)) {
+    if (line.text.trim() === "") continue;
+    const text = runOn ? `${sentences.pop() ?? ""} ${line.text}` : line.text;
+    runOn = line.runsOn;
+    sentences.push(runOn || /[.!?]$/.test(text) ? text : `${text}.`);
   }
-  return runOn ? `${text}.` : text;
+  if (runOn) sentences.push(`${sentences.pop() ?? ""}.`);
+  return sentences.join(" ");
 }

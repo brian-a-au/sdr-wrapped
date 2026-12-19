@@ -1,4 +1,5 @@
 /** Copying a card: its image as a PNG, and its words as alt text. */
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
 import { expected } from "./helpers/files.ts";
@@ -12,30 +13,44 @@ const vintageEnd = `${lastChanged.getUTCFullYear()}. Last changed ${changedOn}. 
 
 /** What the page handed to the clipboard, as the recorder kept it. */
 interface Copied {
-  images: { types: string[]; head: number[]; length: number }[];
+  /** Each image, with its first eight bytes and the SHA-256 of all of them. */
+  images: { types: string[]; head: number[]; sha256: string }[];
   texts: string[];
+  /** For each write, true when it began while the click that asked for it was still being handled. */
+  inClick: boolean[];
 }
 
 /**
  * Puts a recorder in place of the clipboard's write and writeText before the page loads. It keeps
  * what the page hands over. With `refuse`, each write fails, as when the person refused the permission.
+ *
+ * It also notes whether each write began inside the click, as Safari requires: a flag is set before
+ * the page's own click listeners run and cleared after them. A write that waited for the PNG first
+ * would begin after the flag is cleared.
  */
 async function recordClipboard(page: Page, refuse = false): Promise<void> {
   await page.addInitScript((fail: boolean) => {
-    const record: Copied = { images: [], texts: [] };
+    const record: Copied = { images: [], texts: [], inClick: [] };
     Object.assign(globalThis, { copied: record });
+    let clicking = false;
+    globalThis.addEventListener("click", () => (clicking = true), { capture: true });
+    globalThis.addEventListener("click", () => (clicking = false));
     Object.defineProperty(navigator.clipboard, "write", {
       value: async (items: ClipboardItem[]) => {
+        record.inClick.push(clicking);
         if (fail) throw new DOMException("The person refused.", "NotAllowedError");
         for (const item of items) {
           const blob = await item.getType("image/png");
-          const bytes = new Uint8Array(await blob.arrayBuffer());
-          record.images.push({ types: [...item.types], head: Array.from(bytes.subarray(0, 8)), length: bytes.length });
+          const bytes = await blob.arrayBuffer();
+          const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+          const sha256 = Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
+          record.images.push({ types: [...item.types], head: Array.from(new Uint8Array(bytes, 0, 8)), sha256 });
         }
       },
     });
     Object.defineProperty(navigator.clipboard, "writeText", {
       value: async (text: string) => {
+        record.inClick.push(clicking);
         if (fail) throw new DOMException("The person refused.", "NotAllowedError");
         record.texts.push(text);
       },
@@ -79,12 +94,18 @@ test("Copy hands the clipboard the card's PNG, the same file the PNG button save
   const [image] = (await copied(page)).images;
   expect(image?.types).toEqual(["image/png"]);
   expect(image?.head).toEqual(PNG_SIGNATURE);
+  // The write began inside the click, with a promise of the PNG, as Safari requires.
+  expect((await copied(page)).inClick).toEqual([true]);
 
   const [download] = await Promise.all([
     page.waitForEvent("download"),
     card.getByRole("button", { name: "Download Busiest month as PNG" }).click(),
   ]);
-  expect(image?.length).toBe((await readFile(await download.path())).length);
+  expect(image?.sha256).toBe(
+    createHash("sha256")
+      .update(await readFile(await download.path()))
+      .digest("hex"),
+  );
 
   // After about two seconds the button reads its label again, and the live region is quiet.
   await expect(copy).toHaveText("Copy");
@@ -104,17 +125,20 @@ test("Alt text hands the clipboard the card's words, and hides the name when the
   await expect(alt).toHaveText("Copied");
   await expect(alt).toBeFocused();
   expect((await copied(page)).texts).toEqual([`The vintage award goes to a segment. ${cja.oldest.name}. ${vintageEnd}`]);
+  expect((await copied(page)).inClick).toEqual([true]);
   await expect(alt).toHaveText("Alt text");
 
   await card.getByRole("button", { name: "Hide name", pressed: false }).click();
-  await card.getByRole("button", { name: "Copy alt text for Vintage award" }).click();
+  const again = card.getByRole("button", { name: "Copy alt text for Vintage award" });
+  await again.click();
+  await expect(again).toHaveText("Copied");
   const texts = (await copied(page)).texts;
   expect(texts).toHaveLength(2);
   expect(texts[1]).toBe(`The vintage award goes to a segment. ${vintageEnd}`);
   expect(texts[1]).not.toContain(cja.oldest.name);
 });
 
-test("the summary's alt text reads as sentences", async ({ page }) => {
+test("the summary's and the most complex card's alt text read as sentences", async ({ page }) => {
   await recordClipboard(page);
   await loadSample(page);
   await page.getByRole("button", { name: "Copy alt text for Summary" }).click();
@@ -128,6 +152,13 @@ test("the summary's alt text reads as sentences", async ({ page }) => {
         `Grew by: +${cja.fields.december - cja.fields.january}, dimensions and metrics. ` +
         `Glow-up: ${cja.grades.first.grade} to ${cja.grades.last.grade}, ${cja.grades.first.overallPercent}% to ${cja.grades.last.overallPercent}%.`,
     ]);
+  const alt = page.getByRole("button", { name: "Copy alt text for Most complex" });
+  await alt.click();
+  await expect(alt).toHaveText("Copied");
+  expect((await copied(page)).texts[1]).toBe(
+    `Your most complex build this year. ${cja.mostComplex.name}. Calculated metric. ${cja.mostComplex.score} of 100 complexity. ` +
+      "Segment filter. If. Division. Rolling window. 6 metrics.",
+  );
 });
 
 test("a refused copy reads Not copied, and nothing else happens", async ({ page }) => {
@@ -153,9 +184,11 @@ test("a choice that draws the cards again ends the Copied state at once", async 
   const copy = page.getByRole("button", { name: "Copy Approved as an image" });
   await copy.click();
   await expect(copy).toHaveText("Copied", MAKING_PNG);
+  await expect(page.locator("#card-status")).toHaveText("Copied");
   await page.getByLabel("Name on the cards").fill("Orbit Lab");
-  await expect(page.getByRole("button", { name: "Copy Approved as an image" })).toHaveText("Copy");
-  await expect(page.locator("#card-status")).toHaveText("");
+  // Read at once: the old timer would also empty the live region, but only two seconds later.
+  expect(await page.locator("#card-status").textContent()).toBe("");
+  expect(await page.getByRole("button", { name: "Copy Approved as an image" }).textContent()).toBe("Copy");
 });
 
 test("without a clipboard, neither button is in the page", async ({ page }) => {

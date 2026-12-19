@@ -97,7 +97,7 @@ Run `npm run check:all` before each push. The pre-push hook (`.githooks/pre-push
 - **All text has a contrast of 4.5 to 1 or more.** A unit test checks every text against the color under it.
 - **The PNG is drawn on a canvas from the scene.** The page loads no image for it, so the Content Security Policy needs no `blob:` or `data:` source. Keep it that way.
 - **A file name holds the year and the card**, and nothing from the files.
-- **A copied image and a shared image are the PNG that the download saves.** They all take it from `cardPng` in `cards-view.ts`. The alt text is made from the card's words in `linesOf`, so a hidden name stays hidden. The page never reads the clipboard.
+- **A copied image and a shared image are the PNG that the download saves.** They all take it from `pngBytes` in `cards-view.ts`, as the archive does. The alt text is made from the card's words in `linesOf`, so a hidden name stays hidden. The page never reads the clipboard.
 
 ### Privacy and security
 

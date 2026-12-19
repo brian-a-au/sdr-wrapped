@@ -7,8 +7,10 @@
 /** How long a button says "Copied" or "Not copied", in milliseconds. */
 const SHOWN_FOR = 2000;
 
-/** The buttons that say "Copied" or "Not copied" now, each with the timer that puts its label back. */
-const timers = new Map<HTMLElement, ReturnType<typeof setTimeout>>();
+/** The ids of the buttons that say "Copied" or "Not copied" now, each with the timer that puts its label back. */
+const timers = new Map<string, ReturnType<typeof setTimeout>>();
+/** The frame that will fill the live region, if one is waiting. */
+let frame = 0;
 
 /** The clipboard, where the browser has one. A page that is not served over HTTPS has none. */
 function clipboard(): Clipboard | undefined {
@@ -45,19 +47,29 @@ function liveRegion(): HTMLElement | null {
   return document.getElementById("card-status");
 }
 
-/** Shows on a button, and says once, whether the copy worked. Then the button has its label again. */
-export function showCopied(button: HTMLElement, label: string, done: boolean): void {
-  // The cards were drawn again while the copy ran. This button is gone, and its card has a new one.
-  if (!button.isConnected) return;
+/**
+ * Shows on the button with this id, and says once, whether the copy worked. Then the button has its
+ * label again. When the cards were drawn again while the copy ran, the new button gets the result.
+ */
+export function showCopied(id: string, label: string, done: boolean): void {
+  const button = document.getElementById(id);
+  if (!button) return;
   const said = done ? "Copied" : "Not copied";
-  clearTimeout(timers.get(button));
+  clearTimeout(timers.get(id));
   button.textContent = said;
   const region = liveRegion();
-  if (region) region.textContent = said;
+  if (region) {
+    // Emptied first and filled on the next frame, so a second "Copied" in a row is said again.
+    region.textContent = "";
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => {
+      region.textContent = said;
+    });
+  }
   timers.set(
-    button,
+    id,
     setTimeout(() => {
-      timers.delete(button);
+      timers.delete(id);
       button.textContent = label;
       if (timers.size === 0 && region) region.textContent = "";
     }, SHOWN_FOR),
@@ -68,6 +80,7 @@ export function showCopied(button: HTMLElement, label: string, done: boolean): v
 export function stopCopied(): void {
   for (const timer of timers.values()) clearTimeout(timer);
   timers.clear();
+  cancelAnimationFrame(frame);
   const region = liveRegion();
   if (region) region.textContent = "";
 }

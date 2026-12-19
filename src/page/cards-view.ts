@@ -79,8 +79,13 @@ function save(file: Blob, name: string): void {
  * The PNG of a card. The download, the archive and the copy all take it from here, so each is the
  * image that was shown.
  */
+async function pngBytes(image: Drawn): Promise<Uint8Array<ArrayBuffer>> {
+  return new Uint8Array(await sceneToPng(image.scene));
+}
+
+/** The PNG of a card as a file, for the download and the copy. */
 async function cardPng(image: Drawn): Promise<Blob> {
-  return new Blob([new Uint8Array(await sceneToPng(image.scene))], { type: "image/png" });
+  return new Blob([await pngBytes(image)], { type: "image/png" });
 }
 
 async function savePng(image: Drawn): Promise<void> {
@@ -93,7 +98,7 @@ export async function saveAll(): Promise<number> {
   const images = drawn;
   const { year } = choices;
   const files = [];
-  for (const image of images) files.push({ name: image.file, data: new Uint8Array(await (await cardPng(image)).arrayBuffer()) });
+  for (const image of images) files.push({ name: image.file, data: await pngBytes(image) });
   save(new Blob([new Uint8Array(zip(files))], { type: "application/zip" }), `sdr-wrapped-${year}.zip`);
   return files.length;
 }
@@ -146,8 +151,8 @@ function copyButton(id: string, label: string, ariaLabel: string, copy: () => Pr
       copied = Promise.reject(error);
     }
     copied.then(
-      () => showCopied(button, label, true),
-      () => showCopied(button, label, false),
+      () => showCopied(button.id, label, true),
+      () => showCopied(button.id, label, false),
     );
   });
 }
@@ -172,7 +177,7 @@ function drawCard(words: CardWords | SummaryWords, image: Drawn, canHide: boolea
     buttons.append(copyButton(`copy-${words.key}`, "Copy", `Copy ${words.name} as an image`, () => copyImage(cardPng(image))));
   // The alt text is made from the same words as the image, so a hidden name is hidden here too.
   if (canCopyText())
-    buttons.append(copyButton(`alt-${words.key}`, "Alt text", `Copy alt text for ${words.name}`, () => copyText(altText(linesOf(words)))));
+    buttons.append(copyButton(`alt-${words.key}`, "Alt text", `Copy alt text for ${words.name}`, () => copyText(altText(words))));
   buttons.append(
     cardButton(`png-${words.key}`, "PNG", `Download ${words.name} as PNG`, () => {
       savePng(image).catch(onError);
