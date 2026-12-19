@@ -120,8 +120,19 @@ describe("the fonts", () => {
   });
 
   it("are never asked of another site", () => {
-    const sources = [read("index.html"), read("src", "styles.css")].join("\n");
+    // The link preview tags need full addresses, and the page never loads them, so they are checked on their own.
+    const page = read("index.html")
+      .split("\n")
+      .filter((line) => !line.trim().startsWith('<meta property="og:'));
+    const sources = [...page, read("src", "styles.css")].join("\n");
     expect(sources).not.toMatch(/fonts\.googleapis|fonts\.gstatic|@import|https?:\/\/(?!github\.com\/brian-a-au\/sdr-wrapped")/);
+  });
+
+  it("point the link preview only at the page's own site", () => {
+    const addresses = read("index.html").match(/https?:\/\/[^"]+/g) ?? [];
+    const own = addresses.filter((address) => !address.startsWith("https://github.com/brian-a-au/sdr-wrapped"));
+    expect(own.length).toBeGreaterThan(0);
+    for (const address of own) expect(address.startsWith("https://brian-a-au.github.io/sdr-wrapped/")).toBe(true);
   });
 });
 

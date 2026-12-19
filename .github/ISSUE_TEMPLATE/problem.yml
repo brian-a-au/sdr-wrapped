@@ -1,0 +1,25 @@
+name: Something else is wrong
+description: A card, a download or the page does not work as it should.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Leave out real names and IDs, and do not attach a real file or a card made from one.** Everything in an issue is public. You can show the problem with the sample data, from "Try with sample SDR data".
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to see it
+      placeholder: |
+        1. Choose "CJA" under "Try with sample SDR data".
+        2. ...
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and version
+      placeholder: e.g., Firefox 151

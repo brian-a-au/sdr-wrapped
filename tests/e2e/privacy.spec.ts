@@ -149,6 +149,24 @@ test("a name field the person has not touched follows the files", async ({ page 
   expect(await drawn(page, "Your year in numbers")).toContain("SAMPLE DATA VIEW, RENAMED");
 });
 
+test("when the newest year has no cards, the page starts on the newest year that has them", async ({ page }) => {
+  // The December sample, and a copy taken in the next January with every list empty, so that year has no card.
+  const december = fixtureText("cja", "cja-sdr-2026-12.json");
+  const empty = JSON.parse(december) as Record<string, unknown> & { metadata: Record<string, string> };
+  empty.metadata["Generated Date & timestamp and timezone"] = `${cja.year + 1}-01-05 06:00:00 PST`;
+  for (const key of ["metrics", "dimensions"]) empty[key] = [];
+  for (const key of ["segments", "calculated_metrics", "derived_fields"]) delete empty[key];
+  await page.goto("./");
+  await chooseFiles(page, [
+    { name: "december.json", text: december },
+    { name: "empty.json", text: JSON.stringify(empty) },
+  ]);
+  await expect(page.locator("#files .file")).toHaveCount(2);
+  await expect(page.getByLabel("Year", { exact: true })).toHaveValue(String(cja.year));
+  await expect(page.locator("#cards")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(`Your ${cja.year} implementation`);
+});
+
 test("the year can be changed to another year the files know about", async ({ page }) => {
   await loadSample(page, "CJA", 9);
   const year = page.getByLabel("Year", { exact: true });

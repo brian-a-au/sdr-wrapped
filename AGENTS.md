@@ -97,6 +97,7 @@ Run `npm run check:all` before each push. The pre-push hook (`.githooks/pre-push
 - **No backend, no telemetry, no storage, and no request to another origin.** Every browser test imports `test` and `expect` from `tests/e2e/helpers/test.ts`, which fails the test on a request to another origin, a Content Security Policy violation, or an error in the page.
 - **The build adds a Content Security Policy** (`vite.config.ts`). Never add another origin, `'unsafe-inline'` or `'unsafe-eval'`. Widen a directive only when a browser test shows the page needs it, and write the reason next to the policy.
 - **No inline styles and no inline scripts.** Styles go in `src/styles.css`.
+- **The link preview tags in `index.html` name only the page's own site.** A chat app or a social site fetches `public/social-preview.png` for a link. The page never loads it. A unit test checks the addresses.
 - **Fonts are local files.** Never link to Google Fonts or any other site. Keep each font's license file next to it.
 - **No IDs on any card, and names off by default.** The only place an ID is shown is the message that stops a mixed set. An AA owner is a number, so it is never shown, even with names on.
 - **Nothing the person chooses is stored.** The year, the name on the cards and the name switches live in page memory. They are forgotten on reload, on "Start over", and when another implementation is loaded, so names are off again.
