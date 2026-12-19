@@ -4,6 +4,8 @@ All notable changes to sdr-wrapped are listed here. The project follows [semanti
 
 ## Unreleased
 
+## 0.2.0 (2026-12-19)
+
 ### Added
 
 - A favorite function card: the three functions used by the most calculated metrics, segments and derived fields, with how many use each. It is for CJA, since only cja_auto_sdr files list functions.
