@@ -6,6 +6,7 @@
  * part of the key. The card needs two snapshots taken in the year.
  */
 import type { Component, Platform, Snapshot } from "../read/model.ts";
+import { isWritten } from "../read/time.ts";
 import type { YearView } from "./year-view.ts";
 
 export type PlainFamily = "dimension" | "metric";
@@ -21,6 +22,8 @@ export interface FamilyGrewCard {
   /** When the first and the last snapshot of the year were taken, and how many components each has. */
   first: { takenAt: string; count: number };
   last: { takenAt: string; count: number };
+  /** True when either time is as the file writes it, so its day is not cut in the zone. */
+  asWritten: boolean;
   /** In the last snapshot and not in the first. */
   added: number;
   /** In the first snapshot and not in the last. */
@@ -77,6 +80,7 @@ export function familyGrew(view: YearView): FamilyGrewCard | null {
     counted,
     first: { takenAt: first.takenAt, count: before.size },
     last: { takenAt: last.takenAt, count: after.size },
+    asWritten: isWritten(first.takenAt) || isWritten(last.takenAt),
     added: added.length,
     removed,
     newest,

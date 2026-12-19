@@ -13,6 +13,11 @@ async function linesOf(page: Page, name: string): Promise<string[]> {
   return card.locator("p").allTextContents();
 }
 
+/** The day of a sample's last snapshot in UTC, e.g., "December 28", from the time planted for it. */
+function lastDay(snapshotTimes: readonly string[]): string {
+  return new Date(snapshotTimes.at(-1) ?? "").toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
+}
+
 async function cardNames(page: Page): Promise<string[]> {
   return page.locator("#card-list article h3").allTextContents();
 }
@@ -96,7 +101,7 @@ test("the sample data shows the fourteen cards, with the mockup's words, and the
     cja.oldest.name,
     "2019",
     "Last changed March 14, 2019. Seven years without a single edit.",
-    "Oldest segment or calculated metric nobody changed this year.",
+    "Oldest segment or calculated metric nobody changed this year. Days in UTC.",
   ]);
 
   expect(await linesOf(page, "Most complex")).toEqual([
@@ -162,6 +167,7 @@ test("the sample data shows the fourteen cards, with the mockup's words, and the
     "Your busiest day was",
     cja.busiestDay.name,
     `A ${cja.busiestDay.weekday}, with ${cja.busiestDay.count} creates and edits.`,
+    `Each square is a day of ${cja.year}. A brighter square had more creates and edits. The files end on ${lastDay(cja.snapshotTimes)}.`,
     "Your favorite weekday",
     `${cja.favoriteWeekday.weekday}s: ${cja.favoriteWeekday.count} creates and edits`,
     "Segments and calculated metrics, by created and modified dates. Days in UTC.",

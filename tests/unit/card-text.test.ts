@@ -14,6 +14,7 @@ function byKey(texts: CardText[]): Record<string, CardText> {
 
 const none: Cards = {
   year: YEAR,
+  zone: "UTC",
   yearInNumbers: null,
   busiestMonth: null,
   busiestDay: null,
@@ -46,6 +47,7 @@ const vintageLines = (parts: { neverEdited: boolean; fullYears: number; name?: s
         family: "calculatedMetric",
         name: "Old one",
         lastChanged: "2014-08-05T10:00:00.000Z",
+        asWritten: false,
         counted: ["segment", "calculatedMetric"],
         ...parts,
       },
@@ -66,8 +68,12 @@ const busiestDayText = (createdKnown: boolean, count: number) =>
         weekday: "Sunday",
         count: 2,
         favorite: { weekday: "Monday", count },
+        asWritten: false,
         counted: ["segment"],
         createdKnown,
+        days: Array.from({ length: 365 }, (_, index) => (index === 59 ? 2 : 0)),
+        knownDays: 365,
+        end: null,
       },
     }),
   )["busiest-day"];
@@ -154,7 +160,7 @@ describe("the words of the cards on the CJA year", () => {
         "2019",
         "Last changed March 14, 2019. Seven years without a single edit.",
       ],
-      footnote: "Oldest segment or calculated metric nobody changed this year.",
+      footnote: "Oldest segment or calculated metric nobody changed this year. Days in UTC.",
     });
   });
 
@@ -285,6 +291,7 @@ describe("the words of the cards on the CJA year", () => {
         "Your busiest day was",
         cja.busiestDay.name,
         `A ${cja.busiestDay.weekday}, with ${cja.busiestDay.count} creates and edits.`,
+        "Each square is a day of 2026. A brighter square had more creates and edits. The files end on December 28.",
         "Your favorite weekday",
         `${cja.favoriteWeekday.weekday}s: ${cja.favoriteWeekday.count} creates and edits`,
       ],
@@ -334,7 +341,7 @@ describe("the words of the cards on the AA year", () => {
     expect(cards["year-in-numbers"]?.footnote).toBe(`Created and edited count segments only. ${aa.snapshots} snapshots.`);
     expect(cards["busiest-month"]?.footnote).toBe("Segments, by created and modified dates.");
     expect(cards["top-builders"]?.footnote).toBe("Segments by owner. Names hidden.");
-    expect(cards.vintage?.footnote).toBe("Oldest segment nobody changed this year.");
+    expect(cards.vintage?.footnote).toBe("Oldest segment nobody changed this year. Days in UTC.");
     expect(cards["most-complex"]).toBeUndefined();
   });
 
@@ -349,6 +356,7 @@ describe("the words of the cards on the AA year", () => {
         "Your busiest day was",
         aa.busiestDay.name,
         `A ${aa.busiestDay.weekday}, with ${aa.busiestDay.count} creates and edits.`,
+        "Each square is a day of 2026. A brighter square had more creates and edits. The files end on December 28.",
         "Your favorite weekday",
         `${aa.favoriteWeekday.weekday}s: ${aa.favoriteWeekday.count} creates and edits`,
       ],
@@ -521,6 +529,7 @@ describe("the words for other numbers", () => {
         "Your busiest day was",
         "March 1",
         "A Sunday, with 2 segments created or edited.",
+        "Each square is a day of 2026. A brighter square had more segments created or edited.",
         "Your favorite weekday",
         "Mondays: 31 segments created or edited",
       ],
@@ -528,6 +537,7 @@ describe("the words for other numbers", () => {
     });
     expect(busiestDayText(true, 1)?.lines.slice(2)).toEqual([
       "A Sunday, with 2 creates and edits.",
+      "Each square is a day of 2026. A brighter square had more creates and edits.",
       "Your favorite weekday",
       "Mondays: 1 create or edit",
     ]);

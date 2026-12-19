@@ -102,6 +102,16 @@ describe("your year in numbers", () => {
     expect(cards.busiestMonth?.months.slice(0, 3)).toEqual([0, 1, 2]);
   });
 
+  it("calls a modified time with no zone the creation when its digits match a created time with Z", () => {
+    const cards = buildCards(
+      modelOf(
+        snapshot("2026-03-31", { segments: [built("new", { created: "2026-03-01T09:00:41.000Z", modified: "2026-03-01T09:00:41.000" })] }),
+      ),
+      YEAR,
+    );
+    expect(cards.yearInNumbers).toMatchObject({ created: 1, edited: 0 });
+  });
+
   it("is missing when no segment or calculated metric has a date, or nothing happened", () => {
     expect(buildCards(modelOf(snapshot("2026-06-30", { segments: [built("a")] })), YEAR).yearInNumbers).toBeNull();
     expect(
@@ -320,9 +330,30 @@ describe("vintage award", () => {
       name: "Never changed",
       lastChanged: at("2019-08-15"),
       neverEdited: true,
+      asWritten: false,
       fullYears: 6,
       counted: ["segment", "calculatedMetric"],
     });
+  });
+
+  it("counts a whole year when the snapshot time has no zone and the last change has Z, with the same digits after the year", () => {
+    const taken = { takenAt: "2026-04-30T12:00:00.000" };
+    const cards = buildCards(
+      modelOf(snapshot("2026-04-30", { ...taken, segments: [built("s", { created: "2019-04-30T12:00:00.000Z" })] })),
+      YEAR,
+    );
+    expect(cards.vintage?.fullYears).toBe(7);
+  });
+
+  it("breaks a tie by name when one time has no zone and the other has Z, with the same digits", () => {
+    const alpha = built("a", { name: "Alpha", created: "2019-08-15T09:00:00.000Z" });
+    const beta = built("b", { name: "Beta", created: "2019-08-15T09:00:00.000" });
+    for (const segments of [
+      [alpha, beta],
+      [beta, alpha],
+    ]) {
+      expect(buildCards(modelOf(snapshot("2026-04-30", { segments })), YEAR).vintage?.name).toBe("Alpha");
+    }
   });
 
   it("is missing when everything was changed this year", () => {
@@ -684,6 +715,11 @@ describe("busiest day", () => {
       favorite: { weekday: "Wednesday", count: 3 },
       counted: ["segment", "calculatedMetric"],
       createdKnown: true,
+      asWritten: false,
+      days: expect.any(Array),
+      // June 30 is the 181st day of 2026.
+      knownDays: 181,
+      end: expect.objectContaining({ key: "2026-06-30" }),
     });
   });
 
@@ -738,6 +774,10 @@ describe("busiest day", () => {
       favorite: { weekday: "Thursday", count: 2 },
       counted: ["segment"],
       createdKnown: false,
+      asWritten: false,
+      days: expect.any(Array),
+      knownDays: 151,
+      end: expect.objectContaining({ key: "2026-05-31" }),
     });
     expect(cards.busiestMonth?.months[3]).toBe(2);
   });
@@ -771,6 +811,53 @@ describe("busiest day", () => {
     const ones = [built("a", { created: at("2026-01-05") }), built("b", { created: at("2026-02-05") })];
     expect(buildCards(modelOf(snapshot("2026-04-30", { segments: ones })), YEAR).busiestDay).toBeNull();
     expect(buildCards(modelOf(snapshot("2026-04-30", { segments: ones })), YEAR + 1).busiestDay).toBeNull();
+  });
+});
+
+describe("the year day by day on the busiest day card", () => {
+  /** Two creates on March 4, three on July 1 and one on December 30, by day of the year from 0. */
+  const changes = [
+    ...["a", "b"].map((id) => built(id, { created: at("2026-03-04") })),
+    ...["c", "d", "e"].map((id) => built(id, { created: at("2026-07-01") })),
+    built("f", { created: at("2026-12-30") }),
+  ];
+
+  it("counts the creates and edits of each day, January 1 first, and zero on every other day", () => {
+    const days = buildCards(modelOf(snapshot("2027-01-15", { segments: changes })), YEAR).busiestDay?.days ?? [];
+    expect(days).toHaveLength(365);
+    expect([days[62], days[181], days[363]]).toEqual([2, 3, 1]);
+    expect(days.reduce((total, count) => total + count, 0)).toBe(6);
+  });
+
+  it("has 366 days in a leap year", () => {
+    const leap = changes.map((one) => ({ ...one, created: one.created?.replace("2026", "2028") ?? null }));
+    const days = buildCards(modelOf(snapshot("2029-01-15", { segments: leap })), 2028).busiestDay?.days ?? [];
+    expect(days).toHaveLength(366);
+    // March 4 is a day later in a leap year.
+    expect([days[63], days[182], days[364]]).toEqual([2, 3, 1]);
+  });
+
+  it("knows the days up to the snapshot it reads, and the whole year when a snapshot was taken after it", () => {
+    const early = changes.slice(0, 5);
+    expect(buildCards(modelOf(snapshot("2026-10-05", { segments: early })), YEAR).busiestDay?.knownDays).toBe(278);
+    expect(buildCards(modelOf(snapshot("2027-01-15", { segments: changes })), YEAR).busiestDay?.knownDays).toBe(365);
+    // A snapshot of the next year shows the changes after the snapshot of this year, so it knows the whole year.
+    const both = modelOf(snapshot("2026-10-05", { segments: early }), snapshot("2027-01-15", { segments: changes }));
+    expect(buildCards(both, YEAR).busiestDay?.knownDays).toBe(365);
+  });
+
+  it("knows every day that has a change, even one after the snapshot", () => {
+    // A time as written is not moved by the zone, so it can fall on a day after the snapshot.
+    const late = [
+      built("a", { created: at("2026-10-01") }),
+      built("b", { created: at("2026-10-01") }),
+      built("c", { created: "2026-10-06T01:00:00.000" }),
+    ];
+    const card = buildCards(modelOf(snapshot("2026-10-05", { segments: late })), YEAR).busiestDay;
+    expect(card?.knownDays).toBe(279);
+    expect(card?.days[278]).toBe(1);
+    // The files end on the day of that change, not of the snapshot.
+    expect(card?.end?.key).toBe("2026-10-06");
   });
 });
 

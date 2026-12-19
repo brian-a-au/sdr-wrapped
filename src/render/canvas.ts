@@ -6,7 +6,7 @@
  * needs no "blob:" or "data:" source in the page's Content Security Policy.
  */
 import { letters } from "./layout.ts";
-import { type Font, FONT_FAMILIES, fontCss, type Measure, type Scene, SIZE } from "./scene.ts";
+import { type Font, FONT_FAMILIES, fontCss, type Measure, type Scene } from "./scene.ts";
 
 /** One font of each kind and weight that the cards use. The size does not matter for loading. */
 const FONTS: readonly Font[] = [
@@ -135,7 +135,7 @@ export const MAX_WIDTH_SLACK = 0.005;
  */
 export function drawScene(pen: CanvasRenderingContext2D, scene: Scene): void {
   pen.fillStyle = scene.background;
-  pen.fillRect(0, 0, SIZE, SIZE);
+  pen.fillRect(0, 0, scene.width, scene.height);
   pen.textBaseline = "alphabetic";
   for (const item of scene.items) {
     if (item.kind === "shape") {
@@ -185,8 +185,8 @@ export function drawScene(pen: CanvasRenderingContext2D, scene: Scene): void {
 /** The scene as the bytes of a PNG file. */
 export async function sceneToPng(scene: Scene): Promise<Uint8Array> {
   const canvas = document.createElement("canvas");
-  canvas.width = SIZE;
-  canvas.height = SIZE;
+  canvas.width = scene.width;
+  canvas.height = scene.height;
   drawScene(context(canvas), scene);
   const blob = await new Promise<Blob | null>((resolve) => {
     canvas.toBlob(resolve, "image/png");

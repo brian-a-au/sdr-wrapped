@@ -2,23 +2,25 @@
  * The words the page shows for what it read. These are plain functions with no DOM, so unit
  * tests can check every word. Nothing here shows an ID.
  */
-import { SIZE } from "../render/scene.ts";
+import { type Shape, SIZE, STORY_HEIGHT } from "../render/scene.ts";
 import type { FileReading, Grade, Model, Snapshot } from "../read/model.ts";
 import { type CardWords, linesOf, type SummaryWords } from "../cards/text.ts";
+import { digitsOf } from "../read/time.ts";
+import { type LocalDate, localDate } from "../read/zone.ts";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-function monthOf(iso: string): string {
-  return MONTHS[Number(iso.slice(5, 7)) - 1] ?? "";
+function monthOf(date: LocalDate): string {
+  return MONTHS[date.month - 1] ?? "";
 }
 
-function yearOf(iso: string): string {
-  return iso.slice(0, 4);
-}
-
-/** A day in UTC, e.g., "Jan 28, 2026". The times in the model are ISO texts in UTC. */
-export function formatDay(iso: string): string {
-  return `${monthOf(iso)} ${Number(iso.slice(8, 10))}, ${yearOf(iso)}`;
+/**
+ * A day, e.g., "Jan 28, 2026", in the zone the cards use, so a file's day in the list agrees
+ * with its cards. A time the file gives no zone for is as written.
+ */
+export function formatDay(time: string, zone: string): string {
+  const date = localDate(time, zone);
+  return `${monthOf(date)} ${date.day}, ${date.year}`;
 }
 
 /** A count with its word, e.g., "1 metric" or "1,204 metrics". */
@@ -26,13 +28,14 @@ function count(n: number, one: string, many = `${one}s`): string {
   return `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 }
 
-function snapshotChip(snapshots: readonly Snapshot[]): string | null {
-  const first = snapshots[0]?.takenAt;
-  const last = snapshots.at(-1)?.takenAt;
-  if (first === undefined || last === undefined) return null;
+function snapshotChip(snapshots: readonly Snapshot[], zone: string): string | null {
+  const firstTime = snapshots[0]?.takenAt;
+  const lastTime = snapshots.at(-1)?.takenAt;
+  if (firstTime === undefined || lastTime === undefined) return null;
+  const [first, last] = [localDate(firstTime, zone), localDate(lastTime, zone)];
   const start = `${count(snapshots.length, "snapshot")}, `;
-  if (yearOf(first) !== yearOf(last)) return `${start}${monthOf(first)} ${yearOf(first)} to ${monthOf(last)} ${yearOf(last)}`;
-  if (monthOf(first) === monthOf(last)) return `${start}${monthOf(first)} ${yearOf(first)}`;
+  if (first.year !== last.year) return `${start}${monthOf(first)} ${first.year} to ${monthOf(last)} ${last.year}`;
+  if (first.month === last.month) return `${start}${monthOf(first)} ${first.year}`;
   return `${start}${monthOf(first)} to ${monthOf(last)}`;
 }
 
@@ -49,9 +52,9 @@ function gradeChip(grades: readonly Grade[]): string | null {
   return first.rubricVersion === null ? start : `${start}, pack ${first.rubricVersion}`;
 }
 
-/** The short labels after "Loaded:". */
-export function chipsFor(model: Model): string[] {
-  return [model.implementation.name, snapshotChip(model.snapshots), gradeChip(model.grades)].filter((chip) => chip !== null);
+/** The short labels after "Loaded:". The months are in the zone the cards use. */
+export function chipsFor(model: Model, zone: string): string[] {
+  return [model.implementation.name, snapshotChip(model.snapshots, zone), gradeChip(model.grades)].filter((chip) => chip !== null);
 }
 
 export interface FileRow {
@@ -62,7 +65,7 @@ export interface FileRow {
   notes: string[];
 }
 
-function describeSnapshot(snapshot: Snapshot): string {
+function describeSnapshot(snapshot: Snapshot, zone: string): string {
   const parts = [
     count(snapshot.dimensions.length, "dimension"),
     count(snapshot.metrics.length, "metric"),
@@ -72,27 +75,27 @@ function describeSnapshot(snapshot: Snapshot): string {
   // Only CJA has derived fields.
   if (snapshot.platform === "cja") parts.push(count(snapshot.derivedFields.length, "derived field"));
   const what = snapshot.platform === "cja" ? "Data view snapshot" : "Report suite snapshot";
-  return `${what}, ${formatDay(snapshot.takenAt)}. ${parts.join(", ")}.`;
+  return `${what}, ${formatDay(snapshot.takenAt, zone)}. ${parts.join(", ")}.`;
 }
 
-function describeGrade(grade: Grade): string {
+function describeGrade(grade: Grade, zone: string): string {
   const pack = grade.rubricVersion === null ? "" : `, pack ${grade.rubricVersion}`;
-  return `Grade, ${formatDay(grade.generatedAt)}. ${grade.grade}, ${grade.overallPct}%${pack}.`;
+  return `Grade, ${formatDay(grade.generatedAt, zone)}. ${grade.grade}, ${grade.overallPct}%${pack}.`;
 }
 
 function timeOf(file: FileReading): string {
   if (file.status !== "read") return "";
-  return file.item.kind === "snapshot" ? file.item.takenAt : file.item.generatedAt;
+  return digitsOf(file.item.kind === "snapshot" ? file.item.takenAt : file.item.generatedAt);
 }
 
 const ORDER = { read: 0, skipped: 1, bad: 2 } as const;
 
-/** One row for each file: the files that were read first, in order of time, then the rest. */
-export function fileRows(files: readonly FileReading[]): FileRow[] {
+/** One row for each file: the files that were read first, in order of time, then the rest. Each day is in the zone the cards use. */
+export function fileRows(files: readonly FileReading[], zone: string): FileRow[] {
   const sorted = files.toSorted((a, b) => ORDER[a.status] - ORDER[b.status] || timeOf(a).localeCompare(timeOf(b)));
   return sorted.map((file): FileRow => {
     if (file.status === "read") {
-      const detail = file.item.kind === "snapshot" ? describeSnapshot(file.item) : describeGrade(file.item);
+      const detail = file.item.kind === "snapshot" ? describeSnapshot(file.item, zone) : describeGrade(file.item, zone);
       return { name: file.name, status: "read", label: "Read", detail, notes: file.notes };
     }
     return {
@@ -114,27 +117,32 @@ export function summaryLine(files: readonly FileReading[]): string {
  * The years the page can try for cards, newest first: each year that has a snapshot or a grade,
  * the years between them, and the year before the oldest snapshot, whose dates that snapshot
  * still holds. A grade holds no dates of an earlier year, so no year comes before the oldest grade.
+ * Each year is cut in the zone, as the cards cut it.
  */
-export function yearsToTry(model: Model): number[] {
-  const newest = Math.max(model.year, ...model.grades.map((grade) => Number(yearOf(grade.generatedAt))));
-  const oldest = Math.min(
-    ...model.snapshots.slice(0, 1).map((snapshot) => Number(yearOf(snapshot.takenAt)) - 1),
-    ...model.grades.slice(0, 1).map((grade) => Number(yearOf(grade.generatedAt))),
-  );
+export function yearsToTry(model: Model, zone = "UTC"): number[] {
+  const yearIn = (time: string) => localDate(time, zone).year;
+  const snapshots = model.snapshots.map((snapshot) => yearIn(snapshot.takenAt));
+  const grades = model.grades.map((grade) => yearIn(grade.generatedAt));
+  const newest = Math.max(...snapshots, ...grades);
+  const oldest = Math.min(...snapshots.map((year) => year - 1), ...grades);
+  // A model always has a snapshot or a grade, so both are numbers.
   return Array.from({ length: Math.max(1, newest - oldest + 1) }, (_, index) => newest - index);
 }
 
 /** The line under "Your cards". */
-export function cardsNote(cards: number, year: number): string {
-  return `${cards} ${cards === 1 ? "card" : "cards"} and a summary for ${year}. Each is a ${SIZE} by ${SIZE} image.`;
+export function cardsNote(cards: number, year: number, shape: Shape = "square"): string {
+  const height = shape === "story" ? STORY_HEIGHT : SIZE;
+  return `${cards} ${cards === 1 ? "card" : "cards"} and a summary for ${year}. Each is a ${SIZE} by ${height} image.`;
 }
 
 /**
- * The file name of a card's image, e.g., "sdr-wrapped-2026-2-busiest-month.png". It holds the
- * year and the card, and nothing from the files: no name and no ID of the implementation.
+ * The file name of a card's image, e.g., "sdr-wrapped-2026-2-busiest-month.png", or
+ * "sdr-wrapped-2026-2-busiest-month-story.png" for a story. It holds the year, the card and the
+ * shape, and nothing from the files: no name and no ID of the implementation.
  */
-export function imageName(year: number, key: string, index: number): string {
-  return key === "summary" ? `sdr-wrapped-${year}-summary.png` : `sdr-wrapped-${year}-${index + 1}-${key}.png`;
+export function imageName(year: number, key: string, index: number, shape: Shape = "square"): string {
+  const end = shape === "story" ? "-story.png" : ".png";
+  return key === "summary" ? `sdr-wrapped-${year}-summary${end}` : `sdr-wrapped-${year}-${index + 1}-${key}${end}`;
 }
 
 /** A text the page wrote in capitals, in sentence case, e.g., "BUSIEST MONTH" as "Busiest month". */

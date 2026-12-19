@@ -14,6 +14,11 @@ function topThree(builders: Array<{ name?: string; ownerId?: string; created: nu
   return builders.slice(0, 3).map((builder) => ({ owner: builder.name ?? builder.ownerId, created: builder.created }));
 }
 
+/** The day of the year of a planted time in UTC, from 1 for January 1, e.g., 362 for "2026-12-28T14:00:00.000Z". */
+function dayOfYear(time: string): number {
+  return (Date.parse(time.slice(0, 10)) - Date.parse(`${time.slice(0, 4)}-01-01`)) / 86_400_000 + 1;
+}
+
 /** The glow-up of the two grader files, from the grades the script planted. */
 function plantedGlowUp() {
   const { first, last, rubric, findingsStopped, files } = cja.grades;
@@ -23,6 +28,7 @@ function plantedGlowUp() {
   return {
     first: { generatedAt: first.generatedAt, grade: first.grade, percent: first.overallPercent },
     last: { generatedAt: last.generatedAt, grade: last.grade, percent: last.overallPercent },
+    asWritten: false,
     categories: first.categories.map((category: { name: string; percent: number }) => ({
       name: category.name,
       before: category.percent,
@@ -72,6 +78,7 @@ describe("the cards on the CJA year", () => {
       name: cja.oldest.name,
       lastChanged: cja.oldest.lastChanged.replace("Z", ".000Z"),
       neverEdited: false,
+      asWritten: false,
       fullYears: 7,
       counted: ["segment", "calculatedMetric"],
     });
@@ -141,6 +148,10 @@ describe("the cards on the CJA year", () => {
       favorite: cja.favoriteWeekday,
       counted: cja.busiestDay.families,
       createdKnown: true,
+      asWritten: false,
+      days: expect.any(Array),
+      knownDays: dayOfYear(cja.snapshotTimes.at(-1)),
+      end: expect.objectContaining({ key: cja.snapshotTimes.at(-1)?.slice(0, 10) }),
     });
   });
 
@@ -164,6 +175,7 @@ describe("the history cards on the CJA year", () => {
       counted: ["dimension", "metric"],
       first: { takenAt: cja.snapshotTimes[0], count: cja.fields.january },
       last: { takenAt: cja.snapshotTimes.at(-1), count: cja.fields.december },
+      asWritten: false,
       added: cja.fields.added,
       removed: cja.fields.removed,
       newest: cja.fields.newest,
@@ -185,9 +197,10 @@ describe("the history cards on the CJA year", () => {
 describe("the cards on the two grader files alone", () => {
   it("give the glow-up and no other card", () => {
     const model = modelOf(loadFixtures("grader"));
-    const { year, glowUp: card, ...others } = buildCards(model, YEAR);
+    const { year, zone, glowUp: card, ...others } = buildCards(model, YEAR);
     expect(year).toBe(YEAR);
-    expect(card).toEqual(glowUp(model, YEAR));
+    expect(zone).toBe("UTC");
+    expect(card).toEqual(glowUp(model, YEAR, "UTC"));
     expect(card).toEqual(plantedGlowUp());
     expect(others).toEqual({
       yearInNumbers: null,
@@ -220,6 +233,7 @@ describe("the history cards on the AA year", () => {
       counted: ["dimension", "metric"],
       first: { takenAt: aa.snapshotTimes[0], count: aa.fields.january },
       last: { takenAt: aa.snapshotTimes.at(-1), count: aa.fields.december },
+      asWritten: false,
       added: aa.fields.added,
       removed: aa.fields.removed,
       newest: expect.any(Array),
@@ -311,6 +325,10 @@ describe("the cards on the AA year", () => {
       favorite: aa.favoriteWeekday,
       counted: aa.busiestDay.families,
       createdKnown: true,
+      asWritten: false,
+      days: expect.any(Array),
+      knownDays: dayOfYear(aa.snapshotTimes.at(-1)),
+      end: expect.objectContaining({ key: aa.snapshotTimes.at(-1)?.slice(0, 10) }),
     });
   });
 
@@ -383,4 +401,49 @@ describe("the cards for another year", () => {
       cja.january.dimensions + cja.january.metrics + cja.january.segments + cja.january.calculatedMetrics,
     );
   });
+});
+
+describe("the cards of each sample in the zone planted under zoned", () => {
+  for (const [name, folders, counts] of [
+    ["CJA", ["cja", "grader"], cja],
+    ["AA", ["aa"], aa],
+  ] as const) {
+    it(`give the busiest day, the favorite weekday and the busiest month planted for the zone, on the ${name} year`, () => {
+      const { zoned } = counts;
+      // The zone moves days, so these differ from the UTC values, and a page that cut in UTC would fail.
+      expect([zoned.busiestDay.day, zoned.busiestDay.count]).not.toEqual([counts.busiestDay.date, counts.busiestDay.count]);
+      expect(zoned.favoriteWeekday.count).not.toBe(counts.favoriteWeekday.count);
+      const cards = buildCards(modelOf(loadFixtures(...folders)), YEAR, zoned.zone);
+      expect(cards.busiestDay).toMatchObject({
+        day: zoned.busiestDay.day,
+        weekday: zoned.busiestDay.weekday,
+        count: zoned.busiestDay.count,
+        favorite: zoned.favoriteWeekday,
+      });
+      expect(cards.busiestMonth?.busiest).toBe(zoned.busiestMonth.month - 1);
+      expect(cards.busiestMonth?.months[zoned.busiestMonth.month - 1]).toBe(zoned.busiestMonth.count);
+    });
+  }
+});
+
+describe("the year day by day of each sample", () => {
+  for (const [name, folders, counts] of [
+    ["CJA", ["cja", "grader"], cja],
+    ["AA", ["aa"], aa],
+  ] as const) {
+    for (const zone of ["UTC", counts.zoned.zone]) {
+      const planted = zone === "UTC" ? counts : counts.zoned;
+      const busiest = zone === "UTC" ? counts.busiestDay : { date: counts.zoned.busiestDay.day, count: counts.zoned.busiestDay.count };
+      it(`has the days with a change and the changes planted, on the ${name} year in ${zone}`, () => {
+        const card = buildCards(modelOf(loadFixtures(...folders)), YEAR, zone).busiestDay;
+        const days = card?.days ?? [];
+        expect(days).toHaveLength(365);
+        expect(days.filter((count) => count > 0)).toHaveLength(planted.activeDays);
+        expect(days.reduce((total, count) => total + count, 0)).toBe(planted.changes);
+        // The busiest day's count is the largest, at its own day.
+        expect(Math.max(...days)).toBe(busiest.count);
+        expect(days[dayOfYear(busiest.date) - 1]).toBe(busiest.count);
+      });
+    }
+  }
 });

@@ -91,8 +91,8 @@ describe("cja_auto_sdr JSON output", () => {
       description: null,
       approved: false,
       sharedTo: null,
-      created: "2021-06-01T09:00:00.000Z",
-      modified: "2026-01-12T16:30:00.000Z",
+      created: "2021-06-01T09:00:00.000",
+      modified: "2026-01-12T16:30:00.000",
     });
     expect(snapshot.calculatedMetrics[0]).toMatchObject({ id: "cm_test_1", owner: null, approved: true, sharedTo: 3 });
     expect(snapshot.derivedFields[0]).toEqual({
@@ -160,16 +160,18 @@ describe("cja_auto_sdr JSON output", () => {
     const data = cjaOutput();
     (data.metadata as Json)["Generated Date & timestamp and timezone"] = "2026-03-28 06:00:00 CST";
     const { snapshot, notes } = readSnapshot(data);
-    expect(snapshot.takenAt).toBe("2026-03-28T06:00:00.000Z");
-    expect(notes).toEqual(['The time zone "CST" is not one this page knows, so the snapshot time was read as UTC.']);
+    expect(snapshot.takenAt).toBe("2026-03-28T06:00:00.000");
+    expect(notes).toEqual(['The time zone "CST" is not one this page knows, so the snapshot time is used as the file writes it.']);
   });
 
   it("reads a time with a long zone name, as Windows writes it, and says so in the zone note", () => {
     const data = cjaOutput();
     (data.metadata as Json)["Generated Date & timestamp and timezone"] = "2026-03-28 06:00:00 Pacific Daylight Time";
     const { snapshot, notes } = readSnapshot(data);
-    expect(snapshot.takenAt).toBe("2026-03-28T06:00:00.000Z");
-    expect(notes).toEqual(['The time zone "Pacific Daylight Time" is not one this page knows, so the snapshot time was read as UTC.']);
+    expect(snapshot.takenAt).toBe("2026-03-28T06:00:00.000");
+    expect(notes).toEqual([
+      'The time zone "Pacific Daylight Time" is not one this page knows, so the snapshot time is used as the file writes it.',
+    ]);
   });
 
   it("keeps a date it cannot read as no date, and counts it in a note", () => {
@@ -372,7 +374,7 @@ describe("cja_auto_sdr snapshots", () => {
     }
   });
 
-  it("reads an inventory of null as not collected, and a time with no zone as UTC", () => {
+  it("reads an inventory of null as not collected, and keeps a time with no zone as the file writes it", () => {
     const snapshot = cjaSnapshot();
     snapshot.segments_inventory = null;
     snapshot.calculated_metrics_inventory = null;
@@ -380,6 +382,6 @@ describe("cja_auto_sdr snapshots", () => {
     const read = readSnapshot(snapshot).snapshot;
     expect(read.segments).toEqual([]);
     expect(read.calculatedMetrics).toEqual([]);
-    expect(read.takenAt).toBe("2026-03-28T13:00:00.000Z");
+    expect(read.takenAt).toBe("2026-03-28T13:00:00.000");
   });
 });

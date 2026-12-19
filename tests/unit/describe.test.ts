@@ -40,6 +40,11 @@ function load(files: Array<[string, string]>): Loaded {
   return buildModel(files.map(([name, content]) => readFile(name, content)));
 }
 
+/** The names of the files, in the order of the file list. */
+function rowNames(files: Array<[string, string]>): string[] {
+  return fileRows(load(files).files, "UTC").map((row) => row.name);
+}
+
 function model(files: string[]): Model {
   const loaded = load(files.map((content, index) => [`${index}.json`, content]));
   if (!loaded.ok || !loaded.model) throw new Error("no model");
@@ -47,10 +52,17 @@ function model(files: string[]): Model {
 }
 
 describe("formatDay", () => {
-  it("writes the day in UTC", () => {
-    expect(formatDay("2026-01-28T14:00:00.000Z")).toBe("Jan 28, 2026");
-    expect(formatDay("2026-12-31T23:59:59.000Z")).toBe("Dec 31, 2026");
-    expect(formatDay("2026-03-01T00:00:00.000Z")).toBe("Mar 1, 2026");
+  it("writes the day in the zone", () => {
+    expect(formatDay("2026-01-28T14:00:00.000Z", "UTC")).toBe("Jan 28, 2026");
+    expect(formatDay("2026-12-31T23:59:59.000Z", "UTC")).toBe("Dec 31, 2026");
+    expect(formatDay("2026-03-01T00:00:00.000Z", "UTC")).toBe("Mar 1, 2026");
+    // 20:00 in UTC is 05:00 the next day in Tokyo.
+    expect(formatDay("2026-12-31T20:00:00.000Z", "Asia/Tokyo")).toBe("Jan 1, 2027");
+  });
+
+  it("writes a time the file gives no zone for as written, in every zone", () => {
+    for (const zone of ["UTC", "Asia/Tokyo", "America/Los_Angeles"])
+      expect(formatDay("2026-12-31T20:00:00.000", zone), zone).toBe("Dec 31, 2026");
   });
 });
 
@@ -63,12 +75,13 @@ describe("chipsFor", () => {
         gradeAt("2026-01-28T06:00:00Z"),
         gradeAt("2026-12-28T06:00:00Z"),
       ]),
+      "UTC",
     );
     expect(chips).toEqual(["Test data view", "2 snapshots, Jan to Dec", "2 grades, pack 2.0"]);
   });
 
   it("writes one snapshot and one grade in the singular", () => {
-    expect(chipsFor(model([cjaAt("2026-03-28 06:00:00 UTC"), gradeAt("2026-03-28T06:00:00Z")]))).toEqual([
+    expect(chipsFor(model([cjaAt("2026-03-28 06:00:00 UTC"), gradeAt("2026-03-28T06:00:00Z")]), "UTC")).toEqual([
       "Test data view",
       "1 snapshot, Mar 2026",
       "1 grade, pack 2.0",
@@ -76,31 +89,42 @@ describe("chipsFor", () => {
   });
 
   it("adds the years when the snapshots span more than one", () => {
-    expect(chipsFor(model([cjaAt("2025-11-28 06:00:00 UTC"), cjaAt("2026-12-28 06:00:00 UTC")]))).toEqual([
+    expect(chipsFor(model([cjaAt("2025-11-28 06:00:00 UTC"), cjaAt("2026-12-28 06:00:00 UTC")]), "UTC")).toEqual([
       "Test data view",
       "2 snapshots, Nov 2025 to Dec 2026",
     ]);
   });
 
   it("names the month once when all snapshots are from one month", () => {
-    expect(chipsFor(model([cjaAt("2026-03-02 06:00:00 UTC"), cjaAt("2026-03-28 06:00:00 UTC")]))).toEqual([
+    expect(chipsFor(model([cjaAt("2026-03-02 06:00:00 UTC"), cjaAt("2026-03-28 06:00:00 UTC")]), "UTC")).toEqual([
       "Test data view",
       "2 snapshots, Mar 2026",
     ]);
   });
 
   it("leaves out the snapshot chip for grades alone", () => {
-    expect(chipsFor(model([gradeAt("2026-03-28T06:00:00Z")]))).toEqual(["Test data view", "1 grade, pack 2.0"]);
+    expect(chipsFor(model([gradeAt("2026-03-28T06:00:00Z")]), "UTC")).toEqual(["Test data view", "1 grade, pack 2.0"]);
+  });
+
+  it("names the months of the snapshots in the zone, and a time with no zone as written", () => {
+    // 20:00 on March 31 in UTC is April 1 in Tokyo.
+    const files = [cjaAt("2026-01-28 06:00:00 UTC"), cjaAt("2026-03-31 20:00:00 UTC")];
+    expect(chipsFor(model(files), "UTC")[1]).toBe("2 snapshots, Jan to Mar");
+    expect(chipsFor(model(files), "Asia/Tokyo")[1]).toBe("2 snapshots, Jan to Apr");
+    const written = [cjaAt("2026-01-28 06:00:00"), cjaAt("2026-03-31 20:00:00")];
+    expect(chipsFor(model(written), "Asia/Tokyo")[1]).toBe("2 snapshots, Jan to Mar");
+    // 20:00 on December 31 in UTC is in the next year in Tokyo.
+    expect(chipsFor(model([cjaAt("2026-12-31 20:00:00 UTC")]), "Asia/Tokyo")[1]).toBe("1 snapshot, Jan 2027");
   });
 
   it("says when the grades are from more than one rubric, or name none", () => {
     expect(
-      chipsFor(model([gradeAt("2026-01-28T06:00:00Z"), gradeAt("2026-02-28T06:00:00Z", { pack: "default", version: "3.0" })]))[1],
+      chipsFor(model([gradeAt("2026-01-28T06:00:00Z"), gradeAt("2026-02-28T06:00:00Z", { pack: "default", version: "3.0" })]), "UTC")[1],
     ).toBe("2 grades, 2 packs");
-    expect(chipsFor(model([gradeAt("2026-01-28T06:00:00Z"), gradeAt("2026-02-28T06:00:00Z", { pack: "strict", version: "2.0" })]))[1]).toBe(
-      "2 grades, 2 packs",
-    );
-    expect(chipsFor(model([gradeAt("2026-01-28T06:00:00Z", null)]))[1]).toBe("1 grade");
+    expect(
+      chipsFor(model([gradeAt("2026-01-28T06:00:00Z"), gradeAt("2026-02-28T06:00:00Z", { pack: "strict", version: "2.0" })]), "UTC")[1],
+    ).toBe("2 grades, 2 packs");
+    expect(chipsFor(model([gradeAt("2026-01-28T06:00:00Z", null)]), "UTC")[1]).toBe("1 grade");
   });
 });
 
@@ -116,6 +140,7 @@ describe("fileRows", () => {
         ["grade.json", gradeAt("2026-01-28T06:00:00Z")],
         ["jan.json", cjaAt("2026-01-28 06:00:00 UTC")],
       ]).files,
+      "UTC",
     );
     expect(rows).toEqual([
       { name: "grade.json", status: "read", label: "Read", detail: "Grade, Jan 28, 2026. B-, 81%, pack 2.0.", notes: [] },
@@ -144,14 +169,50 @@ describe("fileRows", () => {
     ]);
   });
 
+  it("keeps two files in load order when one time has no zone and the other has Z, with the same digits", () => {
+    const withZone = gradeAt("2026-01-28T06:00:00Z", { pack: "alpha", version: "1.0" });
+    const noZone = gradeAt("2026-01-28T06:00:00", { pack: "beta", version: "1.0" });
+    expect(
+      rowNames([
+        ["with-zone.json", withZone],
+        ["no-zone.json", noZone],
+      ]),
+    ).toEqual(["with-zone.json", "no-zone.json"]);
+    expect(
+      rowNames([
+        ["no-zone.json", noZone],
+        ["with-zone.json", withZone],
+      ]),
+    ).toEqual(["no-zone.json", "with-zone.json"]);
+  });
+
+  it("writes each day in the zone, and a time with no zone as written", () => {
+    const files = load([
+      ["moment.json", cjaAt("2026-01-28 20:00:00 UTC")],
+      ["grade.json", gradeAt("2026-01-28T20:00:00Z")],
+    ]).files;
+    expect(
+      fileRows(files, "UTC")
+        .map((row) => row.detail.slice(0, row.detail.indexOf(".")))
+        .toSorted(),
+    ).toEqual(["Data view snapshot, Jan 28, 2026", "Grade, Jan 28, 2026"]);
+    expect(
+      fileRows(files, "Asia/Tokyo")
+        .map((row) => row.detail.slice(0, row.detail.indexOf(".")))
+        .toSorted(),
+    ).toEqual(["Data view snapshot, Jan 29, 2026", "Grade, Jan 29, 2026"]);
+    const written = fileRows(load([["written.json", cjaAt("2026-01-28 20:00:00")]]).files, "Asia/Tokyo");
+    expect(written[0]?.detail).toMatch(/^Data view snapshot, Jan 28, 2026\./);
+  });
+
   it("describes a report suite snapshot, with no derived fields", () => {
-    const rows = fileRows(load([["aa.json", text(aaSnapshot())]]).files);
+    const rows = fileRows(load([["aa.json", text(aaSnapshot())]]).files, "UTC");
     expect(rows[0]?.detail).toBe("Report suite snapshot, Mar 28, 2026. 2 dimensions, 1 metric, 1 segment, 1 calculated metric.");
   });
 
   it("keeps the notes of a file", () => {
-    const rows = fileRows(load([["a.json", cjaAt("2026-01-28 06:00:00 CST")]]).files);
-    expect(rows[0]?.notes).toEqual(['The time zone "CST" is not one this page knows, so the snapshot time was read as UTC.']);
+    const rows = fileRows(load([["a.json", cjaAt("2026-01-28 06:00:00 CST")]]).files, "UTC");
+    expect(rows[0]?.notes).toEqual(['The time zone "CST" is not one this page knows, so the snapshot time is used as the file writes it.']);
   });
 
   it("never shows an ID", () => {
@@ -160,6 +221,7 @@ describe("fileRows", () => {
         ["a.json", cjaAt("2026-01-28 06:00:00 UTC")],
         ["g.json", gradeAt("2026-01-28T06:00:00Z")],
       ]).files,
+      "UTC",
     );
     expect(JSON.stringify(rows)).not.toMatch(/dv_test_one|s_test_1|cm_test_1|TEST-001/);
   });
@@ -209,6 +271,11 @@ describe("cardsNote", () => {
     expect(cardsNote(6, 2026)).toBe("6 cards and a summary for 2026. Each is a 1080 by 1080 image.");
     expect(cardsNote(1, 2025)).toBe("1 card and a summary for 2025. Each is a 1080 by 1080 image.");
   });
+
+  it("names the size of the shape chosen", () => {
+    expect(cardsNote(6, 2026, "square")).toBe("6 cards and a summary for 2026. Each is a 1080 by 1080 image.");
+    expect(cardsNote(6, 2026, "story")).toBe("6 cards and a summary for 2026. Each is a 1080 by 1920 image.");
+  });
 });
 
 /** A line as the alt text says it: the kind and a tile's label in their own letter case, and "/ 100" as "of 100". */
@@ -230,6 +297,14 @@ describe("imageName", () => {
   it("names the files of the cards with a tag or a name to hide by the year and the card alone", () => {
     expect(imageName(2026, "top-tags", 8)).toBe("sdr-wrapped-2026-9-top-tags.png");
     expect(imageName(2026, "most-shared", 9)).toBe("sdr-wrapped-2026-10-most-shared.png");
+  });
+
+  it("ends the name of a story image with -story, and names a square as before", () => {
+    // The busiest day is the third card, at index 2.
+    expect(imageName(2026, "busiest-day", 2, "story")).toBe("sdr-wrapped-2026-3-busiest-day-story.png");
+    expect(imageName(2026, "summary", 14, "story")).toBe("sdr-wrapped-2026-summary-story.png");
+    expect(imageName(2026, "busiest-day", 2, "square")).toBe("sdr-wrapped-2026-3-busiest-day.png");
+    expect(imageName(2026, "busiest-day", 2)).toBe("sdr-wrapped-2026-3-busiest-day.png");
   });
 });
 

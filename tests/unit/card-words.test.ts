@@ -1,5 +1,6 @@
 /** The words of each card in the parts the images are drawn from, and the words of the summary. */
 import { describe, expect, it } from "vitest";
+import type { BusiestDayCard } from "../../src/cards/busiest-day.ts";
 import type { FamilyGrewCard } from "../../src/cards/family-grew.ts";
 import type { GlowUpCard } from "../../src/cards/glow-up.ts";
 import { buildCards, type Cards } from "../../src/cards/index.ts";
@@ -12,6 +13,7 @@ import {
   summaryWords,
   type TextOptions,
 } from "../../src/cards/text.ts";
+import { localDate } from "../../src/read/zone.ts";
 import { expectedCounts, loadFixtures, modelOf } from "./helpers/fixtures.ts";
 
 const { cja, aa } = expectedCounts();
@@ -114,6 +116,11 @@ describe("the parts of the most shared and approved cards on the CJA year", () =
   });
 });
 
+/** The day of a sample's last snapshot in UTC, e.g., "December 28", from the time planted for it. */
+function lastSnapshotDay(snapshotTimes: readonly string[]): string {
+  return new Date(snapshotTimes.at(-1) ?? "").toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
+}
+
 describe("the parts of the busiest day and archetype cards", () => {
   it("busiest day: the day is the big line, then its weekday and count, then the favorite weekday as a row", () => {
     expect(word(cjaCards, "busiest-day")).toEqual({
@@ -124,6 +131,8 @@ describe("the parts of the busiest day and archetype cards", () => {
       detail: `A ${cja.busiestDay.weekday}, with ${cja.busiestDay.count} creates and edits.`,
       weekdayLead: "Your favorite weekday",
       weekdays: { big: `${cja.favoriteWeekday.weekday}s`, label: `${cja.favoriteWeekday.count} creates and edits` },
+      grid: expect.objectContaining({ firstWeekday: 3 }),
+      gridLabel: `Each square is a day of 2026. A brighter square had more creates and edits. The files end on ${lastSnapshotDay(cja.snapshotTimes)}.`,
       footnote: "Segments and calculated metrics, by created and modified dates. Days in UTC.",
     });
   });
@@ -229,6 +238,7 @@ describe("the words of the history cards", () => {
     counted: ["metric"],
     first: { takenAt: "2026-03-03T10:00:00.000Z", count: 1200 },
     last: { takenAt: "2026-03-28T10:00:00.000Z", count: 1190 },
+    asWritten: false,
     added: 0,
     removed: 10,
     newest: [],
@@ -243,6 +253,8 @@ describe("the words of the history cards", () => {
       after: { big: "1,190", label: "on March 28" },
       added: { big: "+0", label: "added during the year" },
       removed: { big: "\u221210", label: "removed during the year" },
+      // The card shows days, so it names the zone they are in.
+      footnote: "Compared by component ID across 2 snapshots. Days in UTC.",
     });
     // Two snapshots on one day are the start and the end of that day.
     const sameDay = { ...family, last: { takenAt: "2026-03-03T18:00:00.000Z", count: 1200 }, removed: 0 };
@@ -254,6 +266,7 @@ describe("the words of the history cards", () => {
       before: { label: "at the start" },
       after: { label: "at the end" },
       removed: { big: "0" },
+      footnote: "Compared by component ID across 2 snapshots. Days in UTC.",
     });
     // The card's name on the page says what the image says.
     expect(familyWords(family).name).toBe("The family slimmed down");
@@ -292,6 +305,7 @@ describe("the words of the history cards", () => {
     const glow: GlowUpCard = {
       first: { generatedAt: "2026-05-02T10:00:00.000Z", grade: "D", percent: 50 },
       last: { generatedAt: "2026-05-30T10:00:00.000Z", grade: "C", percent: 60 },
+      asWritten: false,
       categories: [
         { name: "Fell", before: 70, after: 65, top: false },
         { name: "Stayed", before: 70, after: 70, top: false },
@@ -305,6 +319,7 @@ describe("the words of the history cards", () => {
     const words = word({ ...cjaCards, glowUp: glow }, "glow-up");
     expect(words.detail).toBe("50% on May 2, 60% on May 30.");
     expect(words.legend).toBe("White mark: May 2. Bar: May 30. 1 finding stopped firing.");
+    expect(words.footnote).toBe("By sdr-grader's rubric, pack 3.1. A review aid, not a certificate. Days in UTC.");
     expect(words.categories.map((one) => one.delta)).toEqual(["\u22125", "+0"]);
     expect(word({ ...cjaCards, glowUp: { ...glow, findingsStopped: 0 } }, "glow-up").legend).toBe("White mark: May 2. Bar: May 30.");
 
@@ -326,9 +341,73 @@ describe("the words of the history cards", () => {
 
     // With grades from more than one pack, the footnote names the pack.
     const named = word({ ...cjaCards, glowUp: { ...glow, packNamed: true } }, "glow-up");
-    expect(named.footnote).toBe("By sdr-grader's rubric, pack made-up 3.1. A review aid, not a certificate.");
+    expect(named.footnote).toBe("By sdr-grader's rubric, pack made-up 3.1. A review aid, not a certificate. Days in UTC.");
     const long = word({ ...cjaCards, glowUp: { ...glow, packNamed: true, rubricPack: "p".repeat(120) } }, "glow-up");
-    expect(long.footnote).toBe(`By sdr-grader's rubric, pack ${"p".repeat(24)}… 3.1. A review aid, not a certificate.`);
+    expect(long.footnote).toBe(`By sdr-grader's rubric, pack ${"p".repeat(24)}… 3.1. A review aid, not a certificate. Days in UTC.`);
+  });
+});
+
+/** A busiest day card of a year with these counts from January 1 on, and zero on the other days. */
+function dayCard(counts: number[], knownDays = 365, year = 2026, parts: Partial<BusiestDayCard> = {}): Cards {
+  const length = year % 4 === 0 ? 366 : 365;
+  const days = Array.from({ length }, (_, index) => counts[index] ?? 0);
+  const busiestDay: BusiestDayCard = {
+    day: `${year}-01-06`,
+    weekday: "Tuesday",
+    count: Math.max(...days),
+    favorite: { weekday: "Tuesday", count: Math.max(...days) },
+    counted: ["segment"],
+    createdKnown: true,
+    asWritten: false,
+    days,
+    knownDays,
+    end: null,
+    ...parts,
+  };
+  return { ...aaCards, year, busiestDay };
+}
+
+describe("the year day by day on the busiest day card", () => {
+  it("gives each day a level of four, by its share of the busiest day, and never level 0 to a day with a change", () => {
+    const { grid } = word(dayCard([0, 1, 3, 5, 7, 9]), "busiest-day");
+    expect(grid.levels.slice(0, 6)).toEqual([0, 1, 2, 3, 4, 4]);
+    expect(grid.levels).toHaveLength(365);
+    const many = word(dayCard([1000, 1]), "busiest-day").grid.levels;
+    expect(many.slice(0, 2)).toEqual([4, 1]);
+  });
+
+  it("leaves the days after the files end blank, and says the day they end", () => {
+    const words = word(dayCard([0, 2], 278, 2026, { end: localDate("2026-10-05", "UTC") }), "busiest-day");
+    expect(words.grid.levels.slice(0, 278).every((level) => level !== null)).toBe(true);
+    expect(words.grid.levels.slice(278).every((level) => level === null)).toBe(true);
+    expect(words.gridLabel).toBe("Each square is a day of 2026. A brighter square had more creates and edits. The files end on October 5.");
+    expect(word(dayCard([0, 2]), "busiest-day").grid.levels).not.toContain(null);
+  });
+
+  it("starts the grid on the weekday of January 1, Monday as 0", () => {
+    expect(word(dayCard([0, 2]), "busiest-day").grid.firstWeekday).toBe(3);
+    expect(word(dayCard([0, 2], 366, 2028), "busiest-day").grid).toMatchObject({ firstWeekday: 5 });
+    expect(word(dayCard([0, 2], 366, 2040), "busiest-day").grid).toMatchObject({ firstWeekday: 6 });
+    expect(word(dayCard([0, 2], 366, 2040), "busiest-day").gridLabel).toMatch(/^Each square is a day of 2040\./);
+  });
+
+  it("says created or edited when the files give no created dates", () => {
+    const cards = dayCard([0, 2], 365, 2026, { createdKnown: false, counted: ["segment", "calculatedMetric"] });
+    expect(word(cards, "busiest-day").gridLabel).toBe(
+      "Each square is a day of 2026. A brighter square had more segments and calculated metrics created or edited.",
+    );
+  });
+
+  it("puts the grid's line in the words under the image, after the busiest day", () => {
+    const words = word(cjaCards, "busiest-day");
+    expect(linesOf(words)).toEqual([
+      words.lead,
+      words.day,
+      words.detail,
+      words.gridLabel,
+      words.weekdayLead,
+      `${words.weekdays.big}: ${words.weekdays.label}`,
+    ]);
   });
 });
 
@@ -481,6 +560,7 @@ describe("the words of the summary", () => {
   it("is missing when there is no card", () => {
     const none: Cards = {
       year: YEAR,
+      zone: "UTC",
       yearInNumbers: null,
       busiestMonth: null,
       busiestDay: null,
@@ -502,6 +582,7 @@ describe("the words of the summary", () => {
   it("says one snapshot in the singular, and words a vintage award of under a year", () => {
     const one: Cards = {
       year: YEAR,
+      zone: "UTC",
       yearInNumbers: { created: 1, edited: 0, change: null, snapshots: 1, counted: ["segment", "calculatedMetric"] },
       busiestMonth: null,
       busiestDay: null,
@@ -511,6 +592,7 @@ describe("the words of the summary", () => {
         name: "Old",
         lastChanged: "2025-11-05T10:00:00.000Z",
         neverEdited: false,
+        asWritten: false,
         fullYears: 0,
         counted: ["segment"],
       },

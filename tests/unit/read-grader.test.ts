@@ -55,7 +55,7 @@ describe("sdr-grader JSON output", () => {
     data.generated_at = "2026-03-28 06:00:00 Pacific Daylight Time";
     const reading = readFile("grade.json", text(data));
     expect(reading.status === "read" ? reading.notes : null).toEqual([
-      'The time zone "Pacific Daylight Time" is not one this page knows, so the grade time was read as UTC.',
+      'The time zone "Pacific Daylight Time" is not one this page knows, so the grade time is used as the file writes it.',
     ]);
   });
 

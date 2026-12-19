@@ -2,13 +2,21 @@
  * Reads a time from a file. The page takes every time from inside a file, never from its name.
  *
  * It reads ISO 8601 with "T" or a space, with or without seconds and fractions, with "Z", a
- * numeric offset, or no zone (read as UTC), and a date alone. cja_auto_sdr writes its time as
- * local time with a zone name after it, e.g., "2026-03-28 06:00:00 PDT", so a short list of zone
- * names is read too. It is the list sdr-grader uses. Names that mean more than one zone, such as
- * CST and IST, are left out. On Windows the name is long, e.g., "Pacific Daylight Time", and can
- * be in the language of the computer. "Coordinated Universal Time" is read as UTC, and "UTC" or
- * "GMT" with an offset after it, e.g., "UTC+02:00", is read with that offset. Any other name the
- * page does not know is read as UTC, and the name is kept for a note.
+ * numeric offset, or no zone, and a date alone. cja_auto_sdr writes its time as local time with
+ * a zone name after it, e.g., "2026-03-28 06:00:00 PDT", so a short list of zone names is read
+ * too. It is the list sdr-grader uses. Names that mean more than one zone, such as CST and IST,
+ * are left out. On Windows the name is long, e.g., "Pacific Daylight Time", and can be in the
+ * language of the computer. "Coordinated Universal Time" is read as UTC, and "UTC" or "GMT" with
+ * an offset after it, e.g., "UTC+02:00", is read with that offset.
+ *
+ * A time with a zone the page knows becomes a moment: an ISO text in UTC that ends in "Z". A time
+ * with no zone, a date alone, and a time with a zone name the page does not know are kept as the
+ * file writes them: the same ISO text with no "Z", e.g., "2026-03-28T06:00:00.000". The page
+ * cannot tell which moment such a time was, so it never moves it to another zone. The name it did
+ * not know is kept for a note.
+ *
+ * Never give a model time to new Date or Date.parse outside this file and zone.ts: a
+ * text with no "Z" would be read in the zone of the computer.
  */
 
 import { MAX_ZONE } from "./limits.ts";
@@ -49,10 +57,31 @@ const NAMED_OFFSET = /^(?:UTC|GMT)([+-])(\d{1,2})(?::?(\d{2}))?$/i;
 const UTC_LONG_NAME = "coordinated universal time";
 
 export interface ParsedTime {
-  /** The time in UTC, e.g., "2026-03-28T13:00:00.000Z". */
+  /**
+   * A moment in UTC, e.g., "2026-03-28T13:00:00.000Z", or a time as the file writes it, with no
+   * "Z", e.g., "2026-03-28T06:00:00.000", when the file gives no zone the page knows.
+   */
   iso: string;
-  /** A zone name the page does not know. The time was then read as UTC. */
+  /** A zone name the page does not know. The time was then kept as the file writes it. */
   zoneGuessed: string | null;
+}
+
+/**
+ * The digits of a model time, with no "Z". A moment and a time as written with the same digits
+ * give the same text, so they are one key and sort as one.
+ */
+export function digitsOf(time: string): string {
+  return time.endsWith("Z") ? time.slice(0, -1) : time;
+}
+
+/** True for a time as the file writes it, with no "Z". No zone moves its day. */
+export function isWritten(time: string): boolean {
+  return !time.endsWith("Z");
+}
+
+/** The milliseconds of a model time, read from its digits as if they were UTC. Only for the gap between two times. */
+export function millisOf(time: string): number {
+  return Date.parse(`${digitsOf(time)}Z`);
 }
 
 /** The minutes to take from the local time to get UTC, or null for an offset no zone has. */
@@ -78,7 +107,8 @@ export function parseTimestamp(text: string): ParsedTime | null {
   if (check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) return null;
 
   const zone = match[8];
-  let minutesAhead = 0;
+  // Null while the zone is not known, and then the time is kept as the file writes it.
+  let minutesAhead: number | null = null;
   let zoneGuessed: string | null = null;
   const offset = zone ? OFFSET.exec(zone) : null;
   if (offset) {
@@ -89,7 +119,9 @@ export function parseTimestamp(text: string): ParsedTime | null {
     const hours = ZONE_HOURS[zone.toUpperCase()];
     if (hours === undefined) zoneGuessed = zone.toUpperCase();
     else minutesAhead = hours * 60;
-  } else if (zone && zone.toUpperCase() !== "Z") {
+  } else if (zone && zone.toUpperCase() === "Z") {
+    minutesAhead = 0;
+  } else if (zone) {
     // A long name is taken only after a time, so that a date with other words after it is not read.
     if (match[4] === undefined || zone.length > MAX_ZONE) return null;
     const named = NAMED_OFFSET.exec(zone);
@@ -97,7 +129,10 @@ export function parseTimestamp(text: string): ParsedTime | null {
       const minutes = offsetMinutes(named);
       if (minutes === null) return null;
       minutesAhead = minutes;
-    } else if (zone.toLowerCase() !== UTC_LONG_NAME) zoneGuessed = zone;
+    } else if (zone.toLowerCase() === UTC_LONG_NAME) minutesAhead = 0;
+    else zoneGuessed = zone;
   }
+  // toISOString gives the digits of a UTC time. With no zone, its "Z" is taken off.
+  if (minutesAhead === null) return { iso: digitsOf(check.toISOString()), zoneGuessed };
   return { iso: new Date(local - minutesAhead * 60_000).toISOString(), zoneGuessed };
 }

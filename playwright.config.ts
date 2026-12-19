@@ -15,6 +15,8 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}/`,
     trace: "retain-on-failure",
+    // The "Time zone" select starts on UTC, and its second entry is the computer's zone. A test that needs another zone sets its own.
+    timezoneId: "UTC",
   },
   // The tests run against a fresh build of the page, the same files that get published.
   webServer: {

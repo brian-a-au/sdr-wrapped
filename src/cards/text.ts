@@ -22,6 +22,7 @@ import type { TagFamily, TopTagsCard } from "./top-tags.ts";
 import type { VintageCard } from "./vintage.ts";
 import type { YearInNumbersCard } from "./year-in-numbers.ts";
 import type { DatedFamily } from "./year-view.ts";
+import { type LocalDate, localDate } from "../read/zone.ts";
 
 export type CardKey =
   | "year-in-numbers"
@@ -80,6 +81,14 @@ export interface BusiestDayWords extends Common<"busiest-day"> {
   weekdayLead: string;
   /** The favorite weekday and its count, e.g., "Tuesdays" and "104 creates and edits". */
   weekdays: Row;
+  /**
+   * The year day by day. `firstWeekday` is the weekday of January 1, 0 for Monday. `levels` has one
+   * entry for each day: null after the files end, 0 for a day with no change, and 1 to 4 by its
+   * share of the busiest day.
+   */
+  grid: { firstWeekday: number; levels: Array<number | null> };
+  /** What the grid shows, in one or two sentences, for people who cannot see it. */
+  gridLabel: string;
 }
 
 export interface TopBuildersWords extends Common<"top-builders"> {
@@ -283,13 +292,17 @@ function signed(n: number): string {
   return n < 0 ? `${MINUS}${number(-n)}` : `+${number(n)}`;
 }
 
-function monthOf(iso: string): string {
-  return MONTHS[Number(iso.slice(5, 7)) - 1] ?? "";
+/** A day with no year, e.g., "December 3". */
+function dayOf(date: LocalDate): string {
+  return `${MONTHS[date.month - 1] ?? ""} ${date.day}`;
 }
 
-/** A day in UTC with no year, e.g., "December 3". */
-function dayOf(iso: string): string {
-  return `${monthOf(iso)} ${Number(iso.slice(8, 10))}`;
+/**
+ * The last sentence of the footnote of a card whose words show a day, e.g., "Days in UTC.". When a
+ * day behind the card is as the file writes it, no zone moved that day, and the sentence says so.
+ */
+function daysIn(zone: string, asWritten: boolean): string {
+  return asWritten ? ` Days in ${zone} or as written.` : ` Days in ${zone}.`;
 }
 
 /** How a card names two times of one year. */
@@ -301,27 +314,30 @@ interface TwoTimes {
   inLast: string;
   /** Both in a few words, e.g., "January to December". */
   range: string;
+  /** "month" when the words name months, "day" when they name days, and "one day" when `range` alone names the day. */
+  by: "month" | "day" | "one day";
 }
 
 /**
  * Two times of one year by month, e.g., "January". When both are in one month, by day, e.g.,
- * "December 3". When both are on one day, as the start and the end of that day.
+ * "December 3". When both are on one day, as the start and the end of that day. Each is cut in the zone.
  */
-function twoTimes(first: string, last: string): TwoTimes {
-  if (first.slice(0, 7) !== last.slice(0, 7)) {
-    const [from, to] = [monthOf(first), monthOf(last)];
-    return { first: from, last: to, inFirst: `in ${from}`, inLast: `in ${to}`, range: `${from} to ${to}` };
+function twoTimes(firstTime: string, lastTime: string, zone: string): TwoTimes {
+  const [first, last] = [localDate(firstTime, zone), localDate(lastTime, zone)];
+  if (first.month !== last.month) {
+    const [from, to] = [MONTHS[first.month - 1] ?? "", MONTHS[last.month - 1] ?? ""];
+    return { first: from, last: to, inFirst: `in ${from}`, inLast: `in ${to}`, range: `${from} to ${to}`, by: "month" };
   }
-  if (first.slice(0, 10) !== last.slice(0, 10)) {
+  if (first.day !== last.day) {
     const [from, to] = [dayOf(first), dayOf(last)];
-    return { first: from, last: to, inFirst: `on ${from}`, inLast: `on ${to}`, range: `${from} to ${to}` };
+    return { first: from, last: to, inFirst: `on ${from}`, inLast: `on ${to}`, range: `${from} to ${to}`, by: "day" };
   }
-  return { first: "the start", last: "the end", inFirst: "at the start", inLast: "at the end", range: `on ${dayOf(first)}` };
+  return { first: "the start", last: "the end", inFirst: "at the start", inLast: "at the end", range: `on ${dayOf(first)}`, by: "one day" };
 }
 
-/** A day in UTC, e.g., "March 14, 2019". */
-function longDay(iso: string): string {
-  return `${dayOf(iso)}, ${iso.slice(0, 4)}`;
+/** A day with its year, e.g., "March 14, 2019". */
+function longDay(date: LocalDate): string {
+  return `${dayOf(date)}, ${date.year}`;
 }
 
 function yearInNumbersWords(card: YearInNumbersCard): YearInNumbersWords {
@@ -388,18 +404,31 @@ function changes(count: number, createdKnown: boolean, counted: readonly DatedFa
   return createdKnown ? createsAndEdits(count) : `${number(count)} ${families(counted, count)} created or edited`;
 }
 
-function busiestDayWords(card: BusiestDayCard): BusiestDayWords {
+/** The levels of the grid: a day's share of the busiest day, as 1 to 4, and null after the files end. */
+const GRID_LEVELS = 4;
+
+function busiestDayWords(card: BusiestDayCard, zone: string): BusiestDayWords {
   const { favorite } = card;
+  const year = Number(card.day.slice(0, 4));
+  const more = card.createdKnown ? "creates and edits" : `${families(card.counted)} created or edited`;
+  const ends = card.end === null ? "" : ` The files end on ${dayOf(card.end)}.`;
   return {
     key: "busiest-day",
     name: "Busiest day",
     lead: "Your busiest day was",
-    day: dayOf(card.day),
+    // The day is already cut in the zone. It has no "Z", so it keeps its digits.
+    day: dayOf(localDate(card.day, zone)),
     detail: `A ${card.weekday}, with ${changes(card.count, card.createdKnown, card.counted)}.`,
     weekdayLead: "Your favorite weekday",
     weekdays: { big: `${favorite.weekday}s`, label: changes(favorite.count, card.createdKnown, card.counted) },
-    // A day is taken in UTC, and the footnote says so. No time of day is shown: its zone is often a guess.
-    footnote: `${byDates(card.counted, card.createdKnown)} Days in UTC.`,
+    grid: {
+      // A date with no zone keeps its own digits, so this is the weekday of January 1 of the year.
+      firstWeekday: localDate(`${year}-01-01`, zone).weekday,
+      levels: card.days.map((count, index) => (index < card.knownDays ? Math.ceil((GRID_LEVELS * count) / card.count) : null)),
+    },
+    gridLabel: `Each square is a day of ${year}. A brighter square had more ${more}.${ends}`,
+    // A day is taken in the zone, and the footnote names it. No time of day is shown: its zone is often a guess.
+    footnote: `${byDates(card.counted, card.createdKnown)}${daysIn(zone, card.asWritten)}`,
   };
 }
 
@@ -427,8 +456,9 @@ function topBuildersWords(card: TopBuildersCard, options: TextOptions): TopBuild
   };
 }
 
-function vintageWords(card: VintageCard, options: TextOptions): VintageWords {
-  const day = longDay(card.lastChanged);
+function vintageWords(card: VintageCard, zone: string, options: TextOptions): VintageWords {
+  const date = localDate(card.lastChanged, zone);
+  const day = longDay(date);
   const since = card.neverEdited ? `Created ${day}, and not changed since.` : `Last changed ${day}.`;
   const years =
     card.fullYears === 0 ? "" : ` ${capital(inWords(card.fullYears))} ${card.fullYears === 1 ? "year" : "years"} without a single edit.`;
@@ -438,9 +468,9 @@ function vintageWords(card: VintageCard, options: TextOptions): VintageWords {
     lead: "The vintage award goes to",
     kind: familyLabel(card.family),
     component: hidden("vintage", options) ? null : card.name,
-    year: card.lastChanged.slice(0, 4),
+    year: String(date.year),
     detail: `${since}${years}`,
-    footnote: `Oldest ${families(card.counted, 1)} nobody changed this year.`,
+    footnote: `Oldest ${families(card.counted, 1)} nobody changed this year.${daysIn(zone, card.asWritten)}`,
   };
 }
 
@@ -620,8 +650,8 @@ function plainFamilies(counted: readonly PlainFamily[]): string {
   return counted.map((family) => `${family}s`).join(" and ");
 }
 
-function familyGrewWords(card: FamilyGrewCard, options: TextOptions): FamilyGrewWords {
-  const times = twoTimes(card.first.takenAt, card.last.takenAt);
+function familyGrewWords(card: FamilyGrewCard, zone: string, options: TextOptions): FamilyGrewWords {
+  const times = twoTimes(card.first.takenAt, card.last.takenAt, zone);
   const net = card.last.count - card.first.count;
   const names = hidden("family-grew", options) ? [] : card.newest;
   const where = card.platform === "cja" ? "data view" : "report suite";
@@ -636,7 +666,7 @@ function familyGrewWords(card: FamilyGrewCard, options: TextOptions): FamilyGrew
     after: { big: number(card.last.count), label: times.inLast },
     added: { big: signed(card.added), label: names.length === 0 ? "added during the year" : `added, newest: ${names.join(", ")}` },
     removed: { big: card.removed === 0 ? "0" : signed(-card.removed), label: "removed during the year" },
-    footnote: `Compared by component ID across ${number(card.snapshots)} snapshots.`,
+    footnote: `Compared by component ID across ${number(card.snapshots)} snapshots.${times.by === "month" ? "" : daysIn(zone, card.asWritten)}`,
   };
 }
 
@@ -649,8 +679,8 @@ function cut(text: string, most: number): string {
   return text.length > most ? `${text.slice(0, most)}…` : text;
 }
 
-function glowUpWords(card: GlowUpCard): GlowUpWords {
-  const times = twoTimes(card.first.generatedAt, card.last.generatedAt);
+function glowUpWords(card: GlowUpCard, zone: string): GlowUpWords {
+  const times = twoTimes(card.first.generatedAt, card.last.generatedAt, zone);
   const stopped =
     card.findingsStopped === 0
       ? []
@@ -677,7 +707,8 @@ function glowUpWords(card: GlowUpCard): GlowUpWords {
       line: `${category.name}: ${category.before}% to ${category.after}%`,
     })),
     legend: [...bars, ...stopped].join(" "),
-    footnote: `By sdr-grader's rubric, pack ${pack}${version}. A review aid, not a certificate.`,
+    // The glow-up never uses `range`, so it shows a day only when the two grades are on two days of one month.
+    footnote: `By sdr-grader's rubric, pack ${pack}${version}. A review aid, not a certificate.${times.by === "day" ? daysIn(zone, card.asWritten) : ""}`,
   };
 }
 
@@ -784,17 +815,17 @@ export function cardWords(cards: Cards, options: TextOptions = {}): CardWords[] 
   return [
     cards.yearInNumbers && yearInNumbersWords(cards.yearInNumbers),
     cards.busiestMonth && busiestMonthWords(cards.busiestMonth),
-    cards.busiestDay && busiestDayWords(cards.busiestDay),
+    cards.busiestDay && busiestDayWords(cards.busiestDay, cards.zone),
     cards.topBuilders && topBuildersWords(cards.topBuilders, options),
-    cards.vintage && vintageWords(cards.vintage, options),
+    cards.vintage && vintageWords(cards.vintage, cards.zone, options),
     cards.mostComplex && mostComplexWords(cards.mostComplex, options),
     cards.namingStyle && namingStyleWords(cards.namingStyle),
     cards.favoriteFunction && favoriteFunctionWords(cards.favoriteFunction),
     cards.topTags && topTagsWords(cards.topTags, options),
     cards.mostShared && mostSharedWords(cards.mostShared, options),
     cards.approved && approvedWords(cards.approved),
-    cards.familyGrew && familyGrewWords(cards.familyGrew, options),
-    cards.glowUp && glowUpWords(cards.glowUp),
+    cards.familyGrew && familyGrewWords(cards.familyGrew, cards.zone, options),
+    cards.glowUp && glowUpWords(cards.glowUp, cards.zone),
     cards.archetype && archetypeWords(cards.archetype),
   ].filter((words) => words !== null);
 }
@@ -852,7 +883,7 @@ export function summaryWords(cards: Cards, options: SummaryOptions): SummaryWord
   if (vintage) {
     const years = vintage.fullYears;
     const small = years === 0 ? "the longest without an edit" : `${number(years)} ${years === 1 ? "year" : "years"} without an edit`;
-    tiles.push({ label: "VINTAGE AWARD", big: `Since ${vintage.lastChanged.slice(0, 4)}`, small });
+    tiles.push({ label: "VINTAGE AWARD", big: `Since ${localDate(vintage.lastChanged, cards.zone).year}`, small });
   }
   if (mostComplex) tiles.push({ label: "MOST COMPLEX", big: `${Math.round(mostComplex.score)} / ${MAX_SCORE}`, small: "complexity score" });
   if (tiles.length === 0) return null;
@@ -899,7 +930,7 @@ export function linesOf(words: CardWords | SummaryWords): string[] {
         words.bars.map((bar) => `${bar.short} ${number(bar.value)}`).join(", "),
       ];
     case "busiest-day":
-      return [words.lead, words.day, words.detail, words.weekdayLead, `${words.weekdays.big}: ${words.weekdays.label}`];
+      return [words.lead, words.day, words.detail, words.gridLabel, words.weekdayLead, `${words.weekdays.big}: ${words.weekdays.label}`];
     case "top-builders":
       return [words.lead, ...words.rows.map((row) => `${row.rank}. ${row.builder}, ${row.count}`)];
     case "vintage":

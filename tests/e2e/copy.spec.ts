@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
 import { expected } from "./helpers/files.ts";
+import { cardsInPageFonts } from "./helpers/fonts.ts";
 import { holdPng, releasePng } from "./helpers/hold-png.ts";
 import { expect, test } from "./helpers/test.ts";
 
@@ -90,6 +91,8 @@ const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 test("Copy hands the clipboard the card's PNG, the same file the PNG button saves", async ({ page }) => {
   await recordClipboard(page);
   await loadSample(page);
+  // No late redraw with the page's fonts may drop the kept PNG between the steps below.
+  await cardsInPageFonts(page);
   const card = page.getByRole("article", { name: "Busiest month", exact: true });
   const copy = card.getByRole("button", { name: "Copy Busiest month as an image" });
   await expect(copy).toHaveText("Copy");
@@ -121,6 +124,30 @@ test("Copy hands the clipboard the card's PNG, the same file the PNG button save
   // After about two seconds the button reads its label again, and the live region is quiet.
   await expect(copy).toHaveText("Copy");
   await expect(page.locator("#card-status")).toHaveText("");
+});
+
+test("with Story chosen, Copy hands the clipboard the story PNG that the PNG button saves", async ({ page }) => {
+  await recordClipboard(page);
+  await loadSample(page);
+  await page.getByLabel("Shape", { exact: true }).selectOption("story");
+  // No late redraw with the page's fonts may drop the kept PNG between the steps below.
+  await cardsInPageFonts(page);
+  const card = page.getByRole("article", { name: "Busiest day", exact: true });
+  await expect(card.locator("svg")).toHaveAttribute("viewBox", "0 0 1080 1920");
+  const copy = card.getByRole("button", { name: "Copy Busiest day as an image" });
+  await copy.click();
+  await expect(copy).toHaveText("Copied", MAKING_PNG);
+  await expect.poll(async () => (await copied(page)).images.length).toBe(1);
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    card.getByRole("button", { name: "Download Busiest day as PNG" }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe(`sdr-wrapped-${cja.year}-3-busiest-day-story.png`);
+  expect((await copied(page)).images[0]?.sha256).toBe(
+    createHash("sha256")
+      .update(await readFile(await download.path()))
+      .digest("hex"),
+  );
 });
 
 test("Alt text hands the clipboard the card's words, and hides the name when the card does", async ({ page }) => {
@@ -172,6 +199,18 @@ test("the summary's and the most complex card's alt text read as sentences", asy
   );
 });
 
+test("the busiest day's alt text says what its grid shows", async ({ page }) => {
+  await recordClipboard(page);
+  await loadSample(page);
+  const alt = page.getByRole("button", { name: "Copy alt text for Busiest day" });
+  await alt.click();
+  await expect(alt).toHaveText("Copied");
+  const end = new Date(cja.snapshotTimes.at(-1)).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
+  expect((await copied(page)).texts[0]).toContain(
+    `Each square is a day of ${cja.year}. A brighter square had more creates and edits. The files end on ${end}.`,
+  );
+});
+
 test("a refused copy reads Not copied, and nothing else happens", async ({ page }) => {
   await recordClipboard(page, "refuse");
   await loadSample(page);
@@ -205,6 +244,26 @@ test("a choice that draws the cards again ends the Copied state at once", async 
   expect(await page.locator("#card-status").textContent()).toBe("");
   expect(await page.getByRole("button", { name: "Copy Approved as an image" }).textContent()).toBe("Copy");
   // Nothing comes back when the old timers would have run.
+  await page.clock.runFor(3000);
+  expect(await page.locator("#card-status").textContent()).toBe("");
+});
+
+test("a change of shape ends the Copied state at once, and the focus stays on the select", async ({ page }) => {
+  // The page's timers run on a clock the test moves, as in the test above.
+  await page.clock.install();
+  await recordClipboard(page);
+  await loadSample(page);
+  const copy = page.getByRole("button", { name: "Copy Approved as an image" });
+  await copy.click();
+  await expect(copy).toHaveText("Copied", MAKING_PNG);
+  await page.clock.runFor(500);
+  await expect(page.locator("#card-status")).toHaveText("Copied");
+  const shape = page.getByLabel("Shape", { exact: true });
+  await shape.focus();
+  await shape.selectOption("story");
+  expect(await page.locator("#card-status").textContent()).toBe("");
+  expect(await page.getByRole("button", { name: "Copy Approved as an image" }).textContent()).toBe("Copy");
+  await expect(shape).toBeFocused();
   await page.clock.runFor(3000);
   expect(await page.locator("#card-status").textContent()).toBe("");
 });

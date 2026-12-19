@@ -248,10 +248,30 @@
       "weekday": "Tuesday",
       "count": 104
     },
+    "activeDays": 318,
+    "changes": 560,
     "archetype": {
       "label": "The architect",
       "functionsInUse": 14,
       "highestComplexityScore": 97
+    },
+    "zoned": {
+      "zone": "Asia/Tokyo",
+      "busiestDay": {
+        "day": "2026-10-15",
+        "weekday": "Thursday",
+        "count": 10
+      },
+      "favoriteWeekday": {
+        "weekday": "Wednesday",
+        "count": 93
+      },
+      "busiestMonth": {
+        "month": 10,
+        "count": 71
+      },
+      "activeDays": 282,
+      "changes": 560
     },
     "grades": {
       "files": 2,
@@ -519,9 +539,29 @@
       "weekday": "Friday",
       "count": 31
     },
+    "activeDays": 127,
+    "changes": 131,
     "archetype": {
       "label": "The collaborator",
       "ownersWhoCreated": 5
+    },
+    "zoned": {
+      "zone": "Asia/Tokyo",
+      "busiestDay": {
+        "day": "2026-09-18",
+        "weekday": "Friday",
+        "count": 5
+      },
+      "favoriteWeekday": {
+        "weekday": "Friday",
+        "count": 29
+      },
+      "busiestMonth": {
+        "month": 9,
+        "count": 17
+      },
+      "activeDays": 115,
+      "changes": 131
     }
   }
 }

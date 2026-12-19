@@ -50,6 +50,7 @@ describe("the family grew", () => {
       counted: ["dimension", "metric"],
       first: { takenAt: "2026-01-15T12:00:00.000Z", count: 4 },
       last: { takenAt: "2026-11-15T12:00:00.000Z", count: 5 },
+      asWritten: false,
       added: 3,
       removed: 2,
       // "e" came in the last snapshot. "d" and "m2" came in one snapshot, and go by name.
@@ -135,6 +136,7 @@ describe("the glow-up", () => {
     expect(card).toEqual({
       first: { generatedAt: "2026-01-15T12:00:00.000Z", grade: "C+", percent: 68 },
       last: { generatedAt: "2026-12-15T12:00:00.000Z", grade: "B+", percent: 84 },
+      asWritten: false,
       categories: [],
       findingsStopped: 0,
       rubricPack: "test",
@@ -182,6 +184,16 @@ describe("the glow-up", () => {
     expect(glow(a("2026-01-15", 40), b("2026-01-15", 50), a("2026-06-15", 60), b("2026-12-15", 90))).toMatchObject({ rubricPack: "beta" });
     // With one pack, the pack is not named.
     expect(glow(a("2026-01-15", 40), a("2026-12-15", 60))).toMatchObject({ rubricPack: "alpha", packNamed: false });
+    // A grade time with no zone and one with "Z" are level when their digits are.
+    const written = { generatedAt: "2026-12-15T12:00:00.000" };
+    expect(
+      glow(
+        a("2026-01-15", 40),
+        b("2026-01-15", 50),
+        grade("2026-12-15", { overallPct: 60, rubricPack: "alpha", ...written }),
+        b("2026-12-15", 90),
+      ),
+    ).toMatchObject({ rubricPack: "alpha" });
   });
 
   it("is left out when the score did not rise, also when the rise does not show in whole percents", () => {
