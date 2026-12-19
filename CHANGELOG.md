@@ -25,6 +25,9 @@ All notable changes to sdr-wrapped are listed here. The project follows [semanti
 
 - The page reads cja_auto_sdr snapshots too, as it already read aa_auto_sdr snapshots. Before, it turned them away.
 
+- A preview card for links to the page and to the repository.
+- `SECURITY.md`, with private reporting, and issue templates that ask people to leave out real names, IDs and files.
+
 ### Changed
 
 - The page and the cards have a calmer, data-first look. Once files are loaded, the cards come first, the summary is shown large, and the list of files read folds away.

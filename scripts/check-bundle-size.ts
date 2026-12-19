@@ -28,6 +28,8 @@ const BUDGETS: Budget[] = [
   { what: "Fonts", matches: (file) => file.endsWith(".woff2"), measure: "raw", limit: 80 * KB },
   // Two samples, a CJA year and an AA year. The page fetches one of them, and only when asked.
   { what: "Sample data", matches: (file) => file.endsWith(".json"), measure: "raw", limit: 4 * KB * KB },
+  // The picture that a chat app or a social site shows for a link to the page. The page itself never loads it.
+  { what: "Link preview image", matches: (file) => file.endsWith(".png"), measure: "raw", limit: 200 * KB },
   { what: "Icon and license files", matches: (file) => file.endsWith(".svg") || file.endsWith(".txt"), measure: "raw", limit: 16 * KB },
 ];
 

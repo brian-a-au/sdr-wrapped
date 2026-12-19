@@ -67,7 +67,9 @@ When you load files:
 
 ## Report a problem
 
-If the page cannot read a file, it says why. If the message looks wrong, [open an issue](https://github.com/brian-a-au/sdr-wrapped/issues). Leave out any real names or IDs.
+If the page cannot read a file, it says why. If the message looks wrong, [open an issue](https://github.com/brian-a-au/sdr-wrapped/issues/new/choose). Leave out any real names or IDs.
+
+To report a security problem, follow [SECURITY.md](SECURITY.md).
 
 ## Run it on your computer
 
