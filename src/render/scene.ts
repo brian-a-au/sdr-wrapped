@@ -4,8 +4,15 @@
  * Both draw the same list, so the image that is downloaded is the image that was shown.
  */
 
-/** Every image is a square of this many pixels, which LinkedIn and Slack both show well. */
+/** Every card is a square of this many pixels, which LinkedIn and Slack both show well. */
 export const SIZE = 1080;
+
+/**
+ * The shape of an image: the square, or a story for a phone, 1080 by 1920. A story is the same
+ * card, laid out by the same code, in the middle of a taller ground in the card's own color.
+ */
+export type Shape = "square" | "story";
+export const STORY_HEIGHT = 1920;
 
 /** The colors of the design: navy ink, off-white paper, lime and coral. */
 export const COLORS = {
@@ -114,6 +121,9 @@ export type Item = TextItem | ShapeItem;
 export interface Scene {
   /** Which card this is, e.g., "busiest-month". */
   key: string;
+  /** The size of the image: 1080 by 1080, or 1080 by 1920 for a story. */
+  width: number;
+  height: number;
   background: string;
   /** In the order they are drawn: a later item is on top. */
   items: Item[];

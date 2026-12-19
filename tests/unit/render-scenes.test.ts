@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { buildCards } from "../../src/cards/index.ts";
 import { cardWords, type CardWords, summaryWords, type SummaryWords } from "../../src/cards/text.ts";
 import { textWidth } from "../../src/render/layout.ts";
-import { COLORS, type Scene, type ShapeItem, SIZE, type TextItem } from "../../src/render/scene.ts";
+import { COLORS, type Item, type Scene, type Shape, type ShapeItem, SIZE, STORY_HEIGHT, type TextItem } from "../../src/render/scene.ts";
 import { cardScene } from "../../src/render/scenes.ts";
 import { expectedCounts, loadFixtures, modelOf } from "./helpers/fixtures.ts";
 import { built, modelOf as modelOfSnapshots, snapshot } from "./helpers/model.ts";
@@ -15,12 +15,12 @@ import { measure } from "./helpers/measure.ts";
 const { cja, aa } = expectedCounts();
 const YEAR = 2026;
 
-function scenesOf(folder: "cja" | "aa", implementation: string): Scene[] {
+function scenesOf(folder: "cja" | "aa", implementation: string, shape: Shape = "square"): Scene[] {
   // The grader files are for the CJA data view.
   const cards = buildCards(modelOf(loadFixtures(...(folder === "cja" ? ["cja", "grader"] : [folder]))), YEAR);
   const summary = summaryWords(cards, { implementationName: implementation, sample: true });
   const all: Array<CardWords | SummaryWords> = [...cardWords(cards), ...(summary ? [summary] : [])];
-  return all.map((one) => cardScene(one, { year: YEAR, implementation }, measure));
+  return all.map((one) => cardScene(one, { year: YEAR, implementation, shape }, measure));
 }
 
 const cjaScenes = scenesOf("cja", cja.implementation.name);
@@ -97,8 +97,13 @@ function groundOf(scene: Scene, item: TextItem): string {
   return under?.fill ?? scene.background;
 }
 
-/** Everything a scene must hold to, whatever is on it. */
-function checkScene(scene: Scene): void {
+/** How far down a story holds the card: (1920 - 1080) / 2. */
+const STORY_TOP = 420;
+
+/** Everything a scene must hold to, whatever is on it. In a story, the card lies between 420 and 1500 from the top. */
+function checkScene(scene: Scene, shape: Shape = "square"): void {
+  expect([scene.width, scene.height]).toEqual([SIZE, shape === "story" ? STORY_HEIGHT : SIZE]);
+  const top = shape === "story" ? STORY_TOP : 0;
   // The summary has a padding of 80, and the cards one of 88.
   const edge = scene.key === "summary" ? 79 : 87;
   for (const item of texts(scene)) {
@@ -106,17 +111,17 @@ function checkScene(scene: Scene): void {
     expect(item.text.trim(), "no empty text").not.toBe("");
     expect(box.left, `left of "${item.text}"`).toBeGreaterThanOrEqual(edge);
     expect(box.right, `right of "${item.text}"`).toBeLessThanOrEqual(SIZE - edge);
-    expect(box.top, `top of "${item.text}"`).toBeGreaterThanOrEqual(edge);
-    expect(box.bottom, `bottom of "${item.text}"`).toBeLessThanOrEqual(SIZE - edge);
+    expect(box.top, `top of "${item.text}"`).toBeGreaterThanOrEqual(top + edge);
+    expect(box.bottom, `bottom of "${item.text}"`).toBeLessThanOrEqual(top + SIZE - edge);
     expect(item.font.size, `size of "${item.text}"`).toBeGreaterThanOrEqual(20);
     expect(contrast(item.fill, groundOf(scene, item)), `contrast of "${item.text}"`).toBeGreaterThanOrEqual(4.5);
   }
-  for (const shape of shapes(scene)) {
-    expect(shape.x).toBeGreaterThanOrEqual(edge);
-    expect(shape.x + shape.width).toBeLessThanOrEqual(SIZE - edge);
-    expect(shape.y).toBeGreaterThanOrEqual(edge);
-    expect(shape.y + shape.height).toBeLessThanOrEqual(SIZE - edge);
-    expect(shape.d).not.toContain("NaN");
+  for (const item of shapes(scene)) {
+    expect(item.x).toBeGreaterThanOrEqual(edge);
+    expect(item.x + item.width).toBeLessThanOrEqual(SIZE - edge);
+    expect(item.y).toBeGreaterThanOrEqual(top + edge);
+    expect(item.y + item.height).toBeLessThanOrEqual(top + SIZE - edge);
+    expect(item.d).not.toContain("NaN");
   }
   const boxes = texts(scene).map((item) => [item.text, boxOf(item)] as const);
   for (const [index, [text, box]] of boxes.entries()) {
@@ -125,6 +130,65 @@ function checkScene(scene: Scene): void {
     }
   }
 }
+
+/** The numbers of a path, with the y of each point moved down: of each M and L, and of the end of each A. */
+function pathNumbers(d: string, down = 0): number[] {
+  const numbers: number[] = [];
+  let command = "";
+  let index = 0;
+  for (const token of d.match(/[A-Z]|-?[\d.]+/g) ?? []) {
+    if (/[A-Z]/.test(token)) {
+      [command, index] = [token, 0];
+      continue;
+    }
+    const isY = command === "A" ? index === 6 : index % 2 === 1;
+    numbers.push(Number(token) + (isY ? down : 0));
+    index += 1;
+  }
+  return numbers;
+}
+
+/** A place 420 lower. The scene rounds each place to a hundredth after the move, so it can be a hundredth off. */
+const lower = (y: number) => expect.closeTo(y + STORY_TOP, 1);
+/** The numbers of a square's path, with each y 420 lower, a hundredth apart at most. */
+const lowerPath = (d: string) => pathNumbers(d, STORY_TOP).map((number) => expect.closeTo(number, 1));
+
+/** A shape's path as its numbers, so two paths can be compared a hundredth apart. Text is as it is. */
+function comparable(item: Item): Item | (Omit<ShapeItem, "d"> & { d: number[] }) {
+  return item.kind === "text" ? item : { ...item, d: pathNumbers(item.d) };
+}
+
+/** Checks that each item of the story is the square's item moved down by 420, and in no other way. */
+function expectMoved(square: Scene, story: Scene): void {
+  expect(story.key).toBe(square.key);
+  expect(story.background).toBe(square.background);
+  expect(story.items.map(comparable)).toEqual(
+    square.items.map((item) =>
+      item.kind === "text" ? { ...item, y: lower(item.y) } : { ...item, y: lower(item.y), d: lowerPath(item.d) },
+    ),
+  );
+}
+
+describe("the story shape", () => {
+  for (const [folder, name] of [
+    ["cja", cja.implementation.name],
+    ["aa", aa.implementation.name],
+  ] as const) {
+    it(`draws every scene of the ${folder.toUpperCase()} year 420 pixels lower on a ground of 1080 by 1920`, () => {
+      const squares = scenesOf(folder, name);
+      const stories = scenesOf(folder, name, "story");
+      expect(stories.map((scene) => scene.key)).toEqual(squares.map((scene) => scene.key));
+      for (const [index, story] of stories.entries()) {
+        checkScene(story, "story");
+        expectMoved(squares[index]!, story);
+      }
+    });
+  }
+
+  it("draws a square scene on a ground of 1080 by 1080", () => {
+    for (const scene of [...cjaScenes, ...aaScenes]) expect([scene.width, scene.height]).toEqual([SIZE, SIZE]);
+  });
+});
 
 describe("the scenes of the CJA year", () => {
   it("are the fourteen cards and the summary, each on its own ground", () => {
@@ -325,7 +389,7 @@ describe("the scenes of the CJA year", () => {
     const cards = buildCards(modelOf(loadFixtures("cja")), YEAR);
     const hidden = cardWords(cards, { hideNames: new Set(["most-shared"]) }).find((one) => one.key === "most-shared");
     if (!hidden) throw new Error("There is no most shared card.");
-    const scene = cardScene(hidden, { year: YEAR, implementation: "Ours" }, measure);
+    const scene = cardScene(hidden, { year: YEAR, implementation: "Ours", shape: "square" }, measure);
     checkScene(scene);
     expect(words(scene)).not.toContain(cja.shared.top.name);
     expect(words(scene)).toContain("SEGMENT");
@@ -396,7 +460,7 @@ describe("the scenes of the AA year", () => {
 function yearScene(rows: Array<{ big: string; label: string }>): Scene {
   return cardScene(
     { key: "year-in-numbers", name: "Your year in numbers", title: "Your year in numbers", rows, footnote: "Segments, 12 snapshots." },
-    { year: YEAR, implementation: "Sample" },
+    { year: YEAR, implementation: "Sample", shape: "square" },
     measure,
   );
 }
@@ -453,7 +517,7 @@ describe("the longest footnotes that name a zone", () => {
         const card = cardWords(buildCards(model, YEAR, zone)).find((one) => one.key === key);
         if (!card) throw new Error(`There is no ${key} card in ${zone}.`);
         expect(card.footnote, key).toMatch(new RegExp(` Days in ${zone.replaceAll("/", "\\/")} or as written\\.$`));
-        const scene = cardScene(card, { year: YEAR, implementation: "Ours" }, measure);
+        const scene = cardScene(card, { year: YEAR, implementation: "Ours", shape: "square" }, measure);
         checkScene(scene);
         // The footnote is drawn last before the credit. Joined, its lines give the whole footnote, cut nowhere.
         expect(`${words(scene)} `, `${key} in ${zone}`).toContain(` ${card.footnote} Made with sdr-wrapped`);
@@ -900,7 +964,17 @@ describe("scenes with words that are hard to fit", () => {
 
   it("still keep every text inside the image and apart from the others", () => {
     for (const implementation of ["Ours", long, sentence]) {
-      for (const one of hard) checkScene(cardScene(one, { year: YEAR, implementation }, measure));
+      for (const one of hard) checkScene(cardScene(one, { year: YEAR, implementation, shape: "square" }, measure));
+    }
+  });
+
+  it("hold to the same rules in the story shape, each item 420 pixels lower than in the square", () => {
+    for (const implementation of ["Ours", long, sentence]) {
+      for (const one of [...hard, ...hard.map((card) => ({ ...card, footnote: sentence }))]) {
+        const story = cardScene(one, { year: YEAR, implementation, shape: "story" }, measure);
+        checkScene(story, "story");
+        expectMoved(cardScene(one, { year: YEAR, implementation, shape: "square" }, measure), story);
+      }
     }
   });
 
@@ -910,7 +984,7 @@ describe("scenes with words that are hard to fit", () => {
     const fourLines = hard.filter((one) => kinds.includes(one.key)).map((one) => ({ ...one, footnote: sentence }));
     expect(new Set(fourLines.map((one) => one.key))).toEqual(new Set(kinds));
     for (const one of fourLines) {
-      const scene = cardScene(one, { year: YEAR, implementation: long }, measure);
+      const scene = cardScene(one, { year: YEAR, implementation: long, shape: "square" }, measure);
       checkScene(scene);
       const size = Math.min(...texts(scene).map((item) => item.font.size));
       expect(texts(scene).filter((item) => item.font.size === size && sentence.includes(item.text.replace("…", ""))).length, one.key).toBe(
@@ -925,7 +999,7 @@ describe("scenes with words that are hard to fit", () => {
       for (const one of busiest) {
         for (const note of [one.footnote, sentence]) {
           const day = { ...one, footnote: note, ...gridOf(year, year === 2026 ? 278 : undefined) };
-          const scene = cardScene(day, { year: YEAR, implementation: long }, measure);
+          const scene = cardScene(day, { year: YEAR, implementation: long, shape: "square" }, measure);
           checkScene(scene);
           checkGrid(scene, day.grid.levels);
           expect(cells(scene).every((cell) => cell.width === 14)).toBe(true);
@@ -947,7 +1021,7 @@ describe("scenes with words that are hard to fit", () => {
       footnote: sentence,
       ...gridOf(2040),
     };
-    const scene = cardScene(tall, { year: YEAR, implementation: long }, measure);
+    const scene = cardScene(tall, { year: YEAR, implementation: long, shape: "square" }, measure);
     checkScene(scene);
     checkGrid(scene, tall.grid.levels);
     expect(cells(scene).every((cell) => cell.width === 14)).toBe(true);
@@ -963,7 +1037,7 @@ describe("scenes with words that are hard to fit", () => {
   });
 
   it("cut a long name short with three dots, and never drop it", () => {
-    const vintage = words(cardScene(hard[4]!, { year: YEAR, implementation: long }, measure));
+    const vintage = words(cardScene(hard[4]!, { year: YEAR, implementation: long, shape: "square" }, measure));
     expect(vintage).toContain("Supercali");
     expect(vintage).toContain("…");
   });
@@ -971,14 +1045,14 @@ describe("scenes with words that are hard to fit", () => {
   it("keep the year on the summary when the name is cut", () => {
     for (const title of [long, sentence]) {
       const summary = { ...(hard.at(-1) as SummaryWords), title };
-      const drawn = words(cardScene(summary, { year: YEAR, implementation: "Ours" }, measure));
+      const drawn = words(cardScene(summary, { year: YEAR, implementation: "Ours", shape: "square" }, measure));
       expect(drawn).toContain("…, 2026");
     }
   });
 
   it("put a short score on one line of its tile, also a score of 100", () => {
     const summary = hard.at(-1) as SummaryWords;
-    const scene = cardScene({ ...summary, title: "Ours" }, { year: YEAR, implementation: "Ours" }, measure);
+    const scene = cardScene({ ...summary, title: "Ours" }, { year: YEAR, implementation: "Ours", shape: "square" }, measure);
     expect(texts(scene).map((item) => item.text)).toContain("100 / 100");
   });
 
@@ -991,7 +1065,7 @@ describe("scenes with words that are hard to fit", () => {
     }));
     const scene = cardScene(
       { ...(hard[2] as CardWords & { key: "busiest-month" }), bars },
-      { year: YEAR, implementation: "Ours" },
+      { year: YEAR, implementation: "Ours", shape: "square" },
       measure,
     );
     const drawn = shapes(scene).filter((shape) => shape.fill === COLORS.coral || shape.fill === COLORS.bar);
@@ -1007,7 +1081,7 @@ describe("scenes with words that are hard to fit", () => {
       for (const legend of [glow.legend, ""]) {
         const scene = cardScene(
           { ...glow, categories: glow.categories.slice(0, count), legend },
-          { year: YEAR, implementation: "Ours" },
+          { year: YEAR, implementation: "Ours", shape: "square" },
           measure,
         );
         checkScene(scene);
@@ -1021,7 +1095,7 @@ describe("scenes with words that are hard to fit", () => {
     for (let count = 1; count <= 6; count += 1) {
       const scene = cardScene(
         { ...summary, title: "Ours", tiles: summary.tiles.slice(0, count) },
-        { year: YEAR, implementation: "Ours" },
+        { year: YEAR, implementation: "Ours", shape: "square" },
         measure,
       );
       checkScene(scene);
@@ -1030,13 +1104,13 @@ describe("scenes with words that are hard to fit", () => {
   });
 
   it("draw no bar for a month with nothing, and a full track for a full score", () => {
-    const busiest = cardScene(hard[2]!, { year: YEAR, implementation: "Ours" }, measure);
+    const busiest = cardScene(hard[2]!, { year: YEAR, implementation: "Ours", shape: "square" }, measure);
     expect(shapes(busiest).filter((shape) => shape.fill === COLORS.coral || shape.fill === COLORS.bar)).toHaveLength(11);
-    const complex = shapes(cardScene(hard[7]!, { year: YEAR, implementation: "Ours" }, measure)).filter(
+    const complex = shapes(cardScene(hard[7]!, { year: YEAR, implementation: "Ours", shape: "square" }, measure)).filter(
       (shape) => shape.fill === COLORS.coral,
     );
     expect(complex.map((shape) => shape.width)).toEqual([904]);
-    const none = shapes(cardScene(hard[8]!, { year: YEAR, implementation: "Ours" }, measure)).filter(
+    const none = shapes(cardScene(hard[8]!, { year: YEAR, implementation: "Ours", shape: "square" }, measure)).filter(
       (shape) => shape.fill === COLORS.coral,
     );
     expect(none).toEqual([]);

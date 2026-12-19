@@ -271,6 +271,11 @@ describe("cardsNote", () => {
     expect(cardsNote(6, 2026)).toBe("6 cards and a summary for 2026. Each is a 1080 by 1080 image.");
     expect(cardsNote(1, 2025)).toBe("1 card and a summary for 2025. Each is a 1080 by 1080 image.");
   });
+
+  it("names the size of the shape chosen", () => {
+    expect(cardsNote(6, 2026, "square")).toBe("6 cards and a summary for 2026. Each is a 1080 by 1080 image.");
+    expect(cardsNote(6, 2026, "story")).toBe("6 cards and a summary for 2026. Each is a 1080 by 1920 image.");
+  });
 });
 
 /** A line as the alt text says it: the kind and a tile's label in their own letter case, and "/ 100" as "of 100". */
@@ -292,6 +297,14 @@ describe("imageName", () => {
   it("names the files of the cards with a tag or a name to hide by the year and the card alone", () => {
     expect(imageName(2026, "top-tags", 8)).toBe("sdr-wrapped-2026-9-top-tags.png");
     expect(imageName(2026, "most-shared", 9)).toBe("sdr-wrapped-2026-10-most-shared.png");
+  });
+
+  it("ends the name of a story image with -story, and names a square as before", () => {
+    // The busiest day is the third card, at index 2.
+    expect(imageName(2026, "busiest-day", 2, "story")).toBe("sdr-wrapped-2026-3-busiest-day-story.png");
+    expect(imageName(2026, "summary", 14, "story")).toBe("sdr-wrapped-2026-summary-story.png");
+    expect(imageName(2026, "busiest-day", 2, "square")).toBe("sdr-wrapped-2026-3-busiest-day.png");
+    expect(imageName(2026, "busiest-day", 2)).toBe("sdr-wrapped-2026-3-busiest-day.png");
   });
 });
 

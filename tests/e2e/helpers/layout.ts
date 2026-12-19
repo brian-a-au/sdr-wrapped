@@ -8,6 +8,8 @@ export async function layoutProblems(page: Page): Promise<string[]> {
     for (const image of images) {
       // The summary has a margin of 80, and the cards one of 88. A pixel is allowed for rounding.
       const edge = image.closest("article")?.querySelector("h3")?.textContent === "Summary" ? 79 : 87;
+      // A story holds the square card in its middle: 420 down on a ground 1920 high.
+      const top = (Number(image.getAttribute("viewBox")?.split(" ")[3] ?? 1080) - 1080) / 2;
       const boxes = [...image.querySelectorAll("text")].map((text) => {
         // From where the text starts to where its last letter ends, as this browser sets it.
         const left = Number(text.getAttribute("x"));
@@ -22,7 +24,7 @@ export async function layoutProblems(page: Page): Promise<string[]> {
         return { text: text.textContent, left, right, top: y - size * 0.7, bottom: y + size * 0.1 };
       });
       for (const [index, box] of boxes.entries()) {
-        if (box.left < edge || box.right > 1080 - edge || box.top < edge || box.bottom > 1080 - edge)
+        if (box.left < edge || box.right > 1080 - edge || box.top < top + edge || box.bottom > top + 1080 - edge)
           found.push(`"${box.text}" leaves its margin: ${JSON.stringify(box)}`);
         for (const other of boxes.slice(index + 1)) {
           if (box.left < other.right && other.left < box.right && box.top < other.bottom && other.top < box.bottom)

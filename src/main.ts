@@ -37,6 +37,7 @@ function cardControls(): Element[] {
   return [
     element("year-select"),
     element("zone-select"),
+    element("shape-select"),
     element("card-name"),
     element("names-switch"),
     ...element("card-list").querySelectorAll("button"),

@@ -1,6 +1,7 @@
 /**
- * The scene of each card: where every word and shape goes on the 1080 by 1080 image. The
- * sizes, gaps and colors follow design direction 2.
+ * The scene of each card: where every word and shape goes on the 1080 by 1080 image, or on a
+ * story of 1080 by 1920, which holds the same card lower down. The sizes, gaps and colors follow
+ * design direction 2.
  *
  * A scene takes the words of a card as they are. It works out no number and chooses no word,
  * so the image says what the text of the card says. Text that is too long for its place is
@@ -29,13 +30,14 @@ import {
   type YearInNumbersWords,
 } from "../cards/text.ts";
 import { arrow, type Block, boxed, column, ends, fit, flow, layers, row, shape, spread, text, textWidth, within } from "./layout.ts";
-import { COLORS, type Font, type Measure, type Scene, SIZE } from "./scene.ts";
+import { COLORS, type Font, type Measure, type Scene, type Shape, SIZE, STORY_HEIGHT } from "./scene.ts";
 
 /** What every card shows besides its own words. */
 export interface SceneContext {
   year: number;
   /** The name of the data view or report suite, for the top right corner. Never its ID. */
   implementation: string;
+  shape: Shape;
 }
 
 interface Theme {
@@ -94,13 +96,19 @@ function footer(measure: Measure, theme: Theme, footnote: string, credit: string
   };
 }
 
-/** The groups of a card from top to bottom, with the space shared between them. */
-function scene(key: string, theme: Theme, pad: number, groups: readonly Block[]): Scene {
-  return { key, background: theme.background, items: spread(groups, SIZE - 2 * pad).draw(pad, pad) };
+/** The groups of a card from top to bottom, with the space shared between them. A story holds the card in its middle. */
+function scene(key: string, theme: Theme, pad: number, imageShape: Shape, groups: readonly Block[]): Scene {
+  const height = imageShape === "story" ? STORY_HEIGHT : SIZE;
+  const top = (height - SIZE) / 2;
+  return { key, width: SIZE, height, background: theme.background, items: spread(groups, SIZE - 2 * pad).draw(pad, top + pad) };
 }
 
 function card(measure: Measure, key: string, theme: Theme, context: SceneContext, footnote: string, groups: readonly Block[]): Scene {
-  return scene(key, theme, PAD, [header(measure, theme, context), ...groups, footer(measure, theme, footnote, CREDIT, WIDTH)]);
+  return scene(key, theme, PAD, context.shape, [
+    header(measure, theme, context),
+    ...groups,
+    footer(measure, theme, footnote, CREDIT, WIDTH),
+  ]);
 }
 
 /** The least space between the groups of a card, top to bottom. */
@@ -770,7 +778,7 @@ function tiles(measure: Measure, words: SummaryWords["tiles"], height: number): 
   );
 }
 
-function summary(measure: Measure, words: SummaryWords): Scene {
+function summary(measure: Measure, words: SummaryWords, imageShape: Shape): Scene {
   const theme = CORAL;
   const top = column(
     [
@@ -791,7 +799,7 @@ function summary(measure: Measure, words: SummaryWords): Scene {
   );
   const foot = footer(measure, theme, words.footnote, words.credit, SUMMARY_WIDTH);
   const height = SUMMARY_WIDTH - top.height - foot.height - 2 * SUMMARY_GAP;
-  return scene(words.key, theme, SUMMARY_PAD, [top, tiles(measure, words.tiles, height), foot]);
+  return scene(words.key, theme, SUMMARY_PAD, imageShape, [top, tiles(measure, words.tiles, height), foot]);
 }
 
 const ARROW_GAP = 36;
@@ -963,6 +971,6 @@ export function cardScene(words: CardWords | SummaryWords, context: SceneContext
       return archetype(measure, words, context);
     case "summary":
     default:
-      return summary(measure, words);
+      return summary(measure, words, context.shape);
   }
 }

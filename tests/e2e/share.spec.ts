@@ -117,6 +117,30 @@ test("Share hands the share sheet the card's PNG alone, named and made as the do
   expect(await page.locator("#card-status").textContent()).toBe("");
 });
 
+test("with Story chosen, Share hands over the story PNG that the PNG button saves, by its name", async ({ page }) => {
+  await recordShare(page, "share");
+  await loadSample(page);
+  await page.getByLabel("Shape", { exact: true }).selectOption("story");
+  // No late redraw with the page's fonts may drop the kept PNG between the steps below.
+  await cardsInPageFonts(page);
+  const card = page.getByRole("article", { name: "Busiest day", exact: true });
+  await expect(card.locator("svg")).toHaveAttribute("viewBox", "0 0 1080 1920");
+  await card.getByRole("button", { name: "Share Busiest day" }).click();
+  await expect.poll(async () => (await shared(page)).shares.length, MAKING_PNG).toBe(1);
+  const [file] = (await shared(page)).shares[0]?.files ?? [];
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    card.getByRole("button", { name: "Download Busiest day as PNG" }).click(),
+  ]);
+  expect(download.suggestedFilename()).toMatch(/-3-busiest-day-story\.png$/);
+  expect(file?.name).toBe(download.suggestedFilename());
+  expect(file?.sha256).toBe(
+    createHash("sha256")
+      .update(await readFile(await download.path()))
+      .digest("hex"),
+  );
+});
+
 test("with the card's PNG already made, the share starts while the click's permission holds", async ({ page }) => {
   await recordShare(page, "share");
   await loadSample(page);

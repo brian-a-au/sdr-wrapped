@@ -18,7 +18,7 @@ function scenesOf(folder: "cja" | "aa", implementation: string): Scene[] {
   const cards = buildCards(modelOf(loadFixtures(...(folder === "cja" ? ["cja", "grader"] : [folder]))), YEAR);
   const summary = summaryWords(cards, { implementationName: implementation, sample: true });
   const all: Array<CardWords | SummaryWords> = [...cardWords(cards), ...(summary ? [summary] : [])];
-  return all.map((one) => cardScene(one, { year: YEAR, implementation }, measure));
+  return all.map((one) => cardScene(one, { year: YEAR, implementation, shape: "square" }, measure));
 }
 
 const scenes = [...scenesOf("cja", cja.implementation.name), ...scenesOf("aa", aa.implementation.name)];
@@ -29,9 +29,14 @@ interface Call {
   maxWidth: number | undefined;
 }
 
-/** A pen that records the text it draws. Its letters are as wide as `wide` says. */
-function fakePen(options: { letterSpacing: boolean; wide: (text: string) => number }): { pen: CanvasRenderingContext2D; calls: Call[] } {
+/** A pen that records the text it draws, and the rectangles it fills. Its letters are as wide as `wide` says. */
+function fakePen(options: { letterSpacing: boolean; wide: (text: string) => number }): {
+  pen: CanvasRenderingContext2D;
+  calls: Call[];
+  rects: number[][];
+} {
   const calls: Call[] = [];
+  const rects: number[][] = [];
   const pen = {
     fillStyle: "",
     strokeStyle: "",
@@ -39,7 +44,9 @@ function fakePen(options: { letterSpacing: boolean; wide: (text: string) => numb
     font: "",
     textBaseline: "alphabetic",
     ...(options.letterSpacing ? { letterSpacing: "0px" } : {}),
-    fillRect: () => {},
+    fillRect: (...rect: number[]) => {
+      rects.push(rect);
+    },
     fill: () => {},
     stroke: () => {},
     measureText: (text: string) => ({ width: options.wide(text) }),
@@ -47,7 +54,7 @@ function fakePen(options: { letterSpacing: boolean; wide: (text: string) => numb
       calls.push({ text, x, maxWidth });
     },
   };
-  return { pen: pen as unknown as CanvasRenderingContext2D, calls };
+  return { pen: pen as unknown as CanvasRenderingContext2D, calls, rects };
 }
 
 function texts(scene: Scene): TextItem[] {
@@ -83,6 +90,17 @@ describe("drawScene", () => {
         const item = items[index] as TextItem;
         expect(call.maxWidth, item.text).toBe(heldWidth(item) + MAX_WIDTH_SLACK);
       });
+    }
+  });
+
+  it("fills the ground at the scene's size: a square, or a story", () => {
+    for (const [width, height] of [
+      [1080, 1080],
+      [1080, 1920],
+    ] as const) {
+      const { pen, rects } = fakePen({ letterSpacing: true, wide: (text) => text.length * 20 });
+      drawScene(pen, { key: "test", width, height, background: "#ffffff", items: [] });
+      expect(rects).toEqual([[0, 0, width, height]]);
     }
   });
 
@@ -124,7 +142,7 @@ describe("drawScene", () => {
       width: 10 * 3 + 2 * 2,
     };
     const { pen, calls } = fakePen({ letterSpacing: false, wide: (text) => text.length * 10 });
-    drawScene(pen, { key: "test", background: "#ffffff", items: [item] });
+    drawScene(pen, { key: "test", width: 1080, height: 1080, background: "#ffffff", items: [item] });
     expect(calls).toEqual([
       { text: "A", x: 100, maxWidth: 10 },
       { text: "B", x: 112, maxWidth: 10 },

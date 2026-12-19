@@ -93,11 +93,12 @@ Run `npm run check:all` before each push. The pre-push hook (`.githooks/pre-push
 ### Card images
 
 - **One scene, drawn twice.** The SVG on the page and the PNG file come from the same list of shapes and text, so the download is the image that was shown. Change a card's look in `scenes.ts`, never in `svg.ts` or `canvas.ts`.
+- **A card is 1080 by 1080, or, in the story shape, 1080 by 1920, from one layout.** A story is the same card set 420 pixels lower on a taller ground in the card's own color. The layout takes its top from the shape in `scene` in `scenes.ts`, and `svg.ts` and `canvas.ts` take the size from the scene. No item is added above or below the card.
 - **A scene chooses no word and works out no number.** It takes the words from `src/cards/text.ts` as they are.
 - **Text never leaves the image.** Text that is too long is made smaller, then cut with three dots. Each text item carries the width the layout measured, and the SVG sets `textLength` to it, so no browser draws a line wider than the PNG has it. A unit test checks every scene with very long words, and a browser test checks the sample with the real fonts against each card's margin.
 - **All text has a contrast of 4.5 to 1 or more.** A unit test checks every text against the color under it.
 - **The PNG is drawn on a canvas from the scene.** The page loads no image for it, so the Content Security Policy needs no `blob:` or `data:` source. Keep it that way.
-- **A file name holds the year and the card**, and nothing from the files.
+- **A file name holds the year, the card and the shape**, and nothing from the files. A story's name ends in "-story.png".
 - **A copied image and a shared image are the PNG that the download saves.** They all take it from `pngBytes` in `cards-view.ts`, as the archive does, and it keeps a card's bytes for one draw only. A copy or a share whose PNG is made after the cards were drawn again hands over nothing, since the image shown now may differ, e.g., with a name hidden. The alt text is made in `describe.ts` from the same card words that the image draws, so a hidden name stays hidden, and a unit test checks that it says every line that `linesOf` gives. The page never reads the clipboard. A share hands over the PNG file only, with no text, title or address.
 
 ### Privacy and security
@@ -110,7 +111,7 @@ Run `npm run check:all` before each push. The pre-push hook (`.githooks/pre-push
 - **Fonts are local files.** Never link to Google Fonts or any other site. Keep each font's license file next to it.
 - **No IDs on any card, and people's names off by default.** The only place an ID is shown is the message that stops a mixed set. An AA owner is a number, so it is never shown, even with names on. A component's name and a tag are shown by default, each with a switch on its card that hides it (the rule under "Cards" lists which cards).
 - **The time zone starts on UTC.** A card that shows a day names the zone in its footnote, so a card that started on the computer's zone would hint at where the person is without their choosing it. The computer's zone is second in the list, one choice away.
-- **Nothing the person chooses is stored.** The year, the time zone, the name on the cards and the name switches live in page memory. They are forgotten on reload, on "Start over", and when another implementation is loaded, so people's names are off again and the zone is back on UTC. The zone is never sent anywhere.
+- **Nothing the person chooses is stored.** The year, the time zone, the shape, the name on the cards and the name switches live in page memory. They are forgotten on reload, on "Start over", and when another implementation is loaded, so people's names are off again, the zone is back on UTC and the shape on the square. The zone is never sent anywhere.
 - **Keep Vite `base` as `./`**, so one build works at `/` and under `/sdr-wrapped/`.
 - **Pin every GitHub Action to a commit SHA**, with the version in a comment. A unit test checks this, and that every job in `pages.yml` runs only when the repository is public.
 

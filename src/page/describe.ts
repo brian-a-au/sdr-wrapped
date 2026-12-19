@@ -2,7 +2,7 @@
  * The words the page shows for what it read. These are plain functions with no DOM, so unit
  * tests can check every word. Nothing here shows an ID.
  */
-import { SIZE } from "../render/scene.ts";
+import { type Shape, SIZE, STORY_HEIGHT } from "../render/scene.ts";
 import type { FileReading, Grade, Model, Snapshot } from "../read/model.ts";
 import { type CardWords, linesOf, type SummaryWords } from "../cards/text.ts";
 import { digitsOf } from "../read/time.ts";
@@ -130,16 +130,19 @@ export function yearsToTry(model: Model, zone = "UTC"): number[] {
 }
 
 /** The line under "Your cards". */
-export function cardsNote(cards: number, year: number): string {
-  return `${cards} ${cards === 1 ? "card" : "cards"} and a summary for ${year}. Each is a ${SIZE} by ${SIZE} image.`;
+export function cardsNote(cards: number, year: number, shape: Shape = "square"): string {
+  const height = shape === "story" ? STORY_HEIGHT : SIZE;
+  return `${cards} ${cards === 1 ? "card" : "cards"} and a summary for ${year}. Each is a ${SIZE} by ${height} image.`;
 }
 
 /**
- * The file name of a card's image, e.g., "sdr-wrapped-2026-2-busiest-month.png". It holds the
- * year and the card, and nothing from the files: no name and no ID of the implementation.
+ * The file name of a card's image, e.g., "sdr-wrapped-2026-2-busiest-month.png", or
+ * "sdr-wrapped-2026-2-busiest-month-story.png" for a story. It holds the year, the card and the
+ * shape, and nothing from the files: no name and no ID of the implementation.
  */
-export function imageName(year: number, key: string, index: number): string {
-  return key === "summary" ? `sdr-wrapped-${year}-summary.png` : `sdr-wrapped-${year}-${index + 1}-${key}.png`;
+export function imageName(year: number, key: string, index: number, shape: Shape = "square"): string {
+  const end = shape === "story" ? "-story.png" : ".png";
+  return key === "summary" ? `sdr-wrapped-${year}-summary${end}` : `sdr-wrapped-${year}-${index + 1}-${key}${end}`;
 }
 
 /** A text the page wrote in capitals, in sentence case, e.g., "BUSIEST MONTH" as "Busiest month". */

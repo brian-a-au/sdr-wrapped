@@ -538,7 +538,7 @@ h1 {
   min-width: 0;
 }
 
-/* The image is drawn at 1080 by 1080 and shown as wide as its card. */
+/* The image is drawn at 1080 by 1080, or 1080 by 1920 for a story, and shown as wide as its card. */
 .card-image {
   display: block;
   width: 100%;
@@ -551,6 +551,11 @@ h1 {
 
 .card-featured .card-image {
   border-radius: 28px;
+}
+
+/* A story is as wide as a square and taller. */
+.card-image[viewBox="0 0 1080 1920"] {
+  aspect-ratio: 1080 / 1920;
 }
 
 /* The name and the buttons share a line while they fit. Else the buttons go below, and wrap too. */

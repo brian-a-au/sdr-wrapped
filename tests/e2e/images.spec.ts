@@ -407,6 +407,7 @@ test("while Download all runs, the controls of the cards are off, and come back 
     card.getByRole("button", { name: "Hide name" }),
     card.getByRole("button", { name: "Download Vintage award as PNG" }),
     page.getByLabel("Year", { exact: true }),
+    page.getByLabel("Shape", { exact: true }),
     page.getByLabel("Name on the cards"),
     page.locator("#names-switch"),
   ];

@@ -2,17 +2,17 @@
  * Draws the cards: each as an image, with its words as text for people who cannot see it, and
  * buttons to download it as a PNG file, copy the image, copy its words as alt text, and share it.
  *
- * The person chooses the year, the time zone, the name on the cards, whether builders are shown
- * by name, and whether a card shows the name of a component, or its tags. Names are off until the
- * person turns them on, and the zone starts on UTC, so a card names the computer's zone only
- * when the person chooses it. The image on the page is the image that is downloaded. None of
+ * The person chooses the year, the time zone, the shape of the images, the name on the cards,
+ * whether builders are shown by name, and whether a card shows the name of a component, or its
+ * tags. Names are off until the person turns them on, and the zone starts on UTC, so a card names
+ * the computer's zone only when the person chooses it. The image on the page is the image that is downloaded. None of
  * these choices is stored or sent anywhere.
  */
 import { buildCards, type Cards } from "../cards/index.ts";
 import { type CardKey, CARDS_WITH_NAMES, cardWords, type CardWords, linesOf, summaryWords, type SummaryWords } from "../cards/text.ts";
 import type { Model } from "../read/model.ts";
 import { canvasMeasure, sceneToPng } from "../render/canvas.ts";
-import type { Scene } from "../render/scene.ts";
+import type { Scene, Shape } from "../render/scene.ts";
 import { cardScene } from "../render/scenes.ts";
 import { sceneToSvg } from "../render/svg.ts";
 import { zip } from "../render/zip.ts";
@@ -22,7 +22,7 @@ import { homeZone, zoneList } from "./zones.ts";
 
 interface Drawn {
   name: string;
-  /** The name of its PNG file. It holds the year and the card, and nothing from the files. */
+  /** The name of its PNG file. It holds the year, the card and the shape, and nothing from the files. */
   file: string;
   scene: Scene;
   /**
@@ -45,6 +45,8 @@ interface Choices {
   hideNames: Set<CardKey>;
   /** The zone the cards cut days, months and years in, always one of the select's list. */
   zone: string;
+  /** A square image, or a story for a phone. */
+  shape: Shape;
 }
 
 /**
@@ -54,7 +56,7 @@ interface Choices {
 const HOME = homeZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
 
 function noChoices(): Choices {
-  return { year: 0, yearPicked: false, name: "", nameTyped: false, showNames: false, hideNames: new Set(), zone: "UTC" };
+  return { year: 0, yearPicked: false, name: "", nameTyped: false, showNames: false, hideNames: new Set(), zone: "UTC", shape: "square" };
 }
 
 /** The images on the page now. */
@@ -276,10 +278,10 @@ function render(): void {
   let count = 0;
   if (shown) {
     const { model, sample, onError } = shown;
-    const { year } = choices;
+    const { year, shape } = choices;
     const cards = buildCards(model, year, choices.zone);
     const implementationName = choices.name.trim() || model.implementation.name;
-    const context = { year, implementation: implementationName };
+    const context = { year, implementation: implementationName, shape };
     const options = { showNames: choices.showNames, hideNames: choices.hideNames };
     const measure = canvasMeasure();
     const can = { copyImage: canCopyImage(), copyText: canCopyText(), share: canSharePng() };
@@ -287,7 +289,12 @@ function render(): void {
     count = all.length;
     const summary = summaryWords(cards, { ...options, implementationName, sample });
     for (const [index, words] of [...all, ...(summary ? [summary] : [])].entries()) {
-      const image = { name: words.name, file: imageName(year, words.key, index), scene: cardScene(words, context, measure), png: null };
+      const image = {
+        name: words.name,
+        file: imageName(year, words.key, index, shape),
+        scene: cardScene(words, context, measure),
+        png: null,
+      };
       drawn.push(image);
       const article = drawCard(words, image, CARDS_WITH_NAMES.some((key) => key === words.key) && hasName(cards, words.key), can, onError);
       // The summary is drawn last, so its file comes last in the archive, but it is shown first.
@@ -299,7 +306,7 @@ function render(): void {
     names.hidden = !(cards.topBuilders?.ownersAreNames ?? false);
     names.setAttribute("aria-pressed", String(choices.showNames));
     element("year").textContent = String(year);
-    element("cards-note").textContent = count > 0 ? cardsNote(count, year) : "";
+    element("cards-note").textContent = count > 0 ? cardsNote(count, year, shape) : "";
   } else {
     element("cards-note").textContent = "";
   }
@@ -347,12 +354,14 @@ function chooseYear(model: Model | null): void {
  * Returns the zone the cards use, for the days the page shows outside them.
  */
 export function showCards(model: Model | null, sample: boolean, onError: () => void, onZone: (zone: string) => void): string {
-  // What the person chose stays while they add files of the same implementation. Another one starts with people's names off again, and the zone on UTC.
+  // What the person chose stays while they add files of the same implementation. Another one starts with people's names off again, the zone on UTC and the square shape.
   const same = shown !== null && model !== null && shown.model.implementation.id === model.implementation.id;
   shown = model ? { model, sample, onError, onZone } : null;
   if (!same) choices = noChoices();
   const zone = element("zone-select");
   if (zone instanceof HTMLSelectElement) zone.value = choices.zone;
+  const shape = element("shape-select");
+  if (shape instanceof HTMLSelectElement) shape.value = choices.shape;
   chooseYear(model);
 
   // A name the person typed stays. Else the field shows the name from the files, which a newer file can change.
@@ -384,11 +393,23 @@ element("zone-select").addEventListener("change", (event) => {
   shown.onZone(choices.zone);
 });
 
-element("year-select").addEventListener("change", (event) => {
-  if (!(event.target instanceof HTMLSelectElement) || !shown) return;
-  choices.year = Number(event.target.value);
+/** Gives the value a select changed to, then draws the cards again. */
+function onSelect(id: string, choose: (value: string) => void): void {
+  element(id).addEventListener("change", (event) => {
+    if (!(event.target instanceof HTMLSelectElement) || !shown) return;
+    choose(event.target.value);
+    render();
+  });
+}
+
+onSelect("year-select", (value) => {
+  choices.year = Number(value);
   choices.yearPicked = true;
-  render();
+});
+
+// A change of shape is a redraw like any other: each kept PNG is dropped, and the files are named for the shape.
+onSelect("shape-select", (value) => {
+  choices.shape = value === "story" ? "story" : "square";
 });
 
 element("card-name").addEventListener("input", (event) => {

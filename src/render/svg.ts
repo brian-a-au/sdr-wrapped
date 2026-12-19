@@ -3,7 +3,7 @@
  * text through textContent, so the page's Content Security Policy has nothing to object to and
  * a name from a file can never be read as markup.
  */
-import { FONT_FAMILIES, type Scene, SIZE } from "./scene.ts";
+import { FONT_FAMILIES, type Scene } from "./scene.ts";
 
 const SVG = "http://www.w3.org/2000/svg";
 
@@ -16,8 +16,9 @@ function make(tag: string, attributes: Record<string, string | number | null>): 
 }
 
 export function sceneToSvg(scene: Scene): SVGElement {
-  const svg = make("svg", { viewBox: `0 0 ${SIZE} ${SIZE}` });
-  svg.append(make("rect", { width: SIZE, height: SIZE, fill: scene.background }));
+  const { width, height } = scene;
+  const svg = make("svg", { viewBox: `0 0 ${width} ${height}` });
+  svg.append(make("rect", { width, height, fill: scene.background }));
   for (const item of scene.items) {
     if (item.kind === "shape") {
       svg.append(
