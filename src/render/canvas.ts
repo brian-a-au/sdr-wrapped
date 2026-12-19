@@ -56,10 +56,25 @@ export async function loadFonts(): Promise<void> {
   const pen = context(document.createElement("canvas"));
   const until = performance.now() + MOST_WAIT;
   while (performance.now() < until) {
-    const found = await Promise.all(FONTS.map((font) => document.fonts.load(fontCss(font))));
+    // A font request can stall, so each try waits no longer than the time that is left.
+    const found = await within(Promise.all(FONTS.map((font) => document.fonts.load(fontCss(font)))), until - performance.now());
+    if (found === undefined) return;
     if (found.every((faces) => faces.length > 0) && FONTS.every((font) => inUse(pen, font))) return;
     if (failed()) return;
     await pause();
+  }
+}
+
+/** Waits for a promise for at most the given time. It gives undefined when the time is up first. */
+async function within<T>(promise: Promise<T>, ms: number): Promise<T | undefined> {
+  let timer: number | undefined;
+  const timeUp = new Promise<undefined>((resolve) => {
+    timer = window.setTimeout(resolve, Math.max(0, ms));
+  });
+  try {
+    return await Promise.race([promise, timeUp]);
+  } finally {
+    window.clearTimeout(timer);
   }
 }
 

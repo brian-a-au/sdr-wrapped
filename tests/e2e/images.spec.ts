@@ -169,6 +169,21 @@ test("the cards still come when the font files never do, in the browser's own fo
   outside.errors.splice(0, outside.errors.length, ...outside.errors.filter((error) => !blockedFont(error)));
 });
 
+test("the cards still come when the font requests are held and never answered", async ({ page }) => {
+  // A request that stalls must not hold the page past its ten seconds of waiting for fonts.
+  test.setTimeout(30_000);
+  await page.route("**/*.woff2", () => {
+    // The request is neither answered nor stopped, so it stays open until the page closes.
+  });
+  // The load event waits for the held fonts, so the test waits only for the markup.
+  await page.goto("./", { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
+  await expect(page.locator("#card-list article svg")).toHaveCount(9, { timeout: 20_000 });
+  await expect(page.locator("#status")).toHaveText(/^Done\./);
+  // A held request fails nothing, so no error is taken off the list. Let go of the requests before the page closes.
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
 test("the images are drawn with the page's own fonts", async ({ page }) => {
   // The font files come late, so a layout that did not wait for them would be measured with another font.
   await page.route("**/*.woff2", async (route) => {
