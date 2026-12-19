@@ -180,6 +180,21 @@ describe("cja_auto_sdr JSON output", () => {
     expect(notes).toEqual(["1 date could not be read and was left empty."]);
   });
 
+  it("keeps the first row of a repeated ID, leaves the later rows out, and counts them in a note", () => {
+    const data = cjaOutput();
+    const metrics = data.metrics as Json[];
+    metrics.push({ ...metrics[0]!, name: "Orders copy" }, { ...metrics[0]!, name: "Orders second copy" });
+    const segments = (data.segments as Json).segments as Json[];
+    segments.push({ ...segments[0]!, segment_name: "Segment copy", created: "last spring" });
+    const { snapshot, notes } = readSnapshot(data);
+    expect(snapshot.metrics.map((metric) => metric.id)).toEqual(["metrics/test_orders", "metrics/test_revenue"]);
+    expect(snapshot.metrics[0]?.name).toBe("Orders");
+    expect(snapshot.segments.map((segment) => segment.id)).toEqual(["s_test_1", "s_test_2"]);
+    expect(snapshot.segments[0]?.name).toBe("Returning visitors");
+    // The date of a row that is left out is not read, so it is not counted.
+    expect(notes).toEqual(["3 rows repeat the ID of an earlier row and were left out."]);
+  });
+
   it("cuts text that is too long", () => {
     const data = cjaOutput();
     firstRecord(data, "segments", "segments").segment_name = "n".repeat(5000);
@@ -299,11 +314,6 @@ describe("cja_auto_sdr JSON output", () => {
         "an ID that is too long",
         (d) => ((d.metrics as Json[])[0]!.id = "x".repeat(600)),
         "This looks like cja_auto_sdr output, but metrics[0].id is longer than 512 characters.",
-      ],
-      [
-        "the same ID twice in one family",
-        (d) => ((d.metrics as Json[])[1]!.id = "metrics/test_orders"),
-        "This looks like cja_auto_sdr output, but metrics[1].id is in the list twice.",
       ],
     ];
     it.each(cases)("%s", (_name, change, message) => {

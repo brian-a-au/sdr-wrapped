@@ -73,6 +73,18 @@ describe("aa_auto_sdr snapshot", () => {
     expect(snapshot.calculatedMetrics[0]).toMatchObject({ created: "2024-01-09T10:00:00.000Z", modified: "2026-05-04T10:00:00.000Z" });
   });
 
+  it("keeps the first row of a repeated ID, leaves the later row out, and says so in a note", () => {
+    const data = aaSnapshot();
+    const dimensions = components(data).dimensions!;
+    dimensions.push({ ...dimensions[0]!, name: "Campaign copy" });
+    const { snapshot, notes } = readSnapshot(data);
+    expect(snapshot.dimensions).toEqual([
+      { id: "variables/evar1", name: "Campaign", description: "Tracking code", tags: [] },
+      { id: "variables/prop1", name: "page_type", description: null, tags: ["web"] },
+    ]);
+    expect(notes).toEqual(["1 row repeats the ID of an earlier row and was left out."]);
+  });
+
   it("reads an older snapshot that has fewer header fields, and one with a family left out", () => {
     const data = aaSnapshot();
     data.schema = "aa-sdr-snapshot/v1";

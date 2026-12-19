@@ -31,6 +31,8 @@ export function pick(record: Json, keys: readonly [string, ...string[]]): [strin
 export class Problems {
   /** Dates that were text but not a time. They are left empty and counted in a note. */
   unreadableDates = 0;
+  /** Rows whose ID an earlier row of the same family already used. They are left out and counted in a note. */
+  repeatedIds = 0;
   private first: string | null = null;
   private readonly start: string;
 
@@ -225,14 +227,23 @@ function jsonList(text: string): unknown[] {
   }
 }
 
-/** Finds the second use of an ID in one family. Counts that compare snapshots go by ID, so an ID must be there once. */
+/**
+ * Tells the first use of an ID in one family from a later one. Counts that compare snapshots go
+ * by ID, so an ID must be there once. As aa_auto_sdr does, the first row is kept and a later row
+ * with the same ID is left out. The rows left out are counted on Problems.
+ */
 export class SeenIds {
   private readonly seen = new Set<string>();
 
-  check(problems: Problems, id: string, where: string): void {
-    if (id === "") return;
-    if (this.seen.has(id)) problems.fail(where, "is in the list twice.");
+  /** False for a later use of the ID, which is counted. An empty ID is a problem of its own, so it gives true. */
+  isFirst(problems: Problems, id: string): boolean {
+    if (id === "") return true;
+    if (this.seen.has(id)) {
+      problems.repeatedIds += 1;
+      return false;
+    }
     this.seen.add(id);
+    return true;
   }
 }
 
@@ -243,6 +254,9 @@ export function notesOf(problems: Problems, zoneGuessed: string | null): string[
   const dates = problems.unreadableDates;
   if (dates === 1) notes.push("1 date could not be read and was left empty.");
   else if (dates > 1) notes.push(`${dates.toLocaleString("en-US")} dates could not be read and were left empty.`);
+  const repeats = problems.repeatedIds;
+  if (repeats === 1) notes.push("1 row repeats the ID of an earlier row and was left out.");
+  else if (repeats > 1) notes.push(`${repeats.toLocaleString("en-US")} rows repeat the ID of an earlier row and were left out.`);
   return notes;
 }
 

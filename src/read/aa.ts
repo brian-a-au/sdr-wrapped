@@ -102,9 +102,13 @@ function reportSuiteName(problems: Problems, reportSuite: unknown, where: string
   return optionalText(problems, own(reportSuite, "name"), `${where}.name`, NAME);
 }
 
-function component(problems: Problems, seen: SeenIds, record: Json, place: string): Component {
+/** The ID of a row, or null when an earlier row of the family has it. Such a row is left out and not read further. */
+function firstId(problems: Problems, seen: SeenIds, record: Json, place: string): string | null {
   const id = requiredText(problems, own(record, "id"), `${place}.id`, ID);
-  seen.check(problems, id, `${place}.id`);
+  return seen.isFirst(problems, id) ? id : null;
+}
+
+function component(problems: Problems, id: string, record: Json, place: string): Component {
   return {
     id,
     name: optionalText(problems, own(record, "name"), `${place}.name`, NAME),
@@ -115,12 +119,17 @@ function component(problems: Problems, seen: SeenIds, record: Json, place: strin
 
 function components(problems: Problems, value: unknown, where: string): Component[] {
   const seen = new SeenIds();
-  return records(problems, value, where).map(([record, place]) => component(problems, seen, record, place));
+  return records(problems, value, where).flatMap(([record, place]) => {
+    const id = firstId(problems, seen, record, place);
+    return id === null ? [] : [component(problems, id, record, place)];
+  });
 }
 
 function built(problems: Problems, value: unknown, where: string, datesInExtra: boolean): BuiltComponent[] {
   const seen = new SeenIds();
-  return records(problems, value, where).map(([record, place]) => {
+  return records(problems, value, where).flatMap(([record, place]) => {
+    const id = firstId(problems, seen, record, place);
+    if (id === null) return [];
     let dated = record;
     let datedPlace = place;
     if (datesInExtra) {
@@ -131,7 +140,7 @@ function built(problems: Problems, value: unknown, where: string, datesInExtra: 
     }
     const ownerId = optionalNumber(problems, own(record, "owner_id"), `${place}.owner_id`);
     return {
-      ...component(problems, seen, record, place),
+      ...component(problems, id, record, place),
       owner: ownerId === null ? null : String(ownerId),
       created: optionalDate(problems, own(dated, "created"), `${datedPlace}.created`),
       modified: optionalDate(problems, own(dated, "modified"), `${datedPlace}.modified`),
