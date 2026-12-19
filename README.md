@@ -22,7 +22,7 @@ sdr-wrapped makes shareable "year in review" cards from the SDR snapshots you sa
 
 ## What you get
 
-- Up to eight cards about your year, and a summary card. Each card is a square image, 1080 by 1080 pixels.
+- Up to ten cards about your year, and a summary card. Each card is a square image, 1080 by 1080 pixels.
 - A PNG file of each card, or all of the cards in one zip file.
 - Choices before you share. You pick the year and the name on the cards, and you decide whether builders are shown by name.
 
@@ -43,6 +43,7 @@ Notes on the commands:
 - For AA, segments and calculated metrics are in every file. For CJA, the inventory flags add the segments and calculated metrics. Most cards count them. Without the flags, the file has only dimensions and metrics.
 - aa_auto_sdr saves each snapshot in `~/.aa/orgs/<profile>/snapshots/<report suite ID>/`.
 - A CJA snapshot has no derived fields, so the most complex card looks only at segments and calculated metrics.
+- Only cja_auto_sdr files list the functions a component uses, so the favorite function card is for CJA only. The top tags card is for both.
 - For sdr-grader, `output.json` is the JSON output of aa_auto_sdr or cja_auto_sdr. Grades are optional. They give the glow-up card.
 
 ### One file or a whole year
@@ -67,6 +68,7 @@ When you load files:
 - No ID is shown on a card. Builders are shown as "Builder 1" until you turn names on.
 - Each card shows the name of your report suite or data view. You can change it in "Name on the cards".
 - Three cards show the name of a component: the vintage award, the most complex build and the family grew. Each of them has a "Hide name" switch.
+- The top tags card shows your tags. It has a "Hide tags" switch.
 - None of your choices are saved. Check each image before you share it.
 
 ## Report a problem

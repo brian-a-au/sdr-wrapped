@@ -119,7 +119,7 @@ function checkScene(scene: Scene): void {
 }
 
 describe("the scenes of the CJA year", () => {
-  it("are the eight cards and the summary, each on its own ground", () => {
+  it("are the ten cards and the summary, each on its own ground", () => {
     expect(cjaScenes.map((scene) => [scene.key, scene.background])).toEqual([
       ["year-in-numbers", COLORS.ink],
       ["busiest-month", COLORS.paper],
@@ -127,6 +127,8 @@ describe("the scenes of the CJA year", () => {
       ["vintage", COLORS.coral],
       ["most-complex", COLORS.ink],
       ["naming-style", COLORS.paper],
+      ["favorite-function", COLORS.ink],
+      ["top-tags", COLORS.paper],
       ["family-grew", COLORS.lime],
       ["glow-up", COLORS.ink],
       ["summary", COLORS.coral],
@@ -138,17 +140,17 @@ describe("the scenes of the CJA year", () => {
   });
 
   it("carry the year, the name of the implementation and where the image came from", () => {
-    for (const scene of cjaScenes.slice(0, 8)) {
+    for (const scene of cjaScenes.slice(0, 10)) {
       expect(words(scene)).toContain(`SDR WRAPPED ${YEAR}`);
       expect(words(scene)).toContain(cja.implementation.name.toUpperCase());
       expect(words(scene)).toContain("Made with sdr-wrapped");
     }
-    expect(words(cjaScenes[8]!).replaceAll(/\s+/g, " ")).toContain(`${cja.implementation.name}, ${YEAR}`);
-    expect(words(cjaScenes[8]!)).toContain("Made with sdr-wrapped · brian-a-au.github.io/sdr-wrapped");
+    expect(words(cjaScenes[10]!).replaceAll(/\s+/g, " ")).toContain(`${cja.implementation.name}, ${YEAR}`);
+    expect(words(cjaScenes[10]!)).toContain("Made with sdr-wrapped · brian-a-au.github.io/sdr-wrapped");
   });
 
   it("draw the words of each card", () => {
-    const [numbers, busiest, builders, vintage, complex, naming, family, glow, summary] = cjaScenes.map(words);
+    const [numbers, busiest, builders, vintage, complex, naming, favorite, tags, family, glow, summary] = cjaScenes.map(words);
     for (const text of [
       "Your year in numbers",
       String(cja.built.created),
@@ -175,6 +177,20 @@ describe("the scenes of the CJA year", () => {
     }
     for (const text of ["Your naming style is", "Chaotic", "page_name", "PageName", `${cja.naming.describedPercent}%`, "have a tag"])
       expect(naming).toContain(text);
+    const [first, second, third] = cja.functions.top;
+    for (const text of [
+      "Your favorite function is",
+      "Division",
+      `In ${first.components} calculated metrics and derived fields.`,
+      "Segment filter",
+      `${second.components} components`,
+      "If",
+      `${third.components} components`,
+    ]) {
+      expect(favorite).toContain(text);
+    }
+    for (const text of ["Top tags", `${cja.tags.tagged} components have a tag.`, ...cja.tags.top.map((tag: { name: string }) => tag.name)])
+      expect(tags).toContain(text);
     for (const text of [
       "The family grew",
       String(cja.fields.january),
@@ -229,10 +245,25 @@ describe("the scenes of the CJA year", () => {
     for (const id of [...cja.grades.findingsStopped, ...cja.grades.findingsKept]) expect(all).not.toContain(id);
   });
 
+  it("draw each function's and each tag's bar as a share of the first", () => {
+    // The first function is the big line, with a bar as wide as the card under it. Each tag has a rank before it.
+    for (const [scene, fill, ranked, full] of [
+      [cjaScenes[6]!, COLORS.lime, cja.functions.top, 904],
+      [cjaScenes[7]!, COLORS.ink, cja.tags.top, 904 - 84 - 28],
+    ] as const) {
+      const bars = shapes(scene).filter((shape) => shape.fill === fill && shape.height === 20);
+      const [first, second, third] = ranked as Array<{ components: number }>;
+      expect(bars).toHaveLength(3);
+      expect(bars[0]!.width).toBe(full);
+      expect(bars[1]!.width / bars[0]!.width).toBeCloseTo(second!.components / first!.components, 2);
+      expect(bars[2]!.width / bars[0]!.width).toBeCloseTo(third!.components / first!.components, 2);
+    }
+  });
+
   it("draw an arrow between the two counts, and between the two grades", () => {
     for (const [scene, fill] of [
-      [cjaScenes[6]!, COLORS.ink],
-      [cjaScenes[7]!, COLORS.lime],
+      [cjaScenes[8]!, COLORS.ink],
+      [cjaScenes[9]!, COLORS.lime],
     ] as const) {
       const arrows = shapes(scene).filter((shape) => shape.d.split("M").length - 1 === 3);
       expect(arrows).toHaveLength(1);
@@ -246,7 +277,7 @@ describe("the scenes of the CJA year", () => {
   });
 
   it("draw each category's bar as long as its later score, with a mark at the earlier one", () => {
-    const glow = shapes(cjaScenes[7]!);
+    const glow = shapes(cjaScenes[9]!);
     const tracks = glow.filter((shape) => shape.fill === COLORS.ruleOnInk && shape.height === 18);
     const bars = glow.filter((shape) => (shape.fill === COLORS.lime || shape.fill === COLORS.barOnInk) && shape.height === 18);
     const marks = glow.filter((shape) => shape.fill === COLORS.paper && shape.width === 4);
@@ -268,13 +299,14 @@ describe("the scenes of the CJA year", () => {
 });
 
 describe("the scenes of the AA year", () => {
-  it("are six cards and the summary, and hold to the same rules", () => {
+  it("are seven cards and the summary, and hold to the same rules", () => {
     expect(aaScenes.map((scene) => scene.key)).toEqual([
       "year-in-numbers",
       "busiest-month",
       "top-builders",
       "vintage",
       "naming-style",
+      "top-tags",
       "family-grew",
       "summary",
     ]);
@@ -484,6 +516,48 @@ describe("scenes with words that are hard to fit", () => {
       ],
       legend: "White mark: September 13. Bar: September 28. 1,234 findings stopped firing.",
       footnote: "By sdr-grader's rubric, pack 12345678.12345678. A review aid, not a certificate.",
+    },
+    {
+      key: "favorite-function",
+      name: "Favorite function",
+      lead: "Your favorite function is",
+      favorite: long,
+      detail: "In 1,234,567 segments, calculated metrics and derived fields.",
+      rows: [
+        { rank: "2", name: sentence, count: "1,234,567 components", share: 1 },
+        { rank: "3", name: long, count: "1,234,566 components", share: 0 },
+      ],
+      footnote: "Segments, calculated metrics and derived fields, by the functions they use.",
+    },
+    {
+      key: "favorite-function",
+      name: "Favorite function",
+      lead: "Your favorite function is",
+      favorite: "If",
+      detail: "In 1 segment.",
+      rows: [],
+      footnote: "Segments, by the functions they use.",
+    },
+    {
+      key: "top-tags",
+      name: "Top tags",
+      title: "Top tags",
+      lead: "1,234,567 components have a tag.",
+      rows: [long, sentence, "A"].map((name, index) => ({
+        rank: String(index + 1),
+        name,
+        count: "1,234,567 components",
+        share: 1 / (index + 1),
+      })),
+      footnote: "Dimensions, metrics, segments and calculated metrics, by tag. Tags hidden.",
+    },
+    {
+      key: "top-tags",
+      name: "Top tags",
+      title: "Top tags",
+      lead: "1 component has a tag.",
+      rows: [{ rank: "1", name: "web", count: "1 component", share: 1 }],
+      footnote: "Dimensions, by tag.",
     },
     {
       key: "summary",

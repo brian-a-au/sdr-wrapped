@@ -17,12 +17,12 @@ async function cardNames(page: Page): Promise<string[]> {
   return page.locator("#card-list article h3").allTextContents();
 }
 
-test("the sample data shows the eight cards, with the mockup's words", async ({ page }) => {
+test("the sample data shows the ten cards, with the mockup's words", async ({ page }) => {
   await page.goto("./");
   await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
 
   await expect(page.getByRole("heading", { level: 2, name: "Your cards" })).toBeVisible();
-  await expect(page.locator("#cards-note")).toHaveText(`8 cards and a summary for ${cja.year}. Each is a 1080 by 1080 image.`);
+  await expect(page.locator("#cards-note")).toHaveText(`10 cards and a summary for ${cja.year}. Each is a 1080 by 1080 image.`);
   expect(await cardNames(page)).toEqual([
     "Summary",
     "Your year in numbers",
@@ -31,6 +31,8 @@ test("the sample data shows the eight cards, with the mockup's words", async ({ 
     "Vintage award",
     "Most complex",
     "Your naming style",
+    "Favorite function",
+    "Top tags",
     "The family grew",
     "Glow-up",
   ]);
@@ -116,12 +118,64 @@ test("the sample data shows the eight cards, with the mockup's words", async ({ 
     `${cja.naming.versionEndings} names end in v2 or final`,
     "Room to grow: Librarians describe and tag 80%.",
   ]);
+
+  const [favorite, second, third] = cja.functions.top;
+  expect(favorite.name).toBe("Division");
+  expect(await linesOf(page, "Favorite function")).toEqual([
+    "Your favorite function is",
+    "Division",
+    `In ${favorite.components} calculated metrics and derived fields.`,
+    `2. Segment filter, ${second.components} components`,
+    `3. If, ${third.components} components`,
+    "Calculated metrics and derived fields, by the functions they use.",
+  ]);
+
+  expect(await linesOf(page, "Top tags")).toEqual([
+    "Top tags",
+    `${cja.tags.tagged} components have a tag.`,
+    ...cja.tags.top.map(
+      (tag: { name: string; components: number }, index: number) => `${index + 1}. ${tag.name}, ${tag.components} components`,
+    ),
+    "Dimensions, metrics, segments and calculated metrics, by tag.",
+  ]);
+});
+
+test("the switch on the top tags card hides the tags on its image and its words, and keeps the counts and the focus", async ({ page }) => {
+  await page.goto("./");
+  await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
+  const card = page.getByRole("article", { name: "Top tags", exact: true });
+  await expect(card).toHaveCount(1);
+  const image = async () => (await card.locator("svg text").allTextContents()).join(" ");
+  const tags: Array<{ name: string; components: number }> = cja.tags.top;
+  for (const tag of tags) expect(await image()).toContain(tag.name);
+
+  await card.getByRole("button", { name: "Hide tags", pressed: false }).click();
+  const hidden = card.getByRole("button", { name: "Hide tags", pressed: true });
+  // The cards were drawn again, and the keyboard is still on the switch.
+  await expect(hidden).toBeFocused();
+  await expect(hidden).toHaveAttribute("id", "hide-top-tags");
+  const words = await image();
+  for (const tag of tags) {
+    expect(words).not.toContain(tag.name);
+    await expect(card.locator(".visually-hidden")).not.toContainText(tag.name);
+  }
+  for (const [index, tag] of tags.entries()) {
+    expect(words).toContain(`Tag ${index + 1}`);
+    expect(words).toContain(`${tag.components} components`);
+  }
+  expect(await linesOf(page, "Top tags")).toContain(`1. Tag 1, ${tags[0]?.components} components`);
+  // The other cards keep their names.
+  expect(await linesOf(page, "Vintage award")).toContain(cja.oldest.name);
+
+  await hidden.click();
+  await expect(card.getByRole("button", { name: "Hide tags", pressed: false })).toBeFocused();
+  expect(await image()).toContain(tags[0]?.name);
 });
 
 test("the cards show no ID and no owner name", async ({ page }) => {
   await page.goto("./");
   await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
-  await expect(page.locator("#card-list article")).toHaveCount(9);
+  await expect(page.locator("#card-list article")).toHaveCount(11);
   const body = page.locator("body");
   await expect(body).not.toContainText(cja.implementation.id);
   for (const builder of cja.builders) await expect(body).not.toContainText(builder.name);
@@ -129,14 +183,14 @@ test("the cards show no ID and no owner name", async ({ page }) => {
     await expect(body).not.toContainText(id);
 });
 
-test("an AA year shows six cards, with counts from segments and no owner number", async ({ page }) => {
+test("an AA year shows seven cards, with counts from segments, no owner number and no favorite function", async ({ page }) => {
   await page.goto("./");
   await chooseFiles(
     page,
     Array.from({ length: 12 }, (_, month) => fixture("aa", `aa-snapshot-2026-${String(month + 1).padStart(2, "0")}.json`)),
   );
 
-  await expect(page.locator("#cards-note")).toHaveText(`6 cards and a summary for ${aa.year}. Each is a 1080 by 1080 image.`);
+  await expect(page.locator("#cards-note")).toHaveText(`7 cards and a summary for ${aa.year}. Each is a 1080 by 1080 image.`);
   expect(await cardNames(page)).toEqual([
     "Summary",
     "Your year in numbers",
@@ -144,7 +198,13 @@ test("an AA year shows six cards, with counts from segments and no owner number"
     "Top builders",
     "Vintage award",
     "Your naming style",
+    "Top tags",
     "The family grew",
+  ]);
+  await expect(page.getByRole("article", { name: "Favorite function" })).toHaveCount(0);
+  expect((await linesOf(page, "Top tags")).slice(1, 3)).toEqual([
+    `${aa.tags.tagged} components have a tag.`,
+    `1. ${aa.tags.top[0].name}, ${aa.tags.top[0].components} components`,
   ]);
   expect((await linesOf(page, "The family grew")).slice(1, 4)).toEqual([
     "Dimensions and metrics in the report suite, January to December.",
@@ -169,7 +229,7 @@ test("an AA year shows six cards, with counts from segments and no owner number"
 test("one snapshot is enough for the cards, with no change since January", async ({ page }) => {
   await page.goto("./");
   await chooseFiles(page, [fixture("cja", "cja-sdr-2026-12.json")]);
-  await expect(page.locator("#card-list article")).toHaveCount(7);
+  await expect(page.locator("#card-list article")).toHaveCount(9);
   expect(await linesOf(page, "Your year in numbers")).toEqual([
     `${cja.built.created} segments and calculated metrics created`,
     `${cja.built.edited} edits to the ones you already had`,
@@ -217,19 +277,19 @@ test("there are no cards for one grade alone, for a mixed set, or after Start ov
   await expect(page.locator("article")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
-  await expect(page.locator("#card-list article")).toHaveCount(9);
+  await expect(page.locator("#card-list article")).toHaveCount(11);
 
   // Files of the person's own, from two implementations.
   await page.getByRole("button", { name: "Start over" }).click();
   await chooseFiles(page, [fixture("cja", "cja-sdr-2026-12.json")]);
-  await expect(page.locator("#card-list article")).toHaveCount(7);
+  await expect(page.locator("#card-list article")).toHaveCount(9);
   await chooseFiles(page, [fixture("aa", "aa-snapshot-2026-01.json")]);
   await expect(page.locator("#problem")).toBeVisible();
   await expect(page.locator("#cards")).toBeHidden();
   await expect(page.locator("article")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
-  await expect(page.locator("#card-list article")).toHaveCount(9);
+  await expect(page.locator("#card-list article")).toHaveCount(11);
   await page.getByRole("button", { name: "Start over" }).click();
   await expect(page.locator("article")).toHaveCount(0);
 });
@@ -262,14 +322,14 @@ test("the cards fit a narrow screen with no sideways scroll", async ({ page }) =
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("./");
   await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
-  await expect(page.locator("#card-list article")).toHaveCount(9);
+  await expect(page.locator("#card-list article")).toHaveCount(11);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
 
 test("once there are cards, they come before the drop zone for the keyboard too, and the status is above them", async ({ page }) => {
   await page.goto("./");
   await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
-  await expect(page.locator("#card-list article")).toHaveCount(9);
+  await expect(page.locator("#card-list article")).toHaveCount(11);
   // The page order is the order that is seen, so Tab reaches the year before the drop zone's buttons.
   const before = await page.evaluate(() => {
     const year = document.querySelector("#year-select");

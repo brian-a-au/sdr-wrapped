@@ -472,3 +472,89 @@ describe("your naming style", () => {
     expect(buildCards(modelOf(snapshot("2026-04-30")), YEAR).namingStyle).toBeNull();
   });
 });
+
+describe("favorite function", () => {
+  it("counts the components that use each function, once each, and takes level counts in the order of the names", () => {
+    const model = modelOf(
+      snapshot("2026-04-30", {
+        segments: [built("s1", { functionsUsed: ["Trim"] })],
+        calculatedMetrics: [
+          built("c1", { functionsUsed: ["Division", "Absolute Value"] }),
+          built("c2", { functionsUsed: ["Division", "Trim"] }),
+          built("c3", { functionsUsed: ["Division", "Absolute Value", "Ceiling"] }),
+        ],
+        derivedFields: [derived("d1", { functionsUsed: ["Case When"] }), derived("d2", { functionsUsed: [] })],
+      }),
+    );
+    expect(buildCards(model, YEAR).favoriteFunction).toEqual({
+      functions: [
+        { name: "Division", components: 3 },
+        { name: "Absolute Value", components: 2 },
+        { name: "Trim", components: 2 },
+      ],
+      counted: ["segment", "calculatedMetric", "derivedField"],
+    });
+  });
+
+  it("reads the newest snapshot of the year only", () => {
+    const march = snapshot("2026-03-31", {
+      calculatedMetrics: [built("c1", { functionsUsed: ["Trim"] }), built("c2", { functionsUsed: ["Trim"] })],
+    });
+    const june = snapshot("2026-06-30", { calculatedMetrics: [built("c1", { functionsUsed: ["Division"] })] });
+    expect(buildCards(modelOf(march, june), YEAR).favoriteFunction?.functions).toEqual([{ name: "Division", components: 1 }]);
+  });
+
+  it("names only the families that list a function, and shows fewer than three when there are fewer", () => {
+    const model = modelOf(
+      snapshot("2026-04-30", {
+        segments: [built("s1"), built("s2")],
+        derivedFields: [derived("d1", { functionsUsed: ["Lowercase"] })],
+      }),
+    );
+    expect(buildCards(model, YEAR).favoriteFunction).toEqual({
+      functions: [{ name: "Lowercase", components: 1 }],
+      counted: ["derivedField"],
+    });
+  });
+
+  it("is missing when no component lists a function, and when the year has no snapshot", () => {
+    expect(buildCards(modelOf(snapshot("2026-04-30", { segments: [built("s1")] })), YEAR).favoriteFunction).toBeNull();
+    expect(
+      buildCards(modelOf(snapshot("2026-04-30", { calculatedMetrics: [built("c1", { functionsUsed: ["Trim"] })] })), YEAR + 1)
+        .favoriteFunction,
+    ).toBeNull();
+  });
+});
+
+describe("top tags", () => {
+  it("counts the components that carry each tag over four families, as the file writes it, and takes level counts in the order of the names", () => {
+    const model = modelOf(
+      snapshot("2026-04-30", {
+        dimensions: [field("d1", { tags: ["web", "KPI"] }), field("d2", { tags: ["web"] }), field("d3")],
+        metrics: [field("m1", { tags: ["kpi"] })],
+        segments: [built("s1", { tags: ["web", "app"] })],
+        calculatedMetrics: [built("c1", { tags: ["app"] })],
+        // A derived field carries no tags in the model, and no family but these four is read.
+      }),
+    );
+    expect(buildCards(model, YEAR).topTags).toEqual({
+      tags: [
+        { name: "web", components: 3 },
+        { name: "app", components: 2 },
+        { name: "KPI", components: 1 },
+      ],
+      tagged: 5,
+      counted: ["dimension", "metric", "segment", "calculatedMetric"],
+    });
+  });
+
+  it("names only the families the snapshot has, and shows fewer than three when there are fewer", () => {
+    const model = modelOf(snapshot("2026-04-30", { metrics: [field("m1", { tags: ["core"] }), field("m2")], segments: [built("s1")] }));
+    expect(buildCards(model, YEAR).topTags).toEqual({ tags: [{ name: "core", components: 1 }], tagged: 1, counted: ["metric", "segment"] });
+  });
+
+  it("is missing when no component has a tag, and when the year has no snapshot", () => {
+    expect(buildCards(modelOf(snapshot("2026-04-30", { dimensions: [field("d1")] })), YEAR).topTags).toBeNull();
+    expect(buildCards(modelOf(snapshot("2026-04-30", { dimensions: [field("d1", { tags: ["web"] })] })), YEAR + 1).topTags).toBeNull();
+  });
+});

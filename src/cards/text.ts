@@ -7,12 +7,14 @@
  */
 import type { BusiestMonthCard } from "./busiest-month.ts";
 import type { FamilyGrewCard, PlainFamily } from "./family-grew.ts";
+import type { FavoriteFunctionCard, FunctionFamily } from "./favorite-function.ts";
 import type { GlowUpCard } from "./glow-up.ts";
 import type { Cards } from "./index.ts";
 import type { MostComplexCard } from "./most-complex.ts";
 import { EXAMPLE_OF, NAMING_RULES, type NamingLabel, type NamingStyle } from "./naming-rules.ts";
 import type { NamingStyleCard } from "./naming-style.ts";
 import type { TopBuildersCard } from "./top-builders.ts";
+import type { TagFamily, TopTagsCard } from "./top-tags.ts";
 import type { VintageCard } from "./vintage.ts";
 import type { YearInNumbersCard } from "./year-in-numbers.ts";
 import type { DatedFamily } from "./year-view.ts";
@@ -24,11 +26,13 @@ export type CardKey =
   | "vintage"
   | "most-complex"
   | "naming-style"
+  | "favorite-function"
+  | "top-tags"
   | "family-grew"
   | "glow-up";
 
-/** The cards that show the name of a component. Each has a switch on the page to hide it. */
-export const CARDS_WITH_NAMES: readonly CardKey[] = ["vintage", "most-complex", "family-grew"];
+/** The cards that show the name of a component, or a tag. Each has a switch on the page to hide it. */
+export const CARDS_WITH_NAMES: readonly CardKey[] = ["vintage", "most-complex", "top-tags", "family-grew"];
 
 /** A big number or word, and the small text that says what it is. */
 export interface Row {
@@ -95,6 +99,30 @@ export interface NamingStyleWords extends Common<"naming-style"> {
   stats: Row[];
 }
 
+/** One row of a ranked list. `share` is its count as a share of the first one's, from 0 to 1. */
+export interface RankedRow {
+  rank: string;
+  name: string;
+  count: string;
+  share: number;
+}
+
+export interface FavoriteFunctionWords extends Common<"favorite-function"> {
+  lead: string;
+  /** The name of the function used by the most components. */
+  favorite: string;
+  /** What its count counts. */
+  detail: string;
+  /** The next two functions. */
+  rows: RankedRow[];
+}
+
+export interface TopTagsWords extends Common<"top-tags"> {
+  title: string;
+  lead: string;
+  rows: RankedRow[];
+}
+
 export interface FamilyGrewWords extends Common<"family-grew"> {
   title: string;
   lead: string;
@@ -124,6 +152,8 @@ export type CardWords =
   | VintageWords
   | MostComplexWords
   | NamingStyleWords
+  | FavoriteFunctionWords
+  | TopTagsWords
   | FamilyGrewWords
   | GlowUpWords;
 
@@ -151,7 +181,7 @@ export interface CardText {
 export interface TextOptions {
   /** Show owner names on the top builders card. Off unless the person turns it on. */
   showNames?: boolean;
-  /** The cards whose component name the person chose to hide. */
+  /** The cards whose component name, or tags, the person chose to hide. */
   hideNames?: ReadonlySet<CardKey>;
 }
 
@@ -368,16 +398,16 @@ function mostComplexWords(card: MostComplexCard, options: TextOptions): MostComp
   };
 }
 
-/** "v2", "v2 or final", "v2, final or old". */
-function orList(words: readonly string[]): string {
-  return words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} or ${words.at(-1) ?? ""}`;
+/** "v2", "v2 and final", "v2, final and old". With `or`, "v2, final or old". */
+function joined(words: readonly string[], or: boolean): string {
+  return words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} ${or ? "or" : "and"} ${words.at(-1) ?? ""}`;
 }
 
 function versionRow(card: NamingStyleCard): Row {
   const verb = card.versionEndings === 1 ? "name ends" : "names end";
   return {
     big: number(card.versionEndings),
-    label: `${verb} in ${card.endingsFound.length === 0 ? "a version word" : orList(card.endingsFound)}`,
+    label: `${verb} in ${card.endingsFound.length === 0 ? "a version word" : joined(card.endingsFound, true)}`,
   };
 }
 
@@ -416,6 +446,64 @@ function namingStyleWords(card: NamingStyleCard): NamingStyleWords {
       card.label === "Librarian"
         ? `Librarians describe and tag ${share}% or more.`
         : `Room to grow: Librarians describe and tag ${share}%.`,
+  };
+}
+
+const FAMILY_NAMES: Readonly<Record<FunctionFamily | TagFamily, string>> = {
+  dimension: "dimension",
+  metric: "metric",
+  segment: "segment",
+  calculatedMetric: "calculated metric",
+  derivedField: "derived field",
+};
+
+/** "segments, calculated metrics and derived fields" for many, "segment, calculated metric or derived field" for one. */
+function familyNames(counted: ReadonlyArray<FunctionFamily | TagFamily>, count = 2): string {
+  const one = count === 1;
+  return joined(
+    counted.map((family) => FAMILY_NAMES[family] + (one ? "" : "s")),
+    one,
+  );
+}
+
+function components(count: number): string {
+  return `${number(count)} ${count === 1 ? "component" : "components"}`;
+}
+
+function favoriteFunctionWords(card: FavoriteFunctionCard): FavoriteFunctionWords {
+  const [first, ...next] = card.functions;
+  const most = first?.components ?? 0;
+  return {
+    key: "favorite-function",
+    name: "Favorite function",
+    lead: "Your favorite function is",
+    favorite: functionName(first?.name ?? ""),
+    detail: `In ${number(most)} ${familyNames(card.counted, most)}.`,
+    rows: next.map((one, index) => ({
+      rank: String(index + 2),
+      name: functionName(one.name),
+      count: components(one.components),
+      share: most === 0 ? 0 : one.components / most,
+    })),
+    footnote: `${capital(familyNames(card.counted))}, by the functions they use.`,
+  };
+}
+
+function topTagsWords(card: TopTagsCard, options: TextOptions): TopTagsWords {
+  const hide = hidden("top-tags", options);
+  const most = card.tags[0]?.components ?? 0;
+  return {
+    key: "top-tags",
+    name: "Top tags",
+    title: "Top tags",
+    lead: `${components(card.tagged)} ${card.tagged === 1 ? "has" : "have"} a tag.`,
+    rows: card.tags.map((tag, index) => ({
+      rank: String(index + 1),
+      name: hide ? `Tag ${index + 1}` : tag.name,
+      count: components(tag.components),
+      share: most === 0 ? 0 : tag.components / most,
+    })),
+    footnote: `${capital(familyNames(card.counted))}, by tag.${hide ? " Tags hidden." : ""}`,
   };
 }
 
@@ -493,6 +581,8 @@ export function cardWords(cards: Cards, options: TextOptions = {}): CardWords[] 
     cards.vintage && vintageWords(cards.vintage, options),
     cards.mostComplex && mostComplexWords(cards.mostComplex, options),
     cards.namingStyle && namingStyleWords(cards.namingStyle),
+    cards.favoriteFunction && favoriteFunctionWords(cards.favoriteFunction),
+    cards.topTags && topTagsWords(cards.topTags, options),
     cards.familyGrew && familyGrewWords(cards.familyGrew, options),
     cards.glowUp && glowUpWords(cards.glowUp),
   ].filter((words) => words !== null);
@@ -580,6 +670,10 @@ function rowLine(row: Row): string {
   return `${row.big} ${row.label}`;
 }
 
+function rankedLine(row: RankedRow): string {
+  return `${row.rank}. ${row.name}, ${row.count}`;
+}
+
 /** The words of one card as plain lines, top to bottom, for people who cannot see the image. */
 export function linesOf(words: CardWords | SummaryWords): string[] {
   switch (words.key) {
@@ -613,6 +707,10 @@ export function linesOf(words: CardWords | SummaryWords): string[] {
         ...(words.examples.length === 0 ? [] : [words.examples.map((example) => example.text).join(", ")]),
         ...words.stats.map(rowLine),
       ];
+    case "favorite-function":
+      return [words.lead, words.favorite, words.detail, ...words.rows.map(rankedLine)];
+    case "top-tags":
+      return [words.title, words.lead, ...words.rows.map(rankedLine)];
     case "family-grew":
       return [words.title, words.lead, ...[words.before, words.after, words.added, words.removed].map(rowLine)];
     case "glow-up":

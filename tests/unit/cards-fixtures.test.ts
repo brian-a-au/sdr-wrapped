@@ -103,6 +103,20 @@ describe("the cards on the CJA year", () => {
     // The most used style comes first.
     expect(cards.namingStyle?.styles[0]).toBe("spaces");
   });
+
+  it("favorite function, over the families that list a function", () => {
+    expect(cards.favoriteFunction).toEqual({ functions: cja.functions.top, counted: cja.functions.families });
+    // Segments list no function in these files, so they are not counted.
+    expect(cards.favoriteFunction?.counted).not.toContain("segment");
+  });
+
+  it("top tags", () => {
+    expect(cards.topTags).toEqual({
+      tags: cja.tags.top,
+      tagged: cja.tags.tagged,
+      counted: ["dimension", "metric", "segment", "calculatedMetric"],
+    });
+  });
 });
 
 describe("the history cards on the CJA year", () => {
@@ -146,6 +160,8 @@ describe("the cards on the two grader files alone", () => {
       vintage: null,
       mostComplex: null,
       namingStyle: null,
+      favoriteFunction: null,
+      topTags: null,
       familyGrew: null,
     });
   });
@@ -268,6 +284,19 @@ describe("the cards on the AA year", () => {
       versionEndings: aa.naming.versionEndings,
       separators: aa.naming.separatorsInUse,
       label: aa.naming.label,
+    });
+  });
+
+  it("has no favorite function, since AA files list no functions", () => {
+    expect(aa.functions).toBeNull();
+    expect(cards.favoriteFunction).toBeNull();
+  });
+
+  it("top tags", () => {
+    expect(cards.topTags).toEqual({
+      tags: aa.tags.top,
+      tagged: aa.tags.tagged,
+      counted: ["dimension", "metric", "segment", "calculatedMetric"],
     });
   });
 });

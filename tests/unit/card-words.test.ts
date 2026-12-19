@@ -86,6 +86,40 @@ describe("the parts of each card on the CJA year", () => {
   });
 });
 
+describe("the parts of the ranked cards on the CJA year", () => {
+  it("favorite function: the first function is the big line, and the next two are rows with a share of its count", () => {
+    const [first, second, third] = cja.functions.top;
+    expect(word(cjaCards, "favorite-function")).toEqual({
+      key: "favorite-function",
+      name: "Favorite function",
+      lead: "Your favorite function is",
+      favorite: "Division",
+      detail: `In ${first.components} calculated metrics and derived fields.`,
+      rows: [
+        { rank: "2", name: "Segment filter", count: `${second.components} components`, share: second.components / first.components },
+        { rank: "3", name: "If", count: `${third.components} components`, share: third.components / first.components },
+      ],
+      footnote: "Calculated metrics and derived fields, by the functions they use.",
+    });
+  });
+
+  it("top tags: three rows, each bar a share of the first tag's count", () => {
+    const [first, second, third] = cja.tags.top;
+    expect(word(cjaCards, "top-tags")).toEqual({
+      key: "top-tags",
+      name: "Top tags",
+      title: "Top tags",
+      lead: `${cja.tags.tagged} components have a tag.`,
+      rows: [
+        { rank: "1", name: first.name, count: `${first.components} components`, share: 1 },
+        { rank: "2", name: second.name, count: `${second.components} components`, share: second.components / first.components },
+        { rank: "3", name: third.name, count: `${third.components} components`, share: third.components / first.components },
+      ],
+      footnote: "Dimensions, metrics, segments and calculated metrics, by tag.",
+    });
+  });
+});
+
 function familyWords(card: FamilyGrewCard) {
   return word({ ...cjaCards, familyGrew: card }, "family-grew");
 }
@@ -274,7 +308,7 @@ describe("names on the cards", () => {
   });
 
   it("can be hidden on each card that shows the name of a component", () => {
-    expect(CARDS_WITH_NAMES).toEqual(["vintage", "most-complex", "family-grew"]);
+    expect(CARDS_WITH_NAMES).toEqual(["vintage", "most-complex", "top-tags", "family-grew"]);
     const shownNames = [cja.oldest.name, cja.mostComplex.name, ...cja.fields.newest];
     for (const name of shownNames) expect(all({})).toContain(name);
     expect(word(cjaCards, "vintage", { hideNames: new Set<CardKey>(["vintage"]) }).component).toBeNull();
@@ -289,6 +323,19 @@ describe("names on the cards", () => {
       all({ hideNames: new Set(CARDS_WITH_NAMES) }) +
       JSON.stringify(summaryWords(cjaCards, { implementationName: "Ours", sample: true, hideNames: new Set(CARDS_WITH_NAMES) }));
     for (const name of shownNames) expect(none).not.toContain(name);
+  });
+
+  it("can hide the tags on the top tags card, and keep the counts", () => {
+    const tags: string[] = cja.tags.top.map((tag: { name: string }) => tag.name);
+    expect(word(cjaCards, "top-tags").rows.map((row) => row.name)).toEqual(tags);
+    const hidden = word(cjaCards, "top-tags", { hideNames: new Set<CardKey>(["top-tags"]) });
+    expect(hidden.rows.map((row) => [row.name, row.count])).toEqual(
+      cja.tags.top.map((tag: { components: number }, index: number) => [`Tag ${index + 1}`, `${tag.components} components`]),
+    );
+    expect(hidden.footnote).toBe("Dimensions, metrics, segments and calculated metrics, by tag. Tags hidden.");
+    for (const tag of tags) expect(JSON.stringify(hidden)).not.toContain(`"${tag}"`);
+    // The switch of another card leaves the tags shown.
+    expect(word(cjaCards, "top-tags", { hideNames: new Set<CardKey>(["vintage"]) }).rows[0]?.name).toBe(tags[0]);
   });
 });
 
@@ -373,6 +420,8 @@ describe("the words of the summary", () => {
       vintage: null,
       mostComplex: null,
       namingStyle: null,
+      favoriteFunction: null,
+      topTags: null,
       familyGrew: null,
       glowUp: null,
     };
@@ -395,6 +444,8 @@ describe("the words of the summary", () => {
       },
       mostComplex: null,
       namingStyle: null,
+      favoriteFunction: null,
+      topTags: null,
       familyGrew: null,
       glowUp: null,
     };

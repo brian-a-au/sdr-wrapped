@@ -20,6 +20,8 @@ const none: Cards = {
   vintage: null,
   mostComplex: null,
   namingStyle: null,
+  favoriteFunction: null,
+  topTags: null,
   familyGrew: null,
   glowUp: null,
 };
@@ -46,6 +48,10 @@ const vintageLines = (parts: { neverEdited: boolean; fullYears: number; name?: s
     }),
   ).vintage?.lines;
 
+/** The line under the favorite function, which names the families it counted. */
+const functionsDetail = (counted: Array<"segment" | "calculatedMetric" | "derivedField">, components: number) =>
+  byKey(cardTexts({ ...none, favoriteFunction: { functions: [{ name: "Trim", components }], counted } }))["favorite-function"]?.lines[2];
+
 const style = (label: Cards["namingStyle"] & object) => byKey(cardTexts({ ...none, namingStyle: label }))["naming-style"];
 
 describe("the words of the cards on the CJA year", () => {
@@ -53,7 +59,7 @@ describe("the words of the cards on the CJA year", () => {
   const texts = cardTexts(buildCards(model, YEAR));
   const cards = byKey(texts);
 
-  it("has the eight cards, in order", () => {
+  it("has the ten cards, in order", () => {
     expect(texts.map((text) => [text.key, text.name])).toEqual([
       ["year-in-numbers", "Your year in numbers"],
       ["busiest-month", "Busiest month"],
@@ -61,6 +67,8 @@ describe("the words of the cards on the CJA year", () => {
       ["vintage", "Vintage award"],
       ["most-complex", "Most complex"],
       ["naming-style", "Your naming style"],
+      ["favorite-function", "Favorite function"],
+      ["top-tags", "Top tags"],
       ["family-grew", "The family grew"],
       ["glow-up", "Glow-up"],
     ]);
@@ -156,6 +164,52 @@ describe("the words of the cards on the CJA year", () => {
     });
   });
 
+  it("favorite function", () => {
+    const [first, second, third] = cja.functions.top;
+    expect(cards["favorite-function"]).toEqual({
+      key: "favorite-function",
+      name: "Favorite function",
+      lines: [
+        "Your favorite function is",
+        "Division",
+        `In ${first.components} calculated metrics and derived fields.`,
+        `2. Segment filter, ${second.components} components`,
+        `3. If, ${third.components} components`,
+      ],
+      footnote: "Calculated metrics and derived fields, by the functions they use.",
+    });
+    expect([first.name, second.name, third.name]).toEqual(["Division", "Segment Filter", "Conditional (If)"]);
+  });
+
+  it("top tags, with the tags shown", () => {
+    const [first, second, third] = cja.tags.top;
+    expect(cards["top-tags"]).toEqual({
+      key: "top-tags",
+      name: "Top tags",
+      lines: [
+        "Top tags",
+        `${cja.tags.tagged} components have a tag.`,
+        `1. ${first.name}, ${first.components} components`,
+        `2. ${second.name}, ${second.components} components`,
+        `3. ${third.name}, ${third.components} components`,
+      ],
+      footnote: "Dimensions, metrics, segments and calculated metrics, by tag.",
+    });
+  });
+
+  it("top tags, with the tags hidden and the counts kept", () => {
+    const hidden = byKey(cardTexts(buildCards(model, YEAR), { hideNames: new Set(["top-tags"]) }))["top-tags"];
+    const [first, second, third] = cja.tags.top;
+    expect(hidden?.lines).toEqual([
+      "Top tags",
+      `${cja.tags.tagged} components have a tag.`,
+      `1. Tag 1, ${first.components} components`,
+      `2. Tag 2, ${second.components} components`,
+      `3. Tag 3, ${third.components} components`,
+    ]);
+    expect(hidden?.footnote).toBe("Dimensions, metrics, segments and calculated metrics, by tag. Tags hidden.");
+  });
+
   it("shows no ID, and no owner while names are off", () => {
     const words = JSON.stringify(texts);
     const snapshots = model.snapshots;
@@ -184,6 +238,15 @@ describe("the words of the cards on the AA year", () => {
     expect(cards["top-builders"]?.footnote).toBe("Segments by owner. Names hidden.");
     expect(cards.vintage?.footnote).toBe("Oldest segment nobody changed this year.");
     expect(cards["most-complex"]).toBeUndefined();
+  });
+
+  it("have top tags and no favorite function", () => {
+    const [first] = aa.tags.top;
+    expect(cards["top-tags"]?.lines.slice(1, 3)).toEqual([
+      `${aa.tags.tagged} components have a tag.`,
+      `1. ${first.name}, ${first.components} components`,
+    ]);
+    expect(cards["favorite-function"]).toBeUndefined();
   });
 
   it("never show an owner number, even with names turned on", () => {
@@ -248,6 +311,32 @@ describe("the words for other numbers", () => {
       "1 metric",
     ]);
     expect(cards["naming-style"]?.lines.at(-1)).toBe("1 name ends in new");
+  });
+
+  it("write one function and one tag alone, with no empty rows", () => {
+    const cards = byKey(
+      cardTexts({
+        ...none,
+        favoriteFunction: { functions: [{ name: "Case When", components: 1 }], counted: ["derivedField"] },
+        topTags: { tags: [{ name: "web", components: 1 }], tagged: 1, counted: ["dimension"] },
+      }),
+    );
+    expect(cards["favorite-function"]).toMatchObject({
+      lines: ["Your favorite function is", "Case when", "In 1 derived field."],
+      footnote: "Derived fields, by the functions they use.",
+    });
+    expect(cards["top-tags"]).toMatchObject({
+      lines: ["Top tags", "1 component has a tag.", "1. web, 1 component"],
+      footnote: "Dimensions, by tag.",
+    });
+  });
+
+  it("name one or more of the families the favorite function counted", () => {
+    expect(functionsDetail(["segment", "calculatedMetric", "derivedField"], 5)).toBe(
+      "In 5 segments, calculated metrics and derived fields.",
+    );
+    expect(functionsDetail(["segment", "derivedField"], 1)).toBe("In 1 segment or derived field.");
+    expect(functionsDetail(["calculatedMetric"], 1_234)).toBe("In 1,234 calculated metrics.");
   });
 
   it("say fewer, or the same number, when the change is not up", () => {

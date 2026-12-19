@@ -4,11 +4,13 @@
  */
 import type { Model } from "../read/model.ts";
 import { busiestMonth, type BusiestMonthCard } from "./busiest-month.ts";
+import { favoriteFunction, type FavoriteFunctionCard } from "./favorite-function.ts";
 import { familyGrew, type FamilyGrewCard } from "./family-grew.ts";
 import { glowUp, type GlowUpCard } from "./glow-up.ts";
 import { mostComplex, type MostComplexCard } from "./most-complex.ts";
 import { namingStyle, type NamingStyleCard } from "./naming-style.ts";
 import { topBuilders, type TopBuildersCard } from "./top-builders.ts";
+import { topTags, type TopTagsCard } from "./top-tags.ts";
 import { vintage, type VintageCard } from "./vintage.ts";
 import { yearInNumbers, type YearInNumbersCard } from "./year-in-numbers.ts";
 import { viewYear } from "./year-view.ts";
@@ -21,6 +23,8 @@ export interface Cards {
   vintage: VintageCard | null;
   mostComplex: MostComplexCard | null;
   namingStyle: NamingStyleCard | null;
+  favoriteFunction: FavoriteFunctionCard | null;
+  topTags: TopTagsCard | null;
   familyGrew: FamilyGrewCard | null;
   glowUp: GlowUpCard | null;
 }
@@ -37,6 +41,8 @@ export function buildCards(model: Model, year: number): Cards {
       vintage: null,
       mostComplex: null,
       namingStyle: null,
+      favoriteFunction: null,
+      topTags: null,
       familyGrew: null,
       glowUp: glowUp(model, year),
     };
@@ -49,6 +55,8 @@ export function buildCards(model: Model, year: number): Cards {
     vintage: vintage(view),
     mostComplex: mostComplex(view),
     namingStyle: namingStyle(view),
+    favoriteFunction: favoriteFunction(view),
+    topTags: topTags(view),
     familyGrew: familyGrew(view),
     glowUp: glowUp(model, year),
   };

@@ -3,8 +3,9 @@
  * a button to download it as a PNG file.
  *
  * The person chooses the year, the name on the cards, whether builders are shown by name, and
- * whether a card shows the name of a component. Names are off until the person turns them on,
- * and the image on the page is the image that is downloaded. None of these choices is stored.
+ * whether a card shows the name of a component, or its tags. Names are off until the person
+ * turns them on, and the image on the page is the image that is downloaded. None of these
+ * choices is stored.
  */
 import { buildCards, type Cards } from "../cards/index.ts";
 import { type CardKey, CARDS_WITH_NAMES, cardWords, type CardWords, linesOf, summaryWords, type SummaryWords } from "../cards/text.ts";
@@ -88,17 +89,18 @@ export async function saveAll(): Promise<number> {
   return files.length;
 }
 
-/** True when the card has a component's name that the person can hide. */
+/** True when the card has a component's name, or a tag, that the person can hide. */
 function hasName(cards: Cards, key: CardKey | "summary"): key is CardKey {
   if (key === "vintage") return cards.vintage?.name != null;
   if (key === "most-complex") return cards.mostComplex?.name != null;
+  if (key === "top-tags") return cards.topTags !== null;
   return key === "family-grew" && (cards.familyGrew?.newest.length ?? 0) > 0;
 }
 
-/** A switch on a card that hides the name of its component. */
+/** A switch on a card that hides the name of its component, or its tags. */
 function hideButton(key: CardKey, describedBy: string): HTMLElement {
   const isHidden = choices.hideNames.has(key);
-  const button = make("button", "button button-small", "Hide name");
+  const button = make("button", "button button-small", key === "top-tags" ? "Hide tags" : "Hide name");
   button.id = `hide-${key}`;
   button.setAttribute("type", "button");
   button.setAttribute("aria-pressed", String(isHidden));
