@@ -5,9 +5,9 @@
  * All files must be from one implementation. A mixed set stops with a message that names the
  * IDs found, since cards made from two data views would be wrong in ways nobody could see.
  */
-import { localDate } from "../cards/zone.ts";
 import type { FileReading, Grade, Implementation, Loaded, Model, Platform, Snapshot } from "./model.ts";
 import { digitsOf } from "./time.ts";
+import { localDate } from "./zone.ts";
 
 /** The most IDs the message names. */
 const MAX_IDS_NAMED = 10;

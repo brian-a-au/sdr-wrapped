@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { localDate } from "../../src/cards/zone.ts";
+import { localDate } from "../../src/read/zone.ts";
 
 describe("localDate", () => {
   it("gives the calendar date of a moment in the zone", () => {

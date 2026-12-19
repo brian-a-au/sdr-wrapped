@@ -15,7 +15,7 @@
  * cannot tell which moment such a time was, so it never moves it to another zone. The name it did
  * not know is kept for a note.
  *
- * Never give a model time to new Date or Date.parse outside this file and src/cards/zone.ts: a
+ * Never give a model time to new Date or Date.parse outside this file and zone.ts: a
  * text with no "Z" would be read in the zone of the computer.
  */
 

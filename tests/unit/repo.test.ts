@@ -125,7 +125,7 @@ describe("the repository", () => {
   });
 
   it("reads a time as a Date only in time.ts and zone.ts, since a text with no Z is read in the computer's own zone", () => {
-    const allowed = ["read/time.ts", "cards/zone.ts"];
+    const allowed = ["read/time.ts", "read/zone.ts"];
     const files = readdirSync(path.join(root, "src"), { recursive: true, encoding: "utf8" })
       .map((file) => file.split(path.sep).join("/"))
       .filter((file) => file.endsWith(".ts") && !allowed.includes(file));

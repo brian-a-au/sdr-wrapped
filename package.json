@@ -18,7 +18,7 @@
     "check": "tsc -p tsconfig.json",
     "lint": "oxlint --type-aware --report-unused-disable-directives-severity=error",
     "check:unused": "knip --no-progress",
-    "test": "vitest run",
+    "test": "vitest run && TZ=America/Los_Angeles vitest run && TZ=Pacific/Kiritimati vitest run",
     "test:watch": "vitest",
     "check:size": "node scripts/check-bundle-size.ts",
     "test:e2e": "playwright test",

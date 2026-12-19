@@ -8,7 +8,7 @@
  * time of day: the zone of a time is often a guess.
  */
 import { changeTimes, type DatedFamily, type YearView } from "./year-view.ts";
-import { localDate } from "./zone.ts";
+import { localDate } from "../read/zone.ts";
 
 export type Weekday = "Monday" | "Tuesday" | "Wednesday" | "Thursday" | "Friday" | "Saturday" | "Sunday";
 

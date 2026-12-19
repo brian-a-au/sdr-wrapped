@@ -344,6 +344,17 @@ describe("vintage award", () => {
     expect(cards.vintage?.fullYears).toBe(7);
   });
 
+  it("breaks a tie by name when one time has no zone and the other has Z, with the same digits", () => {
+    const alpha = built("a", { name: "Alpha", created: "2019-08-15T09:00:00.000Z" });
+    const beta = built("b", { name: "Beta", created: "2019-08-15T09:00:00.000" });
+    for (const segments of [
+      [alpha, beta],
+      [beta, alpha],
+    ]) {
+      expect(buildCards(modelOf(snapshot("2026-04-30", { segments })), YEAR).vintage?.name).toBe("Alpha");
+    }
+  });
+
   it("is missing when everything was changed this year", () => {
     expect(buildCards(modelOf(snapshot("2026-04-30", { segments: [built("a", { created: at("2026-01-05") })] })), YEAR).vintage).toBeNull();
   });

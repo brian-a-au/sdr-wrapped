@@ -5,7 +5,7 @@
  * with no "Z" (see src/read/time.ts). A moment falls on the date it has in the zone. A time as
  * written keeps its own digits in every zone, since the page cannot tell which moment it was.
  *
- * This file imports nothing from the page, so the readers can use it too.
+ * This file imports nothing, so the readers and the cards can both use it.
  */
 
 export interface LocalDate {
@@ -56,7 +56,10 @@ function dateOf(year: number, month: number, day: number, weekday: number): Loca
   return { year, month, day, weekday, key };
 }
 
-/** The date of a time as written, from its own digits. A text that is not a time gives January 1, 1970. */
+/**
+ * The date of a time as written, from its own digits. A text that is not a time gives January 1,
+ * 1970, so that localDate never throws. No reader lets such a text into the model.
+ */
 function writtenDate(time: string): LocalDate {
   const match = DATE.exec(time);
   const [year, month, day] = match ? [Number(match[1]), Number(match[2]), Number(match[3])] : [1970, 1, 1];
@@ -81,6 +84,7 @@ export function localDate(time: string, zone: string): LocalDate {
     Number(parts.get("year")),
     Number(parts.get("month")),
     Number(parts.get("day")),
+    // The formatter always gives a weekday. Were it missing, the weekday would be Monday.
     Math.max(0, WEEKDAYS.indexOf(parts.get("weekday") ?? "")),
   );
 }

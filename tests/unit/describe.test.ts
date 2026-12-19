@@ -40,6 +40,11 @@ function load(files: Array<[string, string]>): Loaded {
   return buildModel(files.map(([name, content]) => readFile(name, content)));
 }
 
+/** The names of the files, in the order of the file list. */
+function rowNames(files: Array<[string, string]>): string[] {
+  return fileRows(load(files).files).map((row) => row.name);
+}
+
 function model(files: string[]): Model {
   const loaded = load(files.map((content, index) => [`${index}.json`, content]));
   if (!loaded.ok || !loaded.model) throw new Error("no model");
@@ -142,6 +147,23 @@ describe("fileRows", () => {
       },
       { name: "bad.txt", status: "bad", label: "Not read", detail: "This is not a JSON file.", notes: [] },
     ]);
+  });
+
+  it("keeps two files in load order when one time has no zone and the other has Z, with the same digits", () => {
+    const withZone = gradeAt("2026-01-28T06:00:00Z", { pack: "alpha", version: "1.0" });
+    const noZone = gradeAt("2026-01-28T06:00:00", { pack: "beta", version: "1.0" });
+    expect(
+      rowNames([
+        ["with-zone.json", withZone],
+        ["no-zone.json", noZone],
+      ]),
+    ).toEqual(["with-zone.json", "no-zone.json"]);
+    expect(
+      rowNames([
+        ["no-zone.json", noZone],
+        ["with-zone.json", withZone],
+      ]),
+    ).toEqual(["no-zone.json", "with-zone.json"]);
   });
 
   it("describes a report suite snapshot, with no derived fields", () => {

@@ -37,8 +37,8 @@ export function vintage(view: YearView): VintageCard | null {
     if (lastChanged === null || lastChanged >= yearStart || changedThisYear.has(keyOf(family, component.id))) continue;
     const older =
       oldest === null ||
-      lastChanged < oldest.lastChanged ||
-      (lastChanged === oldest.lastChanged && (component.name ?? "") < (oldest.name ?? ""));
+      digitsOf(lastChanged) < digitsOf(oldest.lastChanged) ||
+      (digitsOf(lastChanged) === digitsOf(oldest.lastChanged) && (component.name ?? "") < (oldest.name ?? ""));
     if (older) {
       oldest = {
         family,
