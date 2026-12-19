@@ -4,11 +4,13 @@ All notable changes to sdr-wrapped are listed here. The project follows [semanti
 
 ## Unreleased
 
+## 0.1.1 (2026-12-19)
+
 ### Fixed
 
 - A cja_auto_sdr file made on Windows, with a long time zone name such as "Pacific Daylight Time", is no longer refused. Its time is read as UTC, and a note names the zone.
 - A file with the same ID on two rows of one family, which older aa_auto_sdr releases can write, is no longer refused. The first row is kept, the later rows are left out, and a note counts them.
-- Two sdr-grader grades of one year now give the glow-up card and the summary, also when no snapshot of that year is loaded. Before, the page showed no cards for them.
+- The glow-up card no longer needs a snapshot of its year. Two sdr-grader grades of one year now give it, and the summary, when both use one rubric pack and version and the score rose. Before, a year with grades and no snapshot had no cards.
 - When a font download stalls, the cards now come after ten seconds, in the browser's own font. Before, the page could stay on "Reading files." for as long as the font request lasted.
 - Files of your own from another data view or report suite now take the place of the sample data. Before, the page stopped with a message that the files could not be used together, and you had to choose "Start over" first.
 
