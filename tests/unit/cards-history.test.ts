@@ -140,7 +140,19 @@ describe("the glow-up", () => {
       rubricPack: "test",
       rubricVersion: "1.0",
       packNamed: false,
+      grades: 3,
     });
+  });
+
+  it("counts the grades of the year by the rubric it shows", () => {
+    const three = [
+      grade("2026-01-15", { overallPct: 50 }),
+      grade("2026-06-15", { overallPct: 60 }),
+      grade("2026-12-15", { overallPct: 70 }),
+    ];
+    expect(glow(...three)?.grades).toBe(3);
+    // A grade by another rubric is not counted.
+    expect(glow(...three, grade("2026-08-15", { rubricPack: "other" }))?.grades).toBe(3);
   });
 
   it("compares only grades from one rubric pack and version", () => {

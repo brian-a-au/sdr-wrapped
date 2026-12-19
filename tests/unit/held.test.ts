@@ -24,28 +24,39 @@ function badFile(name: string): FileReading {
   return { name, status: "bad", message: "This file is empty." };
 }
 
-const sample: Held = { files: [cjaFile("sample-01.json", "2026-01-28"), cjaFile("sample-12.json", "2026-12-28")], onlySample: true };
+const sample: Held = {
+  files: [cjaFile("sample-01.json", "2026-01-28"), cjaFile("sample-12.json", "2026-12-28")],
+  onlySample: true,
+  sampleFiles: 2,
+};
 
 describe("addReadings", () => {
   it("lets the sample take the place of what was held", () => {
-    const own: Held = { files: [aaFile("mine.json")], onlySample: false };
+    const own: Held = { files: [aaFile("mine.json")], onlySample: false, sampleFiles: 0 };
     expect(addReadings(own, sample.files, true)).toEqual(sample);
   });
 
   it("drops the sample when the person's files are from another implementation", () => {
     const added = [aaFile("mine.json"), badFile("notes.txt")];
     const held = addReadings(sample, added, false);
-    expect(held).toEqual({ files: added, onlySample: false });
+    expect(held).toEqual({ files: added, onlySample: false, sampleFiles: 0 });
     expect(buildModel(held.files).ok).toBe(true);
+  });
+
+  it("keeps the rows of the person's own earlier files when the sample is dropped", () => {
+    const bad = addReadings(sample, [badFile("notes.txt")], false);
+    expect(bad.onlySample).toBe(true);
+    const mine = aaFile("mine.json");
+    expect(addReadings(bad, [mine], false)).toEqual({ files: [badFile("notes.txt"), mine], onlySample: false, sampleFiles: 0 });
   });
 
   it("keeps the sample and adds a file of its own data view, and the data is then the person's", () => {
     const added = [cjaFile("mine.json", "2026-12-30")];
-    expect(addReadings(sample, added, false)).toEqual({ files: [...sample.files, ...added], onlySample: false });
+    expect(addReadings(sample, added, false)).toEqual({ files: [...sample.files, ...added], onlySample: false, sampleFiles: 0 });
   });
 
   it("keeps files of the person's own from two implementations together, so the page stops", () => {
-    const own: Held = { files: [cjaFile("mine-cja.json")], onlySample: false };
+    const own: Held = { files: [cjaFile("mine-cja.json")], onlySample: false, sampleFiles: 0 };
     const held = addReadings(own, [aaFile("mine-aa.json")], false);
     expect(held.files.map((file) => file.name)).toEqual(["mine-cja.json", "mine-aa.json"]);
     expect(buildModel(held.files)).toMatchObject({ ok: false, ids: ["dv_test_one", "rs_test_two"] });
@@ -53,7 +64,7 @@ describe("addReadings", () => {
 
   it("leaves the sample as it is when none of the new files was read", () => {
     const added = [badFile("notes.txt")];
-    expect(addReadings(sample, added, false)).toEqual({ files: [...sample.files, ...added], onlySample: true });
+    expect(addReadings(sample, added, false)).toEqual({ files: [...sample.files, ...added], onlySample: true, sampleFiles: 2 });
   });
 
   it("counts only the files that are kept toward the limit", () => {
@@ -87,7 +98,12 @@ describe("addReadings", () => {
     expect(held.files.at(-1)).toMatchObject({ name: "mine.json", status: "skipped" });
 
     // The sample is still the only data, so files of the person's own from another implementation take its place.
+    // The rows of the person's own earlier files stay.
     const own = [aaFile("mine-aa.json")];
-    expect(addReadings(held, own, false)).toEqual({ files: own, onlySample: false });
+    expect(addReadings(held, own, false)).toEqual({
+      files: [...held.files.slice(sample.files.length), ...own],
+      onlySample: false,
+      sampleFiles: 0,
+    });
   });
 });

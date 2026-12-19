@@ -187,7 +187,8 @@ function yearsWithCards(model: Model): number[] {
 }
 
 /**
- * Shows the cards of the model's year, or hides the section when there is no model or no card.
+ * Shows the cards of the year the person picked, or of the newest year that has cards. Hides the
+ * section when there is no model or no card.
  * `sample` is true for the page's own sample data, and the summary then says so.
  */
 export function showCards(model: Model | null, sample: boolean, onError: () => void): void {

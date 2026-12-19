@@ -557,7 +557,13 @@ export function summaryWords(cards: Cards, options: SummaryOptions): SummaryWord
   if (tiles.length === 0) return null;
 
   const snapshots = yearInNumbers?.snapshots ?? 0;
-  const from = snapshots === 0 ? "" : `From ${number(snapshots)} ${snapshots === 1 ? "snapshot" : "snapshots"}.`;
+  // A year with grades and no snapshot says how many grades it is from. A glow-up has two or more.
+  const from =
+    snapshots > 0
+      ? `From ${number(snapshots)} ${snapshots === 1 ? "snapshot" : "snapshots"}.`
+      : glowUp
+        ? `From ${number(glowUp.grades)} grades.`
+        : "";
   return {
     key: "summary",
     name: "Summary",

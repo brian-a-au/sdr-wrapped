@@ -28,7 +28,7 @@ const buttons = [
  */
 const fonts = loadFonts().catch(() => {});
 
-let held: Held = { files: [], onlySample: false };
+let held: Held = { files: [], onlySample: false, sampleFiles: 0 };
 let busy = false;
 
 function setBusy(value: boolean): void {
@@ -47,9 +47,9 @@ async function add(getSources: () => Promise<FileSource[]>, sample = false): Pro
       showStatus("No files were found in what you dropped.");
       return;
     }
-    // A sample takes the place of what was loaded. On top of the sample alone, the files are
-    // counted from zero toward the limit, since they may take its place. addReadings decides.
-    const added = await readSources(sources, sample || held.onlySample ? 0 : held.files.length);
+    // A sample takes the place of what was loaded. On top of the sample alone, the sample's files
+    // do not count toward the limit, since the new files may take its place. addReadings decides.
+    const added = await readSources(sources, sample ? 0 : held.files.length - held.sampleFiles);
     held = addReadings(held, added, sample);
     const loaded = buildModel(held.files);
     await fonts;
@@ -91,7 +91,7 @@ element("download-all").addEventListener("click", () => {
 });
 
 element("start-over").addEventListener("click", () => {
-  held = { files: [], onlySample: false };
+  held = { files: [], onlySample: false, sampleFiles: 0 };
   showLoaded(null);
   showStatus("");
 });
