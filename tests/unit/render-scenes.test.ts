@@ -131,31 +131,43 @@ function checkScene(scene: Scene, shape: Shape = "square"): void {
   }
 }
 
-/** The numbers of a path, with the y of each point moved down: of each M and L, and of the end of each A. */
-function pathNumbers(d: string, down = 0): number[] {
-  const numbers: number[] = [];
+/**
+ * The letters and numbers of a path, with the y of each point moved down: of each M and L point,
+ * and of the end of each arc, its seventh number. A letter may be followed by more than one point or arc.
+ */
+function pathParts(d: string, down = 0): Array<string | number> {
+  const parts: Array<string | number> = [];
   let command = "";
   let index = 0;
   for (const token of d.match(/[A-Z]|-?[\d.]+/g) ?? []) {
     if (/[A-Z]/.test(token)) {
       [command, index] = [token, 0];
+      parts.push(token);
       continue;
     }
-    const isY = command === "A" ? index === 6 : index % 2 === 1;
-    numbers.push(Number(token) + (isY ? down : 0));
+    const isY = command === "A" ? index % 7 === 6 : index % 2 === 1;
+    parts.push(Number(token) + (isY ? down : 0));
     index += 1;
   }
-  return numbers;
+  return parts;
 }
 
-/** A place 420 lower. The scene rounds each place to a hundredth after the move, so it can be a hundredth off. */
-const lower = (y: number) => expect.closeTo(y + STORY_TOP, 1);
-/** The numbers of a square's path, with each y 420 lower, a hundredth apart at most. */
-const lowerPath = (d: string) => pathNumbers(d, STORY_TOP).map((number) => expect.closeTo(number, 1));
+/** A number at most a hundredth from `expected`. The scene rounds each place to a hundredth after the move. */
+function withinHundredth(expected: number) {
+  return {
+    asymmetricMatch: (actual: unknown) => typeof actual === "number" && Math.abs(actual - expected) <= 0.01 + 1e-9,
+    toString: () => `a number within 0.01 of ${expected}`,
+  };
+}
 
-/** A shape's path as its numbers, so two paths can be compared a hundredth apart. Text is as it is. */
-function comparable(item: Item): Item | (Omit<ShapeItem, "d"> & { d: number[] }) {
-  return item.kind === "text" ? item : { ...item, d: pathNumbers(item.d) };
+/** A place 420 lower, a hundredth off at most. */
+const lower = (y: number) => withinHundredth(y + STORY_TOP);
+/** The parts of a square's path, with each y 420 lower, a hundredth off at most, and the same letters. */
+const lowerPath = (d: string) => pathParts(d, STORY_TOP).map((part) => (typeof part === "number" ? withinHundredth(part) : part));
+
+/** A shape's path as its letters and numbers, so two paths can be compared a hundredth apart. Text is as it is. */
+function comparable(item: Item): Item | (Omit<ShapeItem, "d"> & { d: Array<string | number> }) {
+  return item.kind === "text" ? item : { ...item, d: pathParts(item.d) };
 }
 
 /** Checks that each item of the story is the square's item moved down by 420, and in no other way. */

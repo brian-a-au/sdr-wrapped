@@ -144,7 +144,7 @@ test("the select is off while Download all runs, and on again after", async ({ p
   await expect(select).toBeEnabled();
 });
 
-test("Start over and another implementation forget the shape", async ({ page }) => {
+test("another implementation forgets the shape", async ({ page }) => {
   // The AA sample is another implementation, so the choices start again when it is loaded.
   expect(aa.implementation.id).not.toBe(cja.implementation.id);
   await page.goto("./");
@@ -154,13 +154,39 @@ test("Start over and another implementation forget the shape", async ({ page }) 
   await loadSample(page, "AA", 10);
   await expect(shapeSelect(page)).toHaveValue("square");
   await expect.poll(() => viewBoxes(page)).toEqual(Array.from({ length: 10 }, () => "0 0 1080 1080"));
+});
 
+test("Start over forgets the shape, even when the same sample is loaded again", async ({ page }) => {
+  await page.goto("./");
+  await loadSample(page, "CJA", 15);
   await shapeSelect(page).selectOption("story");
   await expect.poll(() => viewBoxes(page)).toContain("0 0 1080 1920");
   await page.getByRole("button", { name: "Start over" }).click();
+  // The same implementation as before, so only Start over can have put the shape back.
   await loadSample(page, "CJA", 15);
   await expect(shapeSelect(page)).toHaveValue("square");
   await expect.poll(() => viewBoxes(page)).toEqual(Array.from({ length: 15 }, () => "0 0 1080 1080"));
+});
+
+test("with Story chosen, a change of year and a change of time zone keep the story", async ({ page }) => {
+  await page.goto("./");
+  await loadSample(page, "CJA", 15);
+  const select = shapeSelect(page);
+  await select.selectOption("story");
+  const allStories = async () => (await viewBoxes(page)).every((box) => box === "0 0 1080 1920");
+  await expect.poll(allStories).toBe(true);
+
+  await page.getByLabel("Year", { exact: true }).selectOption(String(cja.year - 1));
+  await expect(page.locator("#cards-note")).toContainText(`for ${cja.year - 1}.`);
+  await expect(select).toHaveValue("story");
+  expect(await viewBoxes(page)).not.toHaveLength(0);
+  expect(await allStories()).toBe(true);
+
+  await page.getByLabel("Time zone", { exact: true }).selectOption(cja.zoned.zone as string);
+  await expect(page.getByLabel("Time zone", { exact: true })).toHaveValue(cja.zoned.zone as string);
+  await expect(select).toHaveValue("story");
+  expect(await viewBoxes(page)).not.toHaveLength(0);
+  expect(await allStories()).toBe(true);
 });
 
 test("with the real fonts, every text of a story stays inside its margin and clear of the others", async ({ page }) => {

@@ -5,8 +5,8 @@
  * The person chooses the year, the time zone, the shape of the images, the name on the cards,
  * whether builders are shown by name, and whether a card shows the name of a component, or its
  * tags. Names are off until the person turns them on, and the zone starts on UTC, so a card names
- * the computer's zone only when the person chooses it. The image on the page is the image that is downloaded. None of
- * these choices is stored or sent anywhere.
+ * the computer's zone only when the person chooses it. The image on the page is the image that is
+ * downloaded. None of these choices is stored or sent anywhere.
  */
 import { buildCards, type Cards } from "../cards/index.ts";
 import { type CardKey, CARDS_WITH_NAMES, cardWords, type CardWords, linesOf, summaryWords, type SummaryWords } from "../cards/text.ts";
