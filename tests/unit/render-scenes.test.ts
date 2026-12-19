@@ -258,7 +258,7 @@ describe("the scenes of the CJA year", () => {
     for (const text of [
       "Your archetype is",
       "The architect",
-      "You take on the hard questions.",
+      "Your data view is built for hard questions.",
       String(cja.archetype.functionsInUse),
       "different functions in use",
       String(cja.archetype.highestComplexityScore),
@@ -719,7 +719,7 @@ describe("scenes with words that are hard to fit", () => {
       name: "Your archetype",
       lead: "Your archetype is",
       label: "The architect",
-      why: "1,234 different functions, and a build in the data view that scores 100 of 100. You take on the hard questions.",
+      why: "1,234 different functions, and a build in the data view that scores 100 of 100. Your data view is built for hard questions.",
       stats: [
         { big: "1,234", label: "different functions in use" },
         { big: "100", label: "highest complexity score in the data view, of 100" },
@@ -731,8 +731,11 @@ describe("scenes with words that are hard to fit", () => {
       name: "Your archetype",
       lead: "Your archetype is",
       label: "The keeper",
-      why: "40 components on record. You keep the data view well documented.",
-      stats: [{ big: "40", label: "components in the data view" }],
+      why: "1,234,567 components in the data view, and 1 snapshot this year. You keep a record of the data view.",
+      stats: [
+        { big: "1,234,567", label: "components in the data view" },
+        { big: "1", label: "snapshot this year" },
+      ],
       footnote: "Every component in the data view.",
     },
     {

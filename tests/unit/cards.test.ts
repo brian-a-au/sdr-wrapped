@@ -174,8 +174,9 @@ describe("files with modified dates and no created dates, as aa_auto_sdr writes 
     });
   });
 
-  it("still find the busiest month", () => {
+  it("still find the busiest month, and say that no created date is known", () => {
     expect(cards.busiestMonth?.months.slice(0, 5)).toEqual([1, 1, 0, 1, 1]);
+    expect(cards.busiestMonth?.createdKnown).toBe(false);
   });
 
   it("have no vintage award when every component was edited this year", () => {
@@ -245,6 +246,7 @@ describe("busiest month", () => {
       quietest: 1,
       total: 6,
       counted: ["segment"],
+      createdKnown: true,
     });
   });
 
@@ -722,6 +724,28 @@ describe("busiest day", () => {
     expect(cards.busiestMonth?.months[3]).toBe(2);
   });
 
+  it("counts a time on its own UTC day and weekday, on both sides of midnight UTC", () => {
+    const model = modelOf(
+      snapshot("2026-06-30", {
+        segments: [
+          // Wednesday, March 4, late in the day in UTC, twice.
+          built("a", { created: "2026-03-04T23:30:00.000Z" }),
+          built("b", { created: "2026-03-04T23:59:00.000Z" }),
+          // Thursday, March 5, early in the day in UTC, three times.
+          built("c", { created: "2026-03-05T00:30:00.000Z" }),
+          built("d", { created: "2026-03-05T00:00:00.000Z" }),
+          built("e", { created: "2026-03-05T00:45:00.000Z" }),
+        ],
+      }),
+    );
+    expect(buildCards(model, YEAR).busiestDay).toMatchObject({
+      day: "2026-03-05",
+      weekday: "Thursday",
+      count: 3,
+      favorite: { weekday: "Thursday", count: 3 },
+    });
+  });
+
   it("is missing with no create and no edit in the year, and when the busiest day has only one", () => {
     expect(
       buildCards(modelOf(snapshot("2026-04-30", { segments: [built("a", { created: at("2025-01-05") })] })), YEAR).busiestDay,
@@ -818,6 +842,15 @@ describe("archetype", () => {
     expect(archetypeOf({ created: 5, owners: 4 })?.label).toBe("The keeper");
   });
 
+  it("goes by the order of the rules: the collaborator before the builder when both hold", () => {
+    expect(archetypeOf({ created: 10, owners: 5 })).toEqual({
+      label: "The collaborator",
+      owners: 5,
+      created: 10,
+      counted: ["segment", "calculatedMetric"],
+    });
+  });
+
   it("is the builder with 10 or more created, and no fewer created than edited", () => {
     expect(archetypeOf({ created: 10, edited: 10 })).toEqual({
       label: "The builder",
@@ -849,8 +882,24 @@ describe("archetype", () => {
     expect(archetypeOf({ created: 1 })).toEqual({ label: "The keeper", components: 3, snapshots: 1, platform: "cja" });
   });
 
-  it("is missing when the year has no snapshot, and when its snapshot holds no component, since an empty list is not a count", () => {
+  it("is missing when no snapshot was taken in or after the year, and when the snapshot holds no component, since an empty list is not a count", () => {
     expect(buildCards(modelOf(snapshot("2026-04-30", { dimensions: [field("d1")] })), YEAR + 1).archetype).toBeNull();
     expect(buildCards(modelOf(snapshot("2026-04-30")), YEAR).archetype).toBeNull();
+  });
+
+  it("for a year read from a later snapshot, gives a label whose numbers the files show, and never the keeper", () => {
+    // The year before the oldest snapshot: its snapshot is the first one taken after it.
+    const architect = modelOf(
+      snapshot("2026-04-30", {
+        calculatedMetrics: [
+          built("cm", { created: at("2020-01-01"), functionsUsed: ["A", "B", "C", "D", "E", "F", "G", "H"], complexityScore: 90 }),
+        ],
+      }),
+    );
+    expect(buildCards(architect, YEAR - 1).archetype).toMatchObject({ label: "The architect", functionsInUse: 8, highestScore: 90 });
+    const keeper = modelOf(snapshot("2026-04-30", { dimensions: [field("d1")], segments: [built("s1", { created: at("2025-03-02") })] }));
+    expect(buildCards(keeper, YEAR - 1).archetype).toBeNull();
+    // The same snapshot in its own year is the keeper.
+    expect(buildCards(keeper, YEAR).archetype).toMatchObject({ label: "The keeper", snapshots: 1 });
   });
 });

@@ -13,6 +13,8 @@ export interface BusiestMonthCard {
   quietest: number;
   total: number;
   counted: DatedFamily[];
+  /** False when no family has created dates. Then a creation cannot be told from an edit. */
+  createdKnown: boolean;
 }
 
 function monthOf(time: string): number {
@@ -37,5 +39,6 @@ export function busiestMonth(view: YearView): BusiestMonthCard | null {
     quietest: known.indexOf(Math.min(...known)),
     total,
     counted: view.counted,
+    createdKnown: view.withCreated.length > 0,
   };
 }

@@ -57,6 +57,7 @@ describe("the cards on the CJA year", () => {
       quietest: cja.built.quietestMonth.month - 1,
       total: cja.built.created + cja.built.edited,
       counted: ["segment", "calculatedMetric"],
+      createdKnown: true,
     });
     expect(cards.busiestMonth?.months[cards.busiestMonth.busiest]).toBe(cja.built.busiestMonth.count);
   });

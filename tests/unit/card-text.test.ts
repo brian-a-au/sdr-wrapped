@@ -300,7 +300,7 @@ describe("the words of the cards on the CJA year", () => {
       lines: [
         "Your archetype is",
         "The architect",
-        `${functionsInUse} different functions, and a build in the data view that scores ${highestComplexityScore} of 100. You take on the hard questions.`,
+        `${functionsInUse} different functions, and a build in the data view that scores ${highestComplexityScore} of 100. Your data view is built for hard questions.`,
         `${functionsInUse} different functions in use`,
         `${highestComplexityScore} highest complexity score in the data view, of 100`,
       ],
@@ -509,9 +509,9 @@ describe("the words for other numbers", () => {
 
   it("write one create or edit in the singular", () => {
     const months = [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-    const lines = byKey(cardTexts({ ...none, busiestMonth: { months, busiest: 2, quietest: 0, total: 1, counted: ["segment"] } }))[
-      "busiest-month"
-    ]?.lines;
+    const lines = byKey(
+      cardTexts({ ...none, busiestMonth: { months, busiest: 2, quietest: 0, total: 1, counted: ["segment"], createdKnown: true } }),
+    )["busiest-month"]?.lines;
     expect(lines?.[2]).toBe("1 create or edit. Something was launching.");
   });
 
@@ -524,7 +524,7 @@ describe("the words for other numbers", () => {
         "Your favorite weekday",
         "Mondays: 31 segments created or edited",
       ],
-      footnote: "Segments, by created and modified dates. Days in UTC.",
+      footnote: "Segments, by modified dates. The files give no created dates. Days in UTC.",
     });
     expect(busiestDayText(true, 1)?.lines.slice(2)).toEqual([
       "A Sunday, with 2 creates and edits.",
@@ -540,7 +540,7 @@ describe("the words for other numbers", () => {
       lines: [
         "Your archetype is",
         "The architect",
-        "8 different functions, and a build in the data view that scores 80 of 100. You take on the hard questions.",
+        "8 different functions, and a build in the data view that scores 80 of 100. Your data view is built for hard questions.",
         "8 different functions in use",
         "80 highest complexity score in the data view, of 100",
       ],
@@ -580,7 +580,7 @@ describe("the words for other numbers", () => {
       lines: [
         "Your archetype is",
         "The keeper",
-        "1,234 components on record, in 12 snapshots. You keep the report suite well documented.",
+        "1,234 components in the report suite, and 12 snapshots this year. You keep a record of the report suite.",
         "1,234 components in the report suite",
         "12 snapshots this year",
       ],
@@ -595,7 +595,7 @@ describe("the words for other numbers", () => {
       { label: "The builder", created: 10, edited: 0, counted: ["segment"] },
       { label: "The refiner", created: 0, edited: 10, counted: ["segment"] },
       { label: "The refiner", created: null, edited: 10, counted: ["segment"] },
-      { label: "The keeper", components: 3, snapshots: 0, platform: "cja" },
+      { label: "The keeper", components: 3, snapshots: 1, platform: "cja" },
     ];
     for (const archetype of all) {
       const words = (byKey(cardTexts({ ...none, archetype })).archetype?.lines.join(" ") ?? "").toLowerCase();
@@ -634,15 +634,20 @@ describe("the words for other numbers", () => {
       footnote: "Segments, by modified dates. The files give no created dates.",
     });
     expect(archetypeText({ label: "The keeper", components: 1, snapshots: 1, platform: "cja" })?.lines.slice(2)).toEqual([
-      "1 component on record, in 1 snapshot. You keep the data view well documented.",
+      "1 component in the data view, and 1 snapshot this year. You keep a record of the data view.",
       "1 component in the data view",
       "1 snapshot this year",
     ]);
-    // A year read from a later snapshot has no snapshot of its own to count.
-    expect(archetypeText({ label: "The keeper", components: 40, snapshots: 0, platform: "cja" })?.lines.slice(2)).toEqual([
-      "40 components on record. You keep the data view well documented.",
-      "40 components in the data view",
-    ]);
+  });
+
+  it("say in the busiest month's footnote when the files give no created dates", () => {
+    const months = [0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    const footnote = (createdKnown: boolean) =>
+      byKey(cardTexts({ ...none, busiestMonth: { months, busiest: 2, quietest: 0, total: 3, counted: ["segment"], createdKnown } }))[
+        "busiest-month"
+      ]?.footnote;
+    expect(footnote(true)).toBe("Segments, by created and modified dates.");
+    expect(footnote(false)).toBe("Segments, by modified dates. The files give no created dates.");
   });
 
   it("say so when the year has no snapshot of its own", () => {
@@ -677,9 +682,9 @@ describe("the words for other numbers", () => {
 
   it("leave out the lowest month when only one month has data", () => {
     const months = [0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-    const lines = byKey(cardTexts({ ...none, busiestMonth: { months, busiest: 2, quietest: 2, total: 5, counted: ["segment"] } }))[
-      "busiest-month"
-    ]?.lines;
+    const lines = byKey(
+      cardTexts({ ...none, busiestMonth: { months, busiest: 2, quietest: 2, total: 5, counted: ["segment"], createdKnown: true } }),
+    )["busiest-month"]?.lines;
     expect(lines?.[3]).toBe("Creates and edits by month: highest in March at 5.");
   });
 

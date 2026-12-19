@@ -34,7 +34,10 @@ export interface Cards {
   approved: ApprovedCard | null;
   familyGrew: FamilyGrewCard | null;
   glowUp: GlowUpCard | null;
-  /** The last card. Null when the year has no snapshot, or its snapshot holds no component. */
+  /**
+   * The last card. Null when no snapshot was taken in or after the year, or when the snapshot
+   * holds no component. The keeper is given only for a year with a snapshot of its own.
+   */
   archetype: ArchetypeCard | null;
 }
 

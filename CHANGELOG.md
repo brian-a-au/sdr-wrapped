@@ -13,6 +13,10 @@ All notable changes to sdr-wrapped are listed here. The project follows [semanti
 - A busiest day card: the day with the most creates and edits of segments and calculated metrics, with its weekday and count, and the weekday with the most over the year. Days are taken in UTC. It comes right after the busiest month.
 - An archetype card, the last card: one label for the year, the architect, the collaborator, the builder, the refiner or the keeper, with one sentence that says why and the numbers its rule read. The architect is for CJA only.
 
+### Fixed
+
+- The busiest month card's footnote no longer says "by created and modified dates" when the files give no created dates. It now says "by modified dates" and that the files give no created dates.
+
 ## 0.1.2 (2026-12-19)
 
 ### Changed

@@ -20,7 +20,7 @@ export type ArchetypeCard =
   | { label: "The builder"; created: number; edited: number; counted: DatedFamily[] }
   /** `created` is null when the files give no created dates. `edited` then counts every create and edit. */
   | { label: "The refiner"; created: number | null; edited: number; counted: DatedFamily[] }
-  /** The components in the year's snapshot, and the snapshots taken in the year. */
+  /** The components in the year's snapshot, and the snapshots taken in the year: 1 or more. */
   | { label: "The keeper"; components: number; snapshots: number; platform: Platform };
 
 export function archetype(view: YearView): ArchetypeCard | null {
@@ -70,6 +70,8 @@ export function archetype(view: YearView): ArchetypeCard | null {
       return { label, created, edited, counted: dated };
     case "The keeper":
     default:
+      // The keeper reads only the year's own snapshots. A year read from a later snapshot has none, so it has no card.
+      if (view.inYear.length === 0) return null;
       return { label: "The keeper", components, snapshots: view.inYear.length, platform: reference.platform };
   }
 }

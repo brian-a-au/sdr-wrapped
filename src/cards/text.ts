@@ -358,6 +358,13 @@ function createsAndEdits(count: number): string {
   return count === 1 ? "1 create or edit" : `${number(count)} creates and edits`;
 }
 
+/** The families counted, and the dates they were counted by. Files with no created dates give modified dates only. */
+function byDates(counted: readonly DatedFamily[], createdKnown = true): string {
+  return createdKnown
+    ? `${capital(families(counted))}, by created and modified dates.`
+    : `${capital(families(counted))}, by modified dates. The files give no created dates.`;
+}
+
 function busiestMonthWords(card: BusiestMonthCard): BusiestMonthWords {
   const at = (month: number) => `${MONTHS[month] ?? ""} at ${number(card.months[month] ?? 0)}`;
   const lowest = card.quietest === card.busiest ? "" : `, lowest in ${at(card.quietest)}`;
@@ -372,7 +379,7 @@ function busiestMonthWords(card: BusiestMonthCard): BusiestMonthWords {
       const name = MONTHS[month] ?? "";
       return { letter: name.charAt(0), short: name.slice(0, 3), value, top: month === card.busiest };
     }),
-    footnote: `${capital(families(card.counted))}, by created and modified dates.`,
+    footnote: byDates(card.counted, card.createdKnown),
   };
 }
 
@@ -392,7 +399,7 @@ function busiestDayWords(card: BusiestDayCard): BusiestDayWords {
     weekdayLead: "Your favorite weekday",
     weekdays: { big: `${favorite.weekday}s`, label: changes(favorite.count, card.createdKnown, card.counted) },
     // A day is taken in UTC, and the footnote says so. No time of day is shown: its zone is often a guess.
-    footnote: `${capital(families(card.counted))}, by created and modified dates. Days in UTC.`,
+    footnote: `${byDates(card.counted, card.createdKnown)} Days in UTC.`,
   };
 }
 
@@ -687,10 +694,6 @@ function createdRow(created: number, counted: readonly DatedFamily[]): Row {
   return { big: number(created), label: `${families(counted, created)} created` };
 }
 
-function byDates(counted: readonly DatedFamily[]): string {
-  return `${capital(families(counted))}, by created and modified dates.`;
-}
-
 /**
  * The words of each archetype: the label, one sentence that says why, and the numbers its rule
  * read. Each sentence celebrates. None compares the person with anyone, and a count of none is
@@ -706,7 +709,7 @@ function archetypeWords(card: ArchetypeCard): ArchetypeWords {
       // whole data view, so the words say so, and the two numbers do not read as a mistake.
       return {
         ...common,
-        why: `${functions} different functions, and a build in the data view that scores ${score} of ${MAX_SCORE}. You take on the hard questions.`,
+        why: `${functions} different functions, and a build in the data view that scores ${score} of ${MAX_SCORE}. Your data view is built for hard questions.`,
         stats: [
           { big: functions, label: "different functions in use" },
           { big: score, label: `highest complexity score in the data view, of ${MAX_SCORE}` },
@@ -745,7 +748,7 @@ function archetypeWords(card: ArchetypeCard): ArchetypeWords {
           ...common,
           why: `${changed}. You spent the year shaping what you have.`,
           stats: [{ big: number(card.edited), label: `${families(card.counted, card.edited)} created or edited` }],
-          footnote: `${capital(families(card.counted))}, by modified dates. The files give no created dates.`,
+          footnote: byDates(card.counted, false),
         };
       }
       const edits = plural(card.edited, "edit", "edits");
@@ -760,17 +763,15 @@ function archetypeWords(card: ArchetypeCard): ArchetypeWords {
     case "The keeper":
     default: {
       const where = card.platform === "cja" ? "data view" : "report suite";
-      const held = plural(card.components, "component", "components");
-      // A year read from a later snapshot has no snapshot of its own to count.
-      const snapshots = card.snapshots === 0 ? "" : `, in ${plural(card.snapshots, "snapshot", "snapshots")}`;
+      // The components are the count in one snapshot. The keeper is given only for a year with a snapshot of its own.
+      const held = `${plural(card.components, "component", "components")} in the ${where}`;
+      const snapshots = `${plural(card.snapshots, "snapshot", "snapshots")} this year`;
       return {
         ...common,
-        why: `${held} on record${snapshots}. You keep the ${where} well documented.`,
+        why: `${held}, and ${snapshots}. You keep a record of the ${where}.`,
         stats: [
           { big: number(card.components), label: `${card.components === 1 ? "component" : "components"} in the ${where}` },
-          ...(card.snapshots === 0
-            ? []
-            : [{ big: number(card.snapshots), label: `${card.snapshots === 1 ? "snapshot" : "snapshots"} this year` }]),
+          { big: number(card.snapshots), label: `${card.snapshots === 1 ? "snapshot" : "snapshots"} this year` },
         ],
         footnote: `Every component in the ${where}.`,
       };
