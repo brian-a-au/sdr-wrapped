@@ -127,6 +127,7 @@ function drawCard(words: CardWords | SummaryWords, image: Drawn, canHide: boolea
   svg.setAttribute("aria-hidden", "true");
 
   const button = make("button", "button button-small", "PNG");
+  button.id = `png-${words.key}`;
   button.setAttribute("type", "button");
   button.setAttribute("aria-label", `Download ${words.name} as PNG`);
   button.addEventListener("click", () => {
@@ -181,13 +182,26 @@ function render(): void {
   element("card-list").replaceChildren(...articles);
 }
 
+/**
+ * Draws the cards again with what the person chose, e.g., when the page's fonts came after the cards
+ * were laid out. The focus on a control of a card goes back to the same control. With no cards, it does nothing.
+ */
+export function redrawCards(): void {
+  if (!shown) return;
+  const focused = document.activeElement;
+  const id = focused instanceof HTMLElement && element("card-list").contains(focused) ? focused.id : "";
+  render();
+  if (id) document.getElementById(id)?.focus();
+}
+
 /** The years that have a card, newest first. */
 function yearsWithCards(model: Model): number[] {
   return yearsToTry(model).filter((year) => cardWords(buildCards(model, year)).length > 0);
 }
 
 /**
- * Shows the cards of the model's year, or hides the section when there is no model or no card.
+ * Shows the cards of the year the person picked, or of the newest year that has cards. Hides the
+ * section when there is no model or no card.
  * `sample` is true for the page's own sample data, and the summary then says so.
  */
 export function showCards(model: Model | null, sample: boolean, onError: () => void): void {

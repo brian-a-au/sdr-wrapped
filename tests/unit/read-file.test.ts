@@ -3,7 +3,7 @@ import { MAX_FILE_BYTES } from "../../src/read/limits.ts";
 import { readFile } from "../../src/read/read-file.ts";
 import { aaOutput, aaSnapshot, cjaOutput, cjaSnapshot, graderOutput, text } from "./helpers/samples.ts";
 
-const KINDS = "It reads cja_auto_sdr or aa_auto_sdr JSON output or snapshots, and sdr-grader JSON output.";
+const KINDS = "It reads aa_auto_sdr or cja_auto_sdr JSON output or snapshots, and sdr-grader JSON output.";
 
 describe("readFile", () => {
   it("never looks at the file name to decide the kind", () => {

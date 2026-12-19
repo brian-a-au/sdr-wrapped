@@ -196,10 +196,12 @@ test("two grades with no snapshot show the glow-up and the summary", async ({ pa
     `White mark: January. Bar: December. ${cja.grades.findingsStopped.length} findings stopped firing.`,
     `By sdr-grader's rubric, pack ${cja.grades.rubric.version}. A review aid, not a certificate.`,
   ]);
-  expect((await linesOf(page, "Summary")).slice(0, 2)).toEqual([
+  const summary = await linesOf(page, "Summary");
+  expect(summary.slice(0, 2)).toEqual([
     `${cja.implementation.name}, ${year}`,
     `GLOW-UP: ${first.grade} to ${last.grade}, ${first.overallPercent}% to ${last.overallPercent}%`,
   ]);
+  expect(summary).toContain(`From ${cja.grades.files} grades.`);
 
   await expect(page.locator("#year")).toHaveText(year);
   await expect(page.locator("#year-select option")).toHaveText([year]);

@@ -12,7 +12,7 @@ import type { FileReading } from "./model.ts";
 
 export const TOO_LARGE = "This file is larger than 100 MB, which is more than this page reads.";
 const UNKNOWN =
-  "This is not a file this page knows. It reads cja_auto_sdr or aa_auto_sdr JSON output or snapshots, and sdr-grader JSON output.";
+  "This is not a file this page knows. It reads aa_auto_sdr or cja_auto_sdr JSON output or snapshots, and sdr-grader JSON output.";
 
 /** A file's name, cut to a length that is safe to show. */
 export function shownName(name: string): string {

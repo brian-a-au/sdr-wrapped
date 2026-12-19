@@ -204,6 +204,7 @@ describe("the words of the history cards", () => {
       rubricPack: "made-up",
       rubricVersion: "3.1",
       packNamed: false,
+      grades: 2,
     };
     const words = word({ ...cjaCards, glowUp: glow }, "glow-up");
     expect(words.detail).toBe("50% on May 2, 60% on May 30.");
@@ -341,6 +342,15 @@ describe("the words of the summary", () => {
     });
     expect(words?.tiles[0]).toEqual({ label: "CREATED", big: String(aa.segments.created), small: "segments" });
     expect(words?.footnote).toBe(`From ${aa.snapshots} snapshots.`);
+  });
+
+  it("says how many grades it is from when the year has grades and no snapshot", () => {
+    const gradeCards = buildCards(modelOf(loadFixtures("grader")), YEAR);
+    expect(gradeCards.yearInNumbers).toBeNull();
+    expect(summaryWords(gradeCards, { implementationName: "Ours", sample: false })?.footnote).toBe(`From ${cja.grades.files} grades.`);
+    expect(summaryWords(gradeCards, { implementationName: "Ours", sample: true })?.footnote).toBe("Sample data.");
+    // With snapshots, the footnote counts the snapshots.
+    expect(summaryWords(cjaCards, { implementationName: "Ours", sample: false })?.footnote).toBe(`From ${cja.snapshots} snapshots.`);
   });
 
   it("shows no owner and no ID", () => {

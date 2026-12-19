@@ -42,6 +42,34 @@ describe("parseTimestamp", () => {
     }
   });
 
+  it("reads Coordinated Universal Time as UTC, in any letter case, with no note about the zone", () => {
+    for (const zone of ["Coordinated Universal Time", "coordinated universal time"]) {
+      expect(parseTimestamp(`2026-03-28 06:00:00 ${zone}`), zone).toEqual({ iso: "2026-03-28T06:00:00.000Z", zoneGuessed: null });
+    }
+  });
+
+  it("reads UTC or GMT with an offset after it, with no note about the zone", () => {
+    for (const zone of ["UTC+2", "UTC+02:00", "GMT+0200", "utc+2"]) {
+      expect(parseTimestamp(`2026-03-28 06:00:00 ${zone}`), zone).toEqual({ iso: "2026-03-28T04:00:00.000Z", zoneGuessed: null });
+    }
+    expect(parseTimestamp("2026-03-28 06:00:00 UTC-08:00")).toEqual({ iso: "2026-03-28T14:00:00.000Z", zoneGuessed: null });
+  });
+
+  it("reads GMT with an offset of one digit, with no note about the zone", () => {
+    expect(parseTimestamp("2026-03-28 06:00:00 GMT-8")).toEqual({ iso: "2026-03-28T14:00:00.000Z", zoneGuessed: null });
+  });
+
+  it("reads UTC with a sign and no hours, or with text after the offset, as UTC, and keeps the zone as written", () => {
+    for (const zone of ["UTC+", "UTC+2 extra"]) {
+      expect(parseTimestamp(`2026-03-28 06:00:00 ${zone}`), zone).toEqual({ iso: "2026-03-28T06:00:00.000Z", zoneGuessed: zone });
+    }
+  });
+
+  it("gives null for UTC with an offset no zone has", () => {
+    expect(parseTimestamp("2026-03-28 06:00:00 UTC+15")).toBeNull();
+    expect(parseTimestamp("2026-03-28 06:00:00 UTC+02:60")).toBeNull();
+  });
+
   it("gives null for a zone name that is too long or holds other characters", () => {
     const longest = `A${"b".repeat(63)}`;
     expect(parseTimestamp(`2026-03-28 06:00:00 ${longest}`)?.zoneGuessed).toBe(longest);

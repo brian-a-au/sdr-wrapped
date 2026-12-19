@@ -90,7 +90,7 @@ function readParts(problems: Problems, data: Json, parts: Parts): Read<Snapshot>
     derivedFields: [],
   };
   if (problems.message !== null) return { ok: false, message: problems.message };
-  return { ok: true, value: snapshot, notes: notesOf(problems, time?.zoneGuessed ?? null) };
+  return { ok: true, value: snapshot, notes: notesOf(problems, time?.zoneGuessed ?? null, "snapshot") };
 }
 
 function reportSuiteName(problems: Problems, reportSuite: unknown, where: string): string | null {

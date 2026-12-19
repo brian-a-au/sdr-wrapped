@@ -17,7 +17,7 @@ sdr-wrapped makes shareable "year in review" cards from the SDR snapshots you sa
 ## Try it
 
 1. Open https://brian-a-au.github.io/sdr-wrapped/.
-2. Under "Try with sample SDR data", choose "CJA" or "AA". Each sample is a made-up year.
+2. Under "Try with sample SDR data", choose "AA" or "CJA". Each sample is a made-up year.
 3. To use your own files, drop them on the page, or use "Choose files".
 
 ## What you get
@@ -30,33 +30,33 @@ sdr-wrapped makes shareable "year in review" cards from the SDR snapshots you sa
 
 ## Make your files
 
-For CJA and for AA, the page reads the JSON output of the tool and its snapshots. Use whichever you already save. You can mix the two for one data view or report suite.
+For AA and for CJA, the page reads the JSON output of the tool and its snapshots. Use whichever you already save. You can mix the two for one report suite or data view.
 
 | Platform | Tool | JSON output | Snapshot | Docs |
 |---|---|---|---|---|
-| CJA | [cja_auto_sdr](https://github.com/brian-a-au/cja_auto_sdr) | `cja_auto_sdr <data view ID> --include-all-inventory --format json` | `cja_auto_sdr <data view ID> --include-segments --include-calculated --snapshot <file>` | [JSON format](https://github.com/brian-a-au/cja_auto_sdr/blob/main/docs/OUTPUT_FORMATS.md#3-json-format), [snapshots](https://github.com/brian-a-au/cja_auto_sdr/blob/main/docs/DIFF_COMPARISON.md) |
 | AA | [aa_auto_sdr](https://github.com/brian-a-au/aa_auto_sdr) | `aa_auto_sdr <report suite ID> --format json` | `aa_auto_sdr <report suite ID> --snapshot` | [Output formats](https://github.com/brian-a-au/aa_auto_sdr/blob/main/docs/OUTPUT_FORMATS.md), [snapshots](https://github.com/brian-a-au/aa_auto_sdr/blob/main/docs/SNAPSHOT_DIFF.md#capturing-snapshots) |
-| Grades, for CJA or AA | [sdr-grader](https://github.com/brian-a-au/sdr-grader) | `sdr-grader output.json --json grade.json` | | [Using sdr-grader](https://github.com/brian-a-au/sdr-grader#using-sdr-grader) |
+| CJA | [cja_auto_sdr](https://github.com/brian-a-au/cja_auto_sdr) | `cja_auto_sdr <data view ID> --include-all-inventory --format json` | `cja_auto_sdr <data view ID> --include-segments --include-calculated --snapshot <file>` | [JSON format](https://github.com/brian-a-au/cja_auto_sdr/blob/main/docs/OUTPUT_FORMATS.md#3-json-format), [snapshots](https://github.com/brian-a-au/cja_auto_sdr/blob/main/docs/DIFF_COMPARISON.md) |
+| Grades, for AA or CJA | [sdr-grader](https://github.com/brian-a-au/sdr-grader) | `sdr-grader output.json --json grade.json` | | [Using sdr-grader](https://github.com/brian-a-au/sdr-grader#using-sdr-grader) |
 
 Notes on the commands:
 
-- For CJA, the inventory flags add the segments and calculated metrics. Most cards count them. Without the flags, the file has only dimensions and metrics. For AA, segments and calculated metrics are in every file.
-- A CJA snapshot has no derived fields, so the most complex card looks only at segments and calculated metrics.
+- For AA, segments and calculated metrics are in every file. For CJA, the inventory flags add the segments and calculated metrics. Most cards count them. Without the flags, the file has only dimensions and metrics.
 - aa_auto_sdr saves each snapshot in `~/.aa/orgs/<profile>/snapshots/<report suite ID>/`.
-- For sdr-grader, `output.json` is the JSON output of cja_auto_sdr or aa_auto_sdr. Grades are optional. They give the glow-up card.
+- A CJA snapshot has no derived fields, so the most complex card looks only at segments and calculated metrics.
+- For sdr-grader, `output.json` is the JSON output of aa_auto_sdr or cja_auto_sdr. Grades are optional. They give the glow-up card.
 
 ### One file or a whole year
 
 One file is enough for most cards. Two cards compare files, so they need two or more files from the same year:
 
-- "The family grew" needs two files from cja_auto_sdr or aa_auto_sdr.
+- "The family grew" needs two files from aa_auto_sdr or cja_auto_sdr.
 - "Glow-up" needs two sdr-grader grades.
 
 To build up a year, run the same command once a month, e.g., from a scheduled job, and keep every file. Grade each month's file with sdr-grader too.
 
 When you load files:
 
-- Load the files of one data view or one report suite at a time. If the files come from more than one, the page stops and shows the IDs it found. Files of your own take the place of the sample data.
+- Load the files of one report suite or one data view at a time. If the files come from more than one, the page stops and shows the IDs it found. Files of your own take the place of the sample data.
 - You can name the files as you like. The kind and the date of each file are taken from inside the file.
 
 ## Privacy
@@ -65,7 +65,7 @@ When you load files:
 - The page has no server and no analytics, and it stores nothing. It makes no requests to other sites, and its fonts are local files.
 - Text from your files is only ever shown as text. It is never run as code.
 - No ID is shown on a card. Builders are shown as "Builder 1" until you turn names on.
-- Each card shows the name of your data view or report suite. You can change it in "Name on the cards".
+- Each card shows the name of your report suite or data view. You can change it in "Name on the cards".
 - Three cards show the name of a component: the vintage award, the most complex build and the family grew. Each of them has a "Hide name" switch.
 - None of your choices are saved. Check each image before you share it.
 

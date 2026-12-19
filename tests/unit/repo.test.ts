@@ -103,6 +103,13 @@ describe("the repository", () => {
     ];
     expectRising(steps.map((step) => text.toLowerCase().indexOf(step.toLowerCase())));
   });
+
+  it("has a GitHub release for each tag, after the tag is pushed and before the page is checked", () => {
+    const text = read("docs", "RELEASING.md");
+    const version = text.slice(text.indexOf("## Cutting a version"));
+    const steps = ["push the tag", "gh release create vX.Y.Z --verify-tag --title vX.Y.Z --generate-notes", "Pages workflow"];
+    expectRising(steps.map((step) => version.indexOf(step)));
+  });
 });
 
 describe("the fonts", () => {

@@ -69,7 +69,7 @@ describe("buildModel", () => {
       ok: false,
       ids: ["dv_test_one", "dv_test_two", "testsuiteone"],
       message:
-        "These files are from more than one implementation: dv_test_one, dv_test_two, testsuiteone. Load the files of one data view or one report suite at a time.",
+        "These files are from more than one implementation: dv_test_one, dv_test_two, testsuiteone. Load the files of one report suite or one data view at a time.",
     });
   });
 

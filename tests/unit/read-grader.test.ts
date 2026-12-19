@@ -50,6 +50,15 @@ describe("sdr-grader JSON output", () => {
     });
   });
 
+  it("says grade time, not snapshot time, in the note on a zone name it does not know", () => {
+    const data = graderOutput();
+    data.generated_at = "2026-03-28 06:00:00 Pacific Daylight Time";
+    const reading = readFile("grade.json", text(data));
+    expect(reading.status === "read" ? reading.notes : null).toEqual([
+      'The time zone "Pacific Daylight Time" is not one this page knows, so the grade time was read as UTC.',
+    ]);
+  });
+
   it("reads a file from an older version, which has no generated_at_source", () => {
     const data = graderOutput();
     delete data.generated_at_source;

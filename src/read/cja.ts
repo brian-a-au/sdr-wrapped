@@ -102,7 +102,7 @@ export function readCjaOutput(data: Json): Read<Snapshot> {
     derivedFields: derived(problems, data),
   };
   if (problems.message !== null) return { ok: false, message: problems.message };
-  return { ok: true, value: snapshot, notes: notesOf(problems, time?.zoneGuessed ?? null) };
+  return { ok: true, value: snapshot, notes: notesOf(problems, time?.zoneGuessed ?? null, "snapshot") };
 }
 
 export function readCjaSnapshot(data: Json): Read<Snapshot> {
@@ -126,7 +126,7 @@ export function readCjaSnapshot(data: Json): Read<Snapshot> {
     derivedFields: [],
   };
   if (problems.message !== null) return { ok: false, message: problems.message };
-  return { ok: true, value: snapshot, notes: notesOf(problems, time?.zoneGuessed ?? null) };
+  return { ok: true, value: snapshot, notes: notesOf(problems, time?.zoneGuessed ?? null, "snapshot") };
 }
 
 /** The first of the time keys whose value is a time. */

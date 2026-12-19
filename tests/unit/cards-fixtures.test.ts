@@ -16,7 +16,7 @@ function topThree(builders: Array<{ name?: string; ownerId?: string; created: nu
 
 /** The glow-up of the two grader files, from the grades the script planted. */
 function plantedGlowUp() {
-  const { first, last, rubric, findingsStopped } = cja.grades;
+  const { first, last, rubric, findingsStopped, files } = cja.grades;
   const after = new Map<string, number>(
     last.categories.map((category: { name: string; percent: number }) => [category.name, category.percent]),
   );
@@ -33,6 +33,7 @@ function plantedGlowUp() {
     rubricPack: rubric.pack,
     rubricVersion: rubric.version,
     packNamed: false,
+    grades: files,
   };
 }
 

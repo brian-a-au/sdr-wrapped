@@ -30,6 +30,8 @@ export interface GlowUpCard {
   rubricVersion: string;
   /** True when the year's grades are from more than one pack, so the card must say which one it shows. */
   packNamed: boolean;
+  /** How many grades of the year are by the rubric pack and version the card shows. */
+  grades: number;
 }
 
 /** The pack and version of a grade as one key, or null when the file does not give both. */
@@ -42,7 +44,7 @@ function rubricOf(grade: Grade): string | null {
  * one rubric, the one with the latest grade is taken, and the first by name when two are level,
  * so the order of the files never changes the card.
  */
-function compared(grades: readonly Grade[]): { first: Grade; last: Grade } | null {
+function compared(grades: readonly Grade[]): { first: Grade; last: Grade; count: number } | null {
   const byRubric = new Map<string, Grade[]>();
   for (const grade of grades) {
     const key = rubricOf(grade);
@@ -53,17 +55,17 @@ function compared(grades: readonly Grade[]): { first: Grade; last: Grade } | nul
     const last = list.at(-1);
     // The card shows whole percents, so the rise must show in them.
     if (!first || !last || first === last || Math.round(last.overallPct) <= Math.round(first.overallPct)) return [];
-    return [{ key, first, last }];
+    return [{ key, first, last, count: list.length }];
   });
   const chosen = rises.toSorted((a, b) => b.last.generatedAt.localeCompare(a.last.generatedAt) || (a.key < b.key ? -1 : 1))[0];
-  return chosen ? { first: chosen.first, last: chosen.last } : null;
+  return chosen ? { first: chosen.first, last: chosen.last, count: chosen.count } : null;
 }
 
 export function glowUp(model: Model, year: number): GlowUpCard | null {
   const inYear = model.grades.filter((grade) => grade.generatedAt.startsWith(`${year}-`));
   const pair = compared(inYear);
   if (!pair) return null;
-  const { first, last } = pair;
+  const { first, last, count } = pair;
 
   // A category is taken once, by its name. A file can repeat a name, and then the first one counts.
   const before = new Map<string, number>();
@@ -95,5 +97,6 @@ export function glowUp(model: Model, year: number): GlowUpCard | null {
     rubricPack: last.rubricPack ?? "",
     rubricVersion: last.rubricVersion ?? "",
     packNamed: new Set(inYear.map((grade) => grade.rubricPack)).size > 1,
+    grades: count,
   };
 }

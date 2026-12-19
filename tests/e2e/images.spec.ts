@@ -1,6 +1,6 @@
 /** The card images: drawn as SVG on the page, and downloaded as PNG files. */
 import { readFile } from "node:fs/promises";
-import type { Download, Page } from "@playwright/test";
+import type { Download, Page, Route } from "@playwright/test";
 import { chooseFiles, expected, fixtureText } from "./helpers/files.ts";
 import { isPng, readPng, readZip } from "./helpers/png.ts";
 import { expect, test } from "./helpers/test.ts";
@@ -183,6 +183,26 @@ test("the cards still come when the font requests are held and never answered", 
   // A held request fails nothing, so no error is taken off the list.
 });
 
+/**
+ * True when, measured again now with Inter, the name in the top right corner of each card ends at
+ * the margin. A layout measured with another font gives other widths.
+ */
+async function cornersAtMargin(page: Page): Promise<boolean> {
+  const ends = await page.locator("#card-list article svg").evaluateAll((images) => {
+    const pen = document.createElement("canvas").getContext("2d");
+    if (!pen) return [];
+    pen.font = "600 26px Inter";
+    // The first image is the summary, which has no such corner.
+    return images.slice(1).map((image) => {
+      const name = image.querySelectorAll("text")[1];
+      const content = name?.textContent ?? "";
+      const spacing = Number(name?.getAttribute("letter-spacing")) * (content.length - 1);
+      return Number(name?.getAttribute("x")) + pen.measureText(content).width + spacing;
+    });
+  });
+  return ends.length === 8 && ends.every((end) => Math.abs(end - (1080 - 88)) < 0.5);
+}
+
 test("the images are drawn with the page's own fonts", async ({ page }) => {
   // The font files come late, so a layout that did not wait for them would be measured with another font.
   await page.route("**/*.woff2", async (route) => {
@@ -201,20 +221,7 @@ test("the images are drawn with the page's own fonts", async ({ page }) => {
   expect(loaded.toSorted((a, b) => a.localeCompare(b))).toEqual(["Inter", "Space Grotesk"]);
   // The layout was measured with them: measured again now, the name in the top right corner ends at the margin.
   // A layout that ran before the fonts were ready would have used the width of another font.
-  const ends = await page.locator("#card-list article svg").evaluateAll((images) => {
-    const pen = document.createElement("canvas").getContext("2d");
-    if (!pen) return [];
-    pen.font = "600 26px Inter";
-    // The first image is the summary, which has no such corner.
-    return images.slice(1).map((image) => {
-      const name = image.querySelectorAll("text")[1];
-      const content = name?.textContent ?? "";
-      const spacing = Number(name?.getAttribute("letter-spacing")) * (content.length - 1);
-      return Number(name?.getAttribute("x")) + pen.measureText(content).width + spacing;
-    });
-  });
-  expect(ends).toHaveLength(8);
-  for (const end of ends) expect(Math.abs(end - (1080 - 88))).toBeLessThan(0.5);
+  expect(await cornersAtMargin(page)).toBe(true);
   expect(
     await page.evaluate(() => ['500 72px "Space Grotesk"', "400 34px Inter", "600 26px Inter"].map((font) => document.fonts.check(font))),
   ).toEqual([true, true, true]);
@@ -222,6 +229,34 @@ test("the images are drawn with the page's own fonts", async ({ page }) => {
     .locator("#card-list article svg text")
     .evaluateAll((list) => [...new Set(list.map((text) => getComputedStyle(text).fontFamily.split(",")[0]?.replaceAll('"', "").trim()))]);
   expect(families.map((family) => family ?? "").toSorted((a, b) => a.localeCompare(b))).toEqual(["Inter", "Space Grotesk", "ui-monospace"]);
+});
+
+test("when the fonts come after the ten seconds, the cards are drawn again with them and keep what was chosen", async ({ page }) => {
+  test.setTimeout(40_000);
+  const held: Route[] = [];
+  await page.route("**/*.woff2", (route) => {
+    held.push(route);
+  });
+  await page.goto("./", { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
+  // The page gives up on its fonts after ten seconds and lays the cards out with the stand-in.
+  await expect(page.locator("#card-list article svg")).toHaveCount(9, { timeout: 20_000 });
+  await expect(page.locator("#status")).toHaveText(/^Done\./);
+
+  // A choice made before the fonts come, and the focus on a control of a card.
+  await page.getByLabel("Name on the cards").fill("Orbit Lab");
+  await expect.poll(() => drawn(page, "Summary")).toContain("Orbit Lab, ");
+  const button = page.getByRole("button", { name: "Download Most complex as PNG" });
+  await button.focus();
+
+  for (const route of held) await route.continue();
+  // Wait for the page's own font, so the measurement below is made with it and not a stand-in.
+  await page.waitForFunction(() => document.fonts.check("600 26px Inter"));
+  // The cards are drawn again, now measured with the page's own fonts.
+  await expect.poll(() => cornersAtMargin(page), { timeout: 10_000 }).toBe(true);
+  expect(await drawn(page, "Summary")).toContain("Orbit Lab, ");
+  await expect(page.getByLabel("Name on the cards")).toHaveValue("Orbit Lab");
+  await expect(button).toBeFocused();
 });
 
 /** Every text of the images on the page that leaves its card's margin or overlaps another, as this browser sets it. */

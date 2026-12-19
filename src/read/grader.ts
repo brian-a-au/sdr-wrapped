@@ -83,7 +83,7 @@ export function readGraderOutput(data: Json): GradeRead {
 
   if (problems.message !== null) return { status: "bad", message: problems.message };
   if (source === "fallback") return { status: "skipped", message: "This grade has no real snapshot time, so it was left out." };
-  return { status: "read", value: grade, notes: notesOf(problems, time?.zoneGuessed ?? null) };
+  return { status: "read", value: grade, notes: notesOf(problems, time?.zoneGuessed ?? null, "grade") };
 }
 
 /** An object inside the file that may be missing, e.g., rubric. */
