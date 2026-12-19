@@ -52,7 +52,7 @@ Run `npm run check:all` before each push. The pre-push hook (`.githooks/pre-push
 ## Layout
 
 - `src/read/`: the readers. `read-file.ts` turns the text of one file into a snapshot, a grade or a plain message. `detect.ts` tells the kind from the shape. `cja.ts`, `aa.ts` and `grader.ts` read one tool each. `cja.ts` and `aa.ts` each read the JSON output and the snapshot of their tool. `fields.ts` checks one field at a time. `build-model.ts` puts the readings into one model and stops a mixed set. `model.ts` has the types. `limits.ts` has every limit.
-- `src/page/`: the page. `describe.ts` makes the words (no DOM, unit-tested). `view.ts` draws them. `cards-view.ts` draws the card images, holds what the person chose for them, and saves them as PNG files. `dropped.ts` walks dropped folders. `sample.ts` fetches the CJA sample or the AA sample.
+- `src/page/`: the page. `describe.ts` makes the words (no DOM, unit-tested). `view.ts` draws them. `cards-view.ts` draws the card images, holds what the person chose for them, and saves them as PNG files. `dropped.ts` walks dropped folders. `held.ts` decides what the page holds after a load (no DOM, unit-tested). `sample.ts` fetches the CJA sample or the AA sample.
 - `src/cards/`: the cards, one file each, as pure functions with no DOM. `year-view.ts` works out what the model says about one year: which snapshot the cards read, and what was created and edited. `index.ts` builds every card, and a card whose input is missing is null. `naming-rules.ts` has the rules and thresholds of the naming style card in one table. `text.ts` makes the words of each card and of the summary, in the parts an image is drawn from.
 - `src/render/`: the card images. `scenes.ts` lays out each card as a scene: a list of shapes and lines of text, each at its place. `layout.ts` wraps text and stacks blocks. `svg.ts` draws a scene as SVG for the page, and `canvas.ts` draws the same scene on a canvas for the PNG. `zip.ts` puts the PNG files in one archive. `scene.ts` has the types, the colors and the fonts.
 - `scripts/`: `make-fixtures.ts` with `fixtures/` beside it, and `check-bundle-size.ts`.
@@ -67,7 +67,7 @@ Run `npm run check:all` before each push. The pre-push hook (`.githooks/pre-push
 - **A file is untrusted.** Tell its kind from its shape, never from its name. Check the type of every field. Cut every text to a limit from `limits.ts`. An ID over its limit makes the file bad, since a cut ID could match another.
 - **A reader never throws.** A bad file becomes a plain message that says what is wrong and where, e.g., `segments.segments[0].segment_id is missing.` Add a unit test for each new message.
 - **Take the time from inside the file**, never from its name or its date on disk.
-- **One implementation per load.** Files from more than one data view or report suite stop the page with the IDs named. Do not weaken this.
+- **One implementation per load.** Files from more than one data view or report suite stop the page with the IDs named. Do not weaken this. The one exception is the page's own sample: files of the person's own from another implementation take its place (`src/page/held.ts`).
 - **Show text from a file as text.** Use `textContent`. Lint bans `innerHTML`, `outerHTML` and `insertAdjacentHTML`.
 
 ### Cards

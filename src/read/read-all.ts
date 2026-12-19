@@ -13,17 +13,22 @@ export interface FileSource {
   text(): Promise<string>;
 }
 
+/** The message for a file past the limit of MAX_FILES. */
+export function leftOut(name: string): FileReading {
+  return {
+    name,
+    status: "skipped",
+    message: `This page reads ${MAX_FILES.toLocaleString("en-US")} files at a time, so this one was left out.`,
+  };
+}
+
 /** Reads each source. alreadyHeld is how many files the page read before, which count toward the limit. */
 export async function readSources(sources: readonly FileSource[], alreadyHeld = 0): Promise<FileReading[]> {
   const readings: FileReading[] = [];
   for (const [index, source] of sources.entries()) {
     const name = shownName(source.name);
     if (alreadyHeld + index >= MAX_FILES) {
-      readings.push({
-        name,
-        status: "skipped",
-        message: `This page reads ${MAX_FILES.toLocaleString("en-US")} files at a time, so this one was left out.`,
-      });
+      readings.push(leftOut(name));
     } else if (source.size > MAX_FILE_BYTES) {
       readings.push({ name, status: "bad", message: TOO_LARGE });
     } else {

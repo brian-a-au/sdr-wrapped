@@ -207,7 +207,7 @@ test("two grades with no snapshot show the glow-up and the summary", async ({ pa
   await expect(page.locator("#names-switch")).toBeHidden();
 });
 
-test("there are no cards for grades alone, for a mixed set, or after Start over", async ({ page }) => {
+test("there are no cards for one grade alone, for a mixed set, or after Start over", async ({ page }) => {
   await page.goto("./");
   await chooseFiles(page, [fixture("grader", "grade-2026-12.json")]);
   await expect(page.locator("#files .file")).toHaveCount(1);
@@ -217,6 +217,10 @@ test("there are no cards for grades alone, for a mixed set, or after Start over"
   await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
   await expect(page.locator("#card-list article")).toHaveCount(9);
 
+  // Files of the person's own, from two implementations.
+  await page.getByRole("button", { name: "Start over" }).click();
+  await chooseFiles(page, [fixture("cja", "cja-sdr-2026-12.json")]);
+  await expect(page.locator("#card-list article")).toHaveCount(7);
   await chooseFiles(page, [fixture("aa", "aa-snapshot-2026-01.json")]);
   await expect(page.locator("#problem")).toBeVisible();
   await expect(page.locator("#cards")).toBeHidden();
