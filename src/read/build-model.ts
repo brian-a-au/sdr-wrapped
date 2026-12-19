@@ -20,7 +20,7 @@ export function buildModel(readings: readonly FileReading[]): Loaded {
   if (ids.length > 1) {
     const named = ids.slice(0, MAX_IDS_NAMED).join(", ");
     const more = ids.length > MAX_IDS_NAMED ? ` and ${ids.length - MAX_IDS_NAMED} more` : "";
-    const message = `These files are from more than one implementation: ${named}${more}. Load the files of one data view or one report suite at a time.`;
+    const message = `These files are from more than one implementation: ${named}${more}. Load the files of one report suite or one data view at a time.`;
     return { ok: false, message, ids, files };
   }
 

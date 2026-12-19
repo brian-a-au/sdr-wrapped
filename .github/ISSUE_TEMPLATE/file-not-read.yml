@@ -11,8 +11,8 @@ body:
     attributes:
       label: Which tool wrote the file?
       options:
-        - cja_auto_sdr
         - aa_auto_sdr
+        - cja_auto_sdr
         - sdr-grader
     validations:
       required: true

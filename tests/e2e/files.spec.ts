@@ -86,7 +86,7 @@ test("a file the page cannot use gets a plain message", async ({ page }) => {
     [
       "other.json",
       "Not read",
-      "This is not a file this page knows. It reads cja_auto_sdr or aa_auto_sdr JSON output or snapshots, and sdr-grader JSON output.",
+      "This is not a file this page knows. It reads aa_auto_sdr or cja_auto_sdr JSON output or snapshots, and sdr-grader JSON output.",
     ],
     ["broken.json", "Not read", "This looks like an aa_auto_sdr snapshot, but components.segments is not a list."],
     ["empty.json", "Not read", "This file is empty."],
@@ -98,7 +98,7 @@ test("files from more than one implementation stop the page, with the IDs named"
   await chooseFiles(page, [fixture("cja", "cja-sdr-2026-01.json"), fixture("aa", "aa-snapshot-2026-01.json")]);
 
   await expect(page.getByRole("alert")).toHaveText(
-    `These files are from more than one implementation: ${cja.implementation.id}, ${aa.implementation.id}. Load the files of one data view or one report suite at a time.`,
+    `These files are from more than one implementation: ${cja.implementation.id}, ${aa.implementation.id}. Load the files of one report suite or one data view at a time.`,
   );
   await expect(page.locator("#chips")).toBeHidden();
   await expect(page.locator("#status")).toHaveText("These files cannot be used together.");

@@ -10,9 +10,9 @@ test("shows the heading, the drop zone, the privacy notes and the footer", async
 
   const dropZone = page.getByRole("region", { name: "Drop snapshot files here" });
   await expect(dropZone).toContainText(
-    "cja_auto_sdr or aa_auto_sdr JSON output or snapshots, and sdr-grader JSON. One file works. A folder of dated snapshots unlocks more cards.",
+    "aa_auto_sdr or cja_auto_sdr JSON output or snapshots, and sdr-grader JSON. One file works. A folder of dated snapshots unlocks more cards.",
   );
-  await expect(dropZone.getByRole("button")).toHaveText(["Choose files", "CJA", "AA"]);
+  await expect(dropZone.getByRole("button")).toHaveText(["Choose files", "AA", "CJA"]);
   const sample = dropZone.getByRole("group", { name: "Try with sample SDR data" });
   await expect(sample.locator("#sample-label")).toHaveText("Try with sample SDR data");
   await expect(sample.getByRole("button", { name: "Try with sample CJA SDR data" })).toHaveText("CJA");
@@ -26,7 +26,7 @@ test("shows the heading, the drop zone, the privacy notes and the footer", async
   ]);
 
   await expect(page.locator("#how")).toHaveText(
-    "Made from files that cja_auto_sdr, aa_auto_sdr and sdr-grader write. sdr-wrapped is a personal project and is not affiliated with Adobe. Adobe, Adobe Analytics and Customer Journey Analytics are trademarks of Adobe Inc.",
+    "Made from files that aa_auto_sdr, cja_auto_sdr and sdr-grader write. sdr-wrapped is a personal project and is not affiliated with Adobe. Adobe, Adobe Analytics and Customer Journey Analytics are trademarks of Adobe Inc.",
   );
   await expect(page.getByRole("navigation").getByRole("link")).toHaveText(["How it works", "Privacy", "GitHub"]);
   // The link goes to the repository, not to the owner's profile.
@@ -77,6 +77,16 @@ test("serves the font license files next to the fonts", async ({ page }) => {
     expect(response.ok(), file).toBe(true);
     expect(await response.text(), file).toContain("SIL OPEN FONT LICENSE Version 1.1");
   }
+});
+
+test("puts the AA sample before the CJA sample, on the page and for the keyboard", async ({ page, browserName }) => {
+  await page.goto("./");
+  const sample = page.getByRole("group", { name: "Try with sample SDR data" });
+  await expect(sample.getByRole("button")).toHaveText(["AA", "CJA"]);
+  await sample.getByRole("button", { name: "Try with sample AA SDR data" }).focus();
+  // Safari moves to a button with Option and Tab. Tab alone skips buttons there.
+  await page.keyboard.press(browserName === "webkit" ? "Alt+Tab" : "Tab");
+  await expect(sample.getByRole("button", { name: "Try with sample CJA SDR data" })).toBeFocused();
 });
 
 test("opens the file picker from the keyboard", async ({ page }) => {

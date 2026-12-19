@@ -4,6 +4,10 @@ All notable changes to sdr-wrapped are listed here. The project follows [semanti
 
 ## Unreleased
 
+### Changed
+
+- The page, its messages and the docs now name AA before CJA wherever they name both, as the page's first sentence does. Under "Try with sample SDR data", the "AA" button now comes before the "CJA" button.
+
 ### Fixed
 
 - A time with "UTC" or "GMT" and an offset after it, such as "2026-03-28 06:00:00 UTC+2", is now read with that offset. Before, it was read as UTC, which gave the wrong time, and a note said the zone was not known.
