@@ -176,6 +176,83 @@
       "label": "Chaotic Neutral"
     },
     "derivedFields": 24,
+    "functions": {
+      "families": [
+        "calculatedMetric",
+        "derivedField"
+      ],
+      "inUse": 14,
+      "top": [
+        {
+          "name": "Division",
+          "components": 96
+        },
+        {
+          "name": "Segment Filter",
+          "components": 71
+        },
+        {
+          "name": "Conditional (If)",
+          "components": 48
+        }
+      ]
+    },
+    "tags": {
+      "tagged": 218,
+      "top": [
+        {
+          "name": "kpi",
+          "components": 74
+        },
+        {
+          "name": "marketing",
+          "components": 52
+        },
+        {
+          "name": "web",
+          "components": 37
+        }
+      ]
+    },
+    "shared": {
+      "families": [
+        "segment",
+        "calculatedMetric"
+      ],
+      "shared": 143,
+      "top": {
+        "kind": "segment",
+        "name": "Returning members, all regions",
+        "count": 31
+      }
+    },
+    "approved": {
+      "families": [
+        "segment",
+        "calculatedMetric"
+      ],
+      "approved": 187,
+      "saying": 618
+    },
+    "busiestDay": {
+      "families": [
+        "segment",
+        "calculatedMetric"
+      ],
+      "date": "2026-10-14",
+      "name": "October 14",
+      "weekday": "Wednesday",
+      "count": 9
+    },
+    "favoriteWeekday": {
+      "weekday": "Tuesday",
+      "count": 104
+    },
+    "archetype": {
+      "label": "The architect",
+      "functionsInUse": 14,
+      "highestComplexityScore": 97
+    },
     "grades": {
       "files": 2,
       "rubric": {
@@ -408,6 +485,43 @@
       "stylesInUse": 4,
       "separatorsInUse": 3,
       "label": "Chaotic Neutral"
+    },
+    "functions": null,
+    "tags": {
+      "tagged": 149,
+      "top": [
+        {
+          "name": "core",
+          "components": 46
+        },
+        {
+          "name": "finance",
+          "components": 31
+        },
+        {
+          "name": "exec",
+          "components": 22
+        }
+      ]
+    },
+    "shared": null,
+    "approved": null,
+    "busiestDay": {
+      "families": [
+        "segment"
+      ],
+      "date": "2026-09-17",
+      "name": "September 17",
+      "weekday": "Thursday",
+      "count": 5
+    },
+    "favoriteWeekday": {
+      "weekday": "Friday",
+      "count": 31
+    },
+    "archetype": {
+      "label": "The collaborator",
+      "ownersWhoCreated": 5
     }
   }
 }

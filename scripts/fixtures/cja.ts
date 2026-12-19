@@ -3,8 +3,8 @@
  * output. The numbers are the ones on the mockup's cards.
  */
 import { NameMaker } from "./names.ts";
-import { makeRandom, sum } from "./random.ts";
-import { buildYear, DECEMBER, type Item, itemsAt, modifiedAt, type YearSpec } from "./year.ts";
+import { deal, makeRandom, sum } from "./random.ts";
+import { buildYear, check, DECEMBER, type Item, itemsAt, modifiedAt, plantedDays, topOf, type YearSpec } from "./year.ts";
 
 export const CJA_YEAR = 2026;
 export const CJA_DATA_VIEW = { id: "dv_sdrwrapped_sample_cja", name: "Sample CJA data view" };
@@ -20,6 +20,33 @@ const TOP_FUNCTIONS = ["Segment Filter", "Conditional (If)", "Division", "Rollin
 const TOP_METRIC_REFERENCES = 6;
 const NEWEST = ["Loyalty tier", "Return reason", "App version"];
 const DERIVED_FIELDS = 24;
+const SHARED_TOP = { family: "segment", name: "Returning members, all regions", sharedTo: 31 } as const;
+// The weekday is Tuesday. The busiest day, October 14, is a Wednesday.
+const DAYS = { busiest: "2026-10-14", busiestCount: 9, weekday: 2, weekdayCount: 104 };
+
+/**
+ * How many components in the December snapshot use each function. Calculated metrics use the
+ * first list, derived fields the second. Segments list no function. The most complex
+ * component's four functions are part of these counts.
+ */
+const METRIC_FUNCTIONS: ReadonlyArray<readonly [string, number]> = [
+  ["Division", 96],
+  ["Segment Filter", 71],
+  ["Conditional (If)", 48],
+  ["Multiplication", 33],
+  ["Addition", 27],
+  ["Subtraction", 21],
+  ["Rolling Window", 15],
+  ["Column Sum", 11],
+  ["Cumulative", 8],
+];
+const FIELD_FUNCTIONS: ReadonlyArray<readonly [string, number]> = [
+  ["Case When", 17],
+  ["Lookup", 12],
+  ["Concatenate", 9],
+  ["Regex Replace", 6],
+  ["URL Parse", 4],
+];
 
 const SPEC: YearSpec = {
   seed: 2026_01,
@@ -65,20 +92,30 @@ const SPEC: YearSpec = {
     oldest: OLDEST,
     oldestOtherModified: "2019-06-01T00:00:00Z",
     complexity: { top: TOP, highestOther: 89, untouchedScore: 97 },
+    shared: { count: 143, top: SHARED_TOP },
+    approved: 187,
   },
-  naming: { described: 389, tagged: 218, versionEndings: 12, styles: { spaces: 380, snake: 237, pascal: 190, kebab: 142 } },
+  naming: {
+    described: 389,
+    tagged: 218,
+    versionEndings: 12,
+    styles: { spaces: 380, snake: 237, pascal: 190, kebab: 142 },
+    tags: [
+      ["kpi", 74],
+      ["marketing", 52],
+      ["web", 37],
+      ["app", 29],
+      ["finance", 24],
+      ["core", 21],
+      ["product", 18],
+      ["exec", 14],
+      ["legacy", 11],
+      ["qa", 8],
+    ],
+  },
+  days: DAYS,
 };
 
-const FUNCTIONS = [
-  "Division",
-  "Multiplication",
-  "Addition",
-  "Subtraction",
-  "Segment Filter",
-  "Conditional (If)",
-  "Column Sum",
-  "Cumulative",
-];
 const MONTH_NAMES = [
   "January",
   "February",
@@ -128,23 +165,44 @@ export function cjaYear(): CjaYear {
 
   // Derived fields stay the same all year. Their scores are below the top score.
   const names = new NameMaker(random);
-  const derivedFields = Array.from({ length: DERIVED_FIELDS }, (_, index) => ({
+  const fields = Array.from({ length: DERIVED_FIELDS }, (_, index) => ({
     component_id: `variables/sample_derived_${String(index + 1).padStart(2, "0")}`,
     component_name: names.next("spaces"),
     complexity_score: random.int(100, 800) / 10,
   }));
+  const fieldFunctions = deal(random.shuffle(fields), FIELD_FUNCTIONS);
+  const derivedFields = fields.map((field) => ({ ...field, functions_used: fieldFunctions.get(field) ?? [] }));
 
   // What a calculated metric is made of stays the same all year. It uses metrics that are there all year.
+  // The metrics in the December snapshot get the functions of the spec, one or two each. The most
+  // complex one keeps its own four, and the others get one less of each of those.
+  const metrics = items.filter((item) => item.family === "calculatedMetric");
+  const top = metrics.find((item) => item.name === TOP.name);
+  if (!top || top.last !== DECEMBER) throw new Error("The most complex calculated metric is not in the December snapshot.");
+  const metricFunctions = deal(
+    random.shuffle(metrics.filter((item) => item.last === DECEMBER && item !== top)),
+    METRIC_FUNCTIONS.map(([name, count]) => [name, TOP_FUNCTIONS.includes(name) ? count - 1 : count] as const),
+  );
   const steadyMetrics = items.filter((item) => item.family === "metric" && item.first === 0 && item.last === DECEMBER).map(id);
   const formulas = new Map<Item, { functions_used: string[]; metric_references: string[] }>();
-  for (const item of items) {
-    if (item.family !== "calculatedMetric") continue;
-    const top = item.name === TOP.name;
+  for (const item of metrics) {
     formulas.set(item, {
-      functions_used: top ? TOP_FUNCTIONS : random.shuffle(FUNCTIONS).slice(0, random.int(1, 2)),
-      metric_references: random.shuffle(steadyMetrics).slice(0, top ? TOP_METRIC_REFERENCES : random.int(1, 2)),
+      functions_used:
+        item === top
+          ? TOP_FUNCTIONS
+          : (metricFunctions.get(item) ?? random.shuffle(METRIC_FUNCTIONS.map(([name]) => name)).slice(0, random.int(1, 2))),
+      metric_references: random.shuffle(steadyMetrics).slice(0, item === top ? TOP_METRIC_REFERENCES : random.int(1, 2)),
     });
   }
+  const functionLists = [
+    ...metrics.filter((item) => item.last === DECEMBER).map((item) => formulas.get(item)?.functions_used ?? []),
+    ...derivedFields.map((field) => field.functions_used),
+  ];
+  const functions = [...METRIC_FUNCTIONS, ...FIELD_FUNCTIONS];
+  for (const [name, count] of functions) {
+    check(`components that use ${name} in December`, functionLists.filter((list) => list.includes(name)).length, count);
+  }
+  check("functions in use in December", new Set(functionLists.flat()).size, functions.length);
 
   const plain = (item: Item) => ({
     id: id(item),
@@ -274,6 +332,33 @@ export function cjaYear(): CjaYear {
       label: "Chaotic Neutral",
     },
     derivedFields: DERIVED_FIELDS,
+    /** The functions in the December snapshot, by how many components use each. */
+    functions: {
+      families: ["calculatedMetric", "derivedField"],
+      inUse: functions.length,
+      top: topOf(functions),
+    },
+    /** The tags in the December snapshot, over dimensions, metrics, segments and calculated metrics. */
+    tags: { tagged: naming.tagged, top: topOf(naming.tags) },
+    /** Segments and calculated metrics in the December snapshot. */
+    shared: {
+      families: ["segment", "calculatedMetric"],
+      shared: dated.shared?.count,
+      top: { kind: SHARED_TOP.family, name: SHARED_TOP.name, count: SHARED_TOP.sharedTo },
+    },
+    /** Segments and calculated metrics in the December snapshot. Every one of them says yes or no. */
+    approved: { families: ["segment", "calculatedMetric"], approved: dated.approved, saying: builtInDecember },
+    ...plantedDays(DAYS, ["segment", "calculatedMetric"], MONTH_NAMES),
+    /**
+     * The first rule of the archetype table that the year meets: 8 or more functions in use, and
+     * a complexity score of 80 or more. The highest score in December is on a component nobody
+     * touched this year. The most complex card's own score, 94, is above 80 as well.
+     */
+    archetype: {
+      label: "The architect",
+      functionsInUse: functions.length,
+      highestComplexityScore: dated.complexity?.untouchedScore,
+    },
   };
   return { files, expected, componentsByMonth };
 }

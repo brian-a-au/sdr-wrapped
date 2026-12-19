@@ -138,6 +138,70 @@ function checkNaming(model: Model, naming: Expected) {
   expect(styles).toEqual(naming.styles);
 }
 
+interface Ranked {
+  name: string;
+  components: number;
+}
+
+/** Each name with how many components carry it, the most first, level ones by name. */
+function ranked(lists: ReadonlyArray<readonly string[]>): Ranked[] {
+  const counts = new Map<string, number>();
+  for (const list of lists) for (const name of new Set(list)) counts.set(name, (counts.get(name) ?? 0) + 1);
+  return [...counts]
+    .map(([name, components]) => ({ name, components }))
+    .toSorted((a, b) => b.components - a.components || a.name.localeCompare(b.name));
+}
+
+/** The first three lead, each alone, and the first leads the second by a clear margin. */
+function expectClearLead(all: Ranked[], top: Ranked[]) {
+  expect(all.slice(0, 3)).toEqual(top);
+  const [first, second, third, fourth] = all.map((entry) => entry.components);
+  expect(first).toBeGreaterThanOrEqual(1.2 * second!);
+  expect(second).toBeGreaterThan(third!);
+  expect(third).toBeGreaterThan(fourth ?? 0);
+}
+
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/** The day with the most creates and edits, and the weekday with the most, both in UTC. Each must lead alone. */
+function checkDays(model: Model, families: ReadonlyArray<"segments" | "calculatedMetrics">, counts: Expected) {
+  const year = String(model.year);
+  const all = everyDated(model, families);
+  const times = [
+    ...all.flatMap(({ component }) => (component.created?.startsWith(year) ? [component.created] : [])),
+    ...all
+      .filter(({ component }) => !component.created?.startsWith(year))
+      .flatMap(({ modified }) => [...modified].filter((time) => time.startsWith(year))),
+  ];
+  const byDay = new Map<string, number>();
+  const byWeekday = Array.from({ length: 7 }, () => 0);
+  for (const time of times) {
+    byDay.set(time.slice(0, 10), (byDay.get(time.slice(0, 10)) ?? 0) + 1);
+    byWeekday[new Date(time).getUTCDay()]! += 1;
+  }
+  const days = [...byDay].toSorted((a, b) => b[1] - a[1]);
+  const [date, count] = days[0]!;
+  expect(days[1]![1]).toBeLessThan(count);
+  expect({ date, count }).toEqual({ date: counts.busiestDay.date, count: counts.busiestDay.count });
+  expect(`${MONTHS[Number(date.slice(5, 7)) - 1]} ${Number(date.slice(8, 10))}`).toBe(counts.busiestDay.name);
+  expect(WEEKDAYS[new Date(date).getUTCDay()]).toBe(counts.busiestDay.weekday);
+  // The busiest day lies in the busiest month.
+  expect(Number(date.slice(5, 7))).toBe(counts.busiestMonth.month);
+
+  const top = Math.max(...byWeekday);
+  expect(byWeekday.filter((n) => n === top)).toHaveLength(1);
+  expect({ weekday: WEEKDAYS[byWeekday.indexOf(top)], count: top }).toEqual(counts.favoriteWeekday);
+}
+
+/** The tags of the December snapshot, over dimensions, metrics, segments and calculated metrics. */
+function checkTags(model: Model, tags: Expected) {
+  const { december } = edge(model);
+  const all: Component[] = [...december.dimensions, ...december.metrics, ...december.segments, ...december.calculatedMetrics];
+  expect(all.filter((component) => component.tags.length > 0)).toHaveLength(tags.tagged);
+  expectClearLead(ranked(all.map((component) => component.tags)), tags.top);
+}
+
 describe("the fixture files", () => {
   it("are the files the fixture script writes, byte for byte", () => {
     const written = makeFixtures();
@@ -251,6 +315,68 @@ describe("the CJA year", () => {
     // Each grade is for a snapshot in the set.
     expect(expected.cja.snapshotTimes).toEqual(expect.arrayContaining([first?.generatedAt, last?.generatedAt]));
   });
+
+  it("has the planted functions in the December snapshot", () => {
+    const { december } = edge(model);
+    const families = [
+      ["segment", december.segments],
+      ["calculatedMetric", december.calculatedMetrics],
+      ["derivedField", december.derivedFields],
+    ] as const;
+    const lists = families.flatMap(([, components]) => components.map((component) => component.functionsUsed));
+    const counted = families.filter(([, components]) => components.some((component) => component.functionsUsed.length > 0));
+    expect(counted.map(([family]) => family)).toEqual(expected.cja.functions.families);
+    const all = ranked(lists);
+    expectClearLead(all, expected.cja.functions.top);
+    expect(all).toHaveLength(expected.cja.functions.inUse);
+    // The most complex card shows the functions of its component. They stay as planted.
+    expect(december.calculatedMetrics.find((metric) => metric.name === expected.cja.mostComplex.name)?.functionsUsed).toEqual(
+      expected.cja.mostComplex.functions,
+    );
+  });
+
+  it("has the planted tags in the December snapshot", () => {
+    checkTags(model, expected.cja.tags);
+  });
+
+  it("has the planted most shared component, shared with more than any other", () => {
+    const all = dated(edge(model).december, both);
+    const shared = all.filter((component) => (component.sharedTo ?? 0) >= 1);
+    expect(shared).toHaveLength(expected.cja.shared.shared);
+    const sorted = shared.toSorted((a, b) => (b.sharedTo ?? 0) - (a.sharedTo ?? 0));
+    expect(sorted[0]).toMatchObject({ name: expected.cja.shared.top.name, sharedTo: expected.cja.shared.top.count });
+    expect(sorted[1]?.sharedTo).toBeLessThan(expected.cja.shared.top.count);
+    const family = edge(model).december.segments.includes(sorted[0]!) ? "segment" : "calculatedMetric";
+    expect(family).toBe(expected.cja.shared.top.kind);
+    expect(expected.cja.shared.families).toEqual(["segment", "calculatedMetric"]);
+  });
+
+  it("has the planted count of approved segments and calculated metrics", () => {
+    const all = dated(edge(model).december, both);
+    const saying = all.filter((component) => component.approved !== null);
+    expect(saying).toHaveLength(expected.cja.approved.saying);
+    expect(all.filter((component) => component.approved === true)).toHaveLength(expected.cja.approved.approved);
+    expect(expected.cja.approved.approved).toBeGreaterThan(0);
+    expect(expected.cja.approved.approved).toBeLessThan(expected.cja.approved.saying);
+    expect(expected.cja.approved.families).toEqual(["segment", "calculatedMetric"]);
+  });
+
+  it("has the planted busiest day and favorite weekday", () => {
+    checkDays(model, both, { ...expected.cja, busiestMonth: expected.cja.built.busiestMonth });
+    expect(expected.cja.busiestDay.families).toEqual(["segment", "calculatedMetric"]);
+  });
+
+  it("has the numbers the architect label reads, away from the thresholds", () => {
+    const { december } = edge(model);
+    const scores = [...dated(december, both), ...december.derivedFields].map((component) => component.complexityScore ?? 0);
+    expect(expected.cja.archetype).toEqual({
+      label: "The architect",
+      functionsInUse: expected.cja.functions.inUse,
+      highestComplexityScore: Math.max(...scores),
+    });
+    expect(expected.cja.archetype.functionsInUse).toBeGreaterThan(8);
+    expect(expected.cja.archetype.highestComplexityScore).toBeGreaterThan(80);
+  });
 });
 
 describe("the AA year", () => {
@@ -290,5 +416,26 @@ describe("the AA year", () => {
     checkOldest(model, segments, expected.aa.oldest);
     checkFields(model, expected.aa.fields);
     checkNaming(model, expected.aa.naming);
+  });
+  it("has the planted tags in the December snapshot", () => {
+    checkTags(model, expected.aa.tags);
+  });
+
+  it("gives no functions, sharing or approval, as aa_auto_sdr files do not", () => {
+    const { december } = edge(model);
+    const all = dated(december, ["segments", "calculatedMetrics"]);
+    expect(all.every((component) => component.functionsUsed.length === 0)).toBe(true);
+    expect(all.every((component) => component.sharedTo === null && component.approved === null)).toBe(true);
+    expect(expected.aa).toMatchObject({ functions: null, shared: null, approved: null });
+  });
+
+  it("has the planted busiest day and favorite weekday of segments", () => {
+    checkDays(model, segments, { ...expected.aa, busiestMonth: expected.aa.segments.busiestMonth });
+    expect(expected.aa.busiestDay.families).toEqual(["segment"]);
+  });
+
+  it("has the numbers the collaborator label reads, with a label other than the CJA year's", () => {
+    expect(expected.aa.archetype).toEqual({ label: "The collaborator", ownersWhoCreated: expected.aa.builders.length });
+    expect(expected.aa.archetype.label).not.toBe(expected.cja.archetype.label);
   });
 });

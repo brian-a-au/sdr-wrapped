@@ -50,3 +50,18 @@ export function repeated<T>(counts: ReadonlyArray<readonly [T, number]>): T[] {
 export function sum(numbers: readonly number[]): number {
   return numbers.reduce((total, n) => total + n, 0);
 }
+
+/**
+ * Gives each label to as many items as its count says, going round the items in turn. A label
+ * goes to an item once at most, so its count is the number of items that carry it.
+ */
+export function deal<T>(items: readonly T[], counts: ReadonlyArray<readonly [string, number]>): Map<T, string[]> {
+  const tooMany = counts.find(([, count]) => count > items.length);
+  if (tooMany) throw new Error(`There are too few items to deal ${tooMany[0]} to ${tooMany[1]} of them.`);
+  const dealt = new Map<T, string[]>(items.map((item) => [item, []]));
+  repeated(counts).forEach((label, index) => {
+    const item = items[index % items.length];
+    if (item !== undefined) dealt.get(item)?.push(label);
+  });
+  return dealt;
+}
