@@ -4,6 +4,10 @@ All notable changes to sdr-wrapped are listed here. The project follows [semanti
 
 ## Unreleased
 
+### Fixed
+
+- A cja_auto_sdr file made on Windows, with a long time zone name such as "Pacific Daylight Time", is no longer refused. Its time is read as UTC, and a note names the zone.
+
 ## 0.1.0 (2026-12-18)
 
 ### Added

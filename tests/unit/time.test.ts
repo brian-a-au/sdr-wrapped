@@ -30,6 +30,22 @@ describe("parseTimestamp", () => {
     expect(parsed?.zoneGuessed).toBe("CST");
   });
 
+  it("reads a time with a long zone name, as Windows writes it, as UTC, and keeps the name as written", () => {
+    for (const zone of ["Pacific Daylight Time", "W. Europe Standard Time", "Mitteleuropäische Zeit"]) {
+      const parsed = parseTimestamp(`2026-03-28 06:00:00 ${zone}`);
+      expect(parsed?.iso, zone).toBe("2026-03-28T06:00:00.000Z");
+      expect(parsed?.zoneGuessed, zone).toBe(zone);
+    }
+  });
+
+  it("gives null for a zone name that is too long or holds other characters", () => {
+    const longest = `A${"b".repeat(63)}`;
+    expect(parseTimestamp(`2026-03-28 06:00:00 ${longest}`)?.zoneGuessed).toBe(longest);
+    expect(parseTimestamp(`2026-03-28 06:00:00 ${longest}c`)).toBeNull();
+    expect(parseTimestamp("2026-03-28 06:00:00 7 Pacific Time")).toBeNull();
+    expect(parseTimestamp("2026-03-28 06:00:00 Pacific <b>Time")).toBeNull();
+  });
+
   it("gives null for text that is not a time", () => {
     for (const bad of [
       "",

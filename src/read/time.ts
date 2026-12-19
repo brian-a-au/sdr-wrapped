@@ -5,8 +5,11 @@
  * numeric offset, or no zone (read as UTC), and a date alone. cja_auto_sdr writes its time as
  * local time with a zone name after it, e.g., "2026-03-28 06:00:00 PDT", so a short list of zone
  * names is read too. It is the list sdr-grader uses. Names that mean more than one zone, such as
- * CST and IST, are left out.
+ * CST and IST, are left out. On Windows the name is long, e.g., "Pacific Daylight Time", and can
+ * be in the language of the computer. A name the page does not know is read as UTC.
  */
+
+import { MAX_ZONE } from "./limits.ts";
 
 const ZONE_HOURS: Readonly<Record<string, number>> = {
   UTC: 0,
@@ -27,7 +30,12 @@ const ZONE_HOURS: Readonly<Record<string, number>> = {
 const FIRST_YEAR = 1990;
 const LAST_YEAR = 2100;
 
-const TIME = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:[.,](\d{1,9}))?)?)?\s*(Z|[+-]\d{2}(?::?\d{2})?|[A-Za-z]{2,5})?$/;
+/** A zone name starts with a letter, then holds letters of any language, digits, spaces and a few marks. */
+const TIME =
+  /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:[.,](\d{1,9}))?)?)?\s*(Z|[+-]\d{2}(?::?\d{2})?|\p{L}[\p{L}\p{N} .,'()+_/:-]*)?$/u;
+
+/** A short zone name, e.g., "PDT", is looked up in ZONE_HOURS. */
+const SHORT_ZONE = /^[A-Za-z]{2,5}$/;
 
 export interface ParsedTime {
   /** The time in UTC, e.g., "2026-03-28T13:00:00.000Z". */
@@ -66,10 +74,13 @@ export function parseTimestamp(text: string): ParsedTime | null {
     const offset = offsetMinutes(zone);
     if (offset === null) return null;
     minutesAhead = offset;
-  } else if (zone && zone.toUpperCase() !== "Z") {
+  } else if (zone && SHORT_ZONE.test(zone)) {
     const hours = ZONE_HOURS[zone.toUpperCase()];
     if (hours === undefined) zoneGuessed = zone.toUpperCase();
     else minutesAhead = hours * 60;
+  } else if (zone && zone !== "Z") {
+    if (zone.length > MAX_ZONE) return null;
+    zoneGuessed = zone;
   }
   return { iso: new Date(local - minutesAhead * 60_000).toISOString(), zoneGuessed };
 }

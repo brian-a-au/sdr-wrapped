@@ -164,6 +164,14 @@ describe("cja_auto_sdr JSON output", () => {
     expect(notes).toEqual(['The time zone "CST" is not one this page knows, so the snapshot time was read as UTC.']);
   });
 
+  it("reads a time with a long zone name, as Windows writes it, and says so in the zone note", () => {
+    const data = cjaOutput();
+    (data.metadata as Json)["Generated Date & timestamp and timezone"] = "2026-03-28 06:00:00 Pacific Daylight Time";
+    const { snapshot, notes } = readSnapshot(data);
+    expect(snapshot.takenAt).toBe("2026-03-28T06:00:00.000Z");
+    expect(notes).toEqual(['The time zone "Pacific Daylight Time" is not one this page knows, so the snapshot time was read as UTC.']);
+  });
+
   it("keeps a date it cannot read as no date, and counts it in a note", () => {
     const data = cjaOutput();
     firstRecord(data, "segments", "segments").created = "last spring";
