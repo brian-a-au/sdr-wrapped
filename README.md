@@ -1,8 +1,12 @@
 # sdr-wrapped
 
-[![CI](https://github.com/brian-a-au/sdr-wrapped/actions/workflows/ci.yml/badge.svg)](https://github.com/brian-a-au/sdr-wrapped/actions/workflows/ci.yml)
+[![Version](https://img.shields.io/github/v/tag/brian-a-au/sdr-wrapped)](https://github.com/brian-a-au/sdr-wrapped/blob/main/CHANGELOG.md)
+[![Tests](https://github.com/brian-a-au/sdr-wrapped/actions/workflows/ci.yml/badge.svg)](https://github.com/brian-a-au/sdr-wrapped/actions/workflows/ci.yml)
 [![Pages](https://github.com/brian-a-au/sdr-wrapped/actions/workflows/pages.yml/badge.svg)](https://github.com/brian-a-au/sdr-wrapped/actions/workflows/pages.yml)
-[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![Node.js 26+](https://img.shields.io/badge/node-26%2B-blue.svg)](https://nodejs.org/)
+[![Oxlint](https://img.shields.io/badge/lint-oxlint-blue.svg)](https://oxc.rs/docs/guide/usage/linter)
+[![Vite](https://img.shields.io/badge/build-vite-blue.svg)](https://vite.dev/)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://github.com/brian-a-au/sdr-wrapped/blob/main/LICENSE)
 
 sdr-wrapped makes shareable "year in review" cards from the SDR snapshots you save for Adobe Analytics (AA) or Customer Journey Analytics (CJA). Your files are read in your browser tab and are never uploaded.
 
