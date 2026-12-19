@@ -180,8 +180,7 @@ test("the cards still come when the font requests are held and never answered", 
   await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
   await expect(page.locator("#card-list article svg")).toHaveCount(9, { timeout: 20_000 });
   await expect(page.locator("#status")).toHaveText(/^Done\./);
-  // A held request fails nothing, so no error is taken off the list. Let go of the requests before the page closes.
-  await page.unrouteAll({ behavior: "ignoreErrors" });
+  // A held request fails nothing, so no error is taken off the list.
 });
 
 test("the images are drawn with the page's own fonts", async ({ page }) => {

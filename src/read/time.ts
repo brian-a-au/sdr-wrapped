@@ -78,7 +78,7 @@ export function parseTimestamp(text: string): ParsedTime | null {
     const hours = ZONE_HOURS[zone.toUpperCase()];
     if (hours === undefined) zoneGuessed = zone.toUpperCase();
     else minutesAhead = hours * 60;
-  } else if (zone && zone !== "Z") {
+  } else if (zone && zone.toUpperCase() !== "Z") {
     // A long name is taken only after a time, so that a date with other words after it is not read.
     if (match[4] === undefined || zone.length > MAX_ZONE) return null;
     zoneGuessed = zone;

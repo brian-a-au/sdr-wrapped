@@ -9,6 +9,10 @@ describe("parseTimestamp", () => {
     expect(parseTimestamp("2026-03-28T13:00:00+0000")?.iso).toBe("2026-03-28T13:00:00.000Z");
   });
 
+  it("reads a lowercase z as UTC, with no note about the zone", () => {
+    expect(parseTimestamp("2026-03-28T06:00:00z")).toEqual({ iso: "2026-03-28T06:00:00.000Z", zoneGuessed: null });
+  });
+
   it("reads a time with no zone, and a date alone, as UTC", () => {
     expect(parseTimestamp("2026-03-28 13:00")?.iso).toBe("2026-03-28T13:00:00.000Z");
     expect(parseTimestamp("2026-03-28T13:00:05")?.iso).toBe("2026-03-28T13:00:05.000Z");
