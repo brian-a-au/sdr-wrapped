@@ -426,8 +426,9 @@ describe("scenes with words that are hard to fit", () => {
     .repeat(3)
     .trim();
   const footnote = "Segments and calculated metrics, by created and modified dates.";
-  // As long as the longest zone the browser lists, "America/Argentina/Rio_Gallegos".
+  // "America/Argentina/Rio_Gallegos" is the longest zone the browser lists. This made-up one is longer on purpose.
   const days = " Days in America/Argentina/ComodRivadavia.";
+  const daysOrAsWritten = " Days in America/Argentina/ComodRivadavia, or as the file writes them.";
   const oldest = `Oldest segment or calculated metric nobody changed this year.${days}`;
   const hard: Array<CardWords | SummaryWords> = [
     {
@@ -704,6 +705,29 @@ describe("scenes with words that are hard to fit", () => {
       weekdayLead: "Your favorite weekday",
       weekdays: { big: "Fridays", label: "2 creates and edits" },
       footnote: `Segments, by modified dates. The files give no created dates.${days}`,
+    },
+    {
+      key: "busiest-day",
+      name: "Busiest day",
+      lead: "Your busiest day was",
+      day: "September 30",
+      detail: "A Wednesday, with 1,234,567 segments and calculated metrics created or edited.",
+      weekdayLead: "Your favorite weekday",
+      weekdays: { big: "Wednesdays", label: "1,234,567 segments and calculated metrics created or edited" },
+      // The longest footnote of the busiest day: both families, no created dates, and the longer sentence.
+      footnote: `Segments and calculated metrics, by modified dates. The files give no created dates.${daysOrAsWritten}`,
+    },
+    {
+      key: "glow-up",
+      name: "Glow-up",
+      title: "The glow-up",
+      before: "WWWWWWWW",
+      after: "WWWWWWWW",
+      detail: "100% on September 13, 100% on September 28.",
+      categories: [{ name: "Naming consistency", before: 0.5, after: 0.9, delta: "+40", top: true, line: "" }],
+      legend: "White mark: September 13. Bar: September 28. 1,234 findings stopped firing.",
+      // The longest footnote of the glow-up: a pack name of 24 letters and a version of 16, as the words cut them.
+      footnote: `By sdr-grader's rubric, pack ${"W".repeat(24)} ${"W".repeat(16)}. A review aid, not a certificate.${daysOrAsWritten}`,
     },
     {
       key: "archetype",

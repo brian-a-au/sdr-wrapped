@@ -289,9 +289,12 @@ function dayOf(date: LocalDate): string {
   return `${MONTHS[date.month - 1] ?? ""} ${date.day}`;
 }
 
-/** The last sentence of the footnote of a card whose words show a day, e.g., "Days in UTC." */
-function daysIn(zone: string): string {
-  return ` Days in ${zone}.`;
+/**
+ * The last sentence of the footnote of a card whose words show a day, e.g., "Days in UTC.". When a
+ * day behind the card is as the file writes it, no zone moved that day, and the sentence says so.
+ */
+function daysIn(zone: string, asWritten: boolean): string {
+  return asWritten ? ` Days in ${zone}, or as the file writes them.` : ` Days in ${zone}.`;
 }
 
 /** How a card names two times of one year. */
@@ -405,7 +408,7 @@ function busiestDayWords(card: BusiestDayCard, zone: string): BusiestDayWords {
     weekdayLead: "Your favorite weekday",
     weekdays: { big: `${favorite.weekday}s`, label: changes(favorite.count, card.createdKnown, card.counted) },
     // A day is taken in the zone, and the footnote names it. No time of day is shown: its zone is often a guess.
-    footnote: `${byDates(card.counted, card.createdKnown)}${daysIn(zone)}`,
+    footnote: `${byDates(card.counted, card.createdKnown)}${daysIn(zone, card.asWritten)}`,
   };
 }
 
@@ -447,7 +450,7 @@ function vintageWords(card: VintageCard, zone: string, options: TextOptions): Vi
     component: hidden("vintage", options) ? null : card.name,
     year: String(date.year),
     detail: `${since}${years}`,
-    footnote: `Oldest ${families(card.counted, 1)} nobody changed this year.${daysIn(zone)}`,
+    footnote: `Oldest ${families(card.counted, 1)} nobody changed this year.${daysIn(zone, card.asWritten)}`,
   };
 }
 
@@ -643,7 +646,7 @@ function familyGrewWords(card: FamilyGrewCard, zone: string, options: TextOption
     after: { big: number(card.last.count), label: times.inLast },
     added: { big: signed(card.added), label: names.length === 0 ? "added during the year" : `added, newest: ${names.join(", ")}` },
     removed: { big: card.removed === 0 ? "0" : signed(-card.removed), label: "removed during the year" },
-    footnote: `Compared by component ID across ${number(card.snapshots)} snapshots.${times.by === "month" ? "" : daysIn(zone)}`,
+    footnote: `Compared by component ID across ${number(card.snapshots)} snapshots.${times.by === "month" ? "" : daysIn(zone, card.asWritten)}`,
   };
 }
 
@@ -685,7 +688,7 @@ function glowUpWords(card: GlowUpCard, zone: string): GlowUpWords {
     })),
     legend: [...bars, ...stopped].join(" "),
     // The glow-up never uses `range`, so it shows a day only when the two grades are on two days of one month.
-    footnote: `By sdr-grader's rubric, pack ${pack}${version}. A review aid, not a certificate.${times.by === "day" ? daysIn(zone) : ""}`,
+    footnote: `By sdr-grader's rubric, pack ${pack}${version}. A review aid, not a certificate.${times.by === "day" ? daysIn(zone, card.asWritten) : ""}`,
   };
 }
 

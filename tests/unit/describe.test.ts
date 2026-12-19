@@ -52,10 +52,17 @@ function model(files: string[]): Model {
 }
 
 describe("formatDay", () => {
-  it("writes the day in UTC", () => {
-    expect(formatDay("2026-01-28T14:00:00.000Z")).toBe("Jan 28, 2026");
-    expect(formatDay("2026-12-31T23:59:59.000Z")).toBe("Dec 31, 2026");
-    expect(formatDay("2026-03-01T00:00:00.000Z")).toBe("Mar 1, 2026");
+  it("writes the day in the zone", () => {
+    expect(formatDay("2026-01-28T14:00:00.000Z", "UTC")).toBe("Jan 28, 2026");
+    expect(formatDay("2026-12-31T23:59:59.000Z", "UTC")).toBe("Dec 31, 2026");
+    expect(formatDay("2026-03-01T00:00:00.000Z", "UTC")).toBe("Mar 1, 2026");
+    // 20:00 in UTC is 05:00 the next day in Tokyo.
+    expect(formatDay("2026-12-31T20:00:00.000Z", "Asia/Tokyo")).toBe("Jan 1, 2027");
+  });
+
+  it("writes a time the file gives no zone for as written, in every zone", () => {
+    for (const zone of ["UTC", "Asia/Tokyo", "America/Los_Angeles"])
+      expect(formatDay("2026-12-31T20:00:00.000", zone), zone).toBe("Dec 31, 2026");
   });
 });
 
@@ -96,6 +103,17 @@ describe("chipsFor", () => {
 
   it("leaves out the snapshot chip for grades alone", () => {
     expect(chipsFor(model([gradeAt("2026-03-28T06:00:00Z")]))).toEqual(["Test data view", "1 grade, pack 2.0"]);
+  });
+
+  it("names the months of the snapshots in the zone, and a time with no zone as written", () => {
+    // 20:00 on March 31 in UTC is April 1 in Tokyo.
+    const files = [cjaAt("2026-01-28 06:00:00 UTC"), cjaAt("2026-03-31 20:00:00 UTC")];
+    expect(chipsFor(model(files), "UTC")[1]).toBe("2 snapshots, Jan to Mar");
+    expect(chipsFor(model(files), "Asia/Tokyo")[1]).toBe("2 snapshots, Jan to Apr");
+    const written = [cjaAt("2026-01-28 06:00:00"), cjaAt("2026-03-31 20:00:00")];
+    expect(chipsFor(model(written), "Asia/Tokyo")[1]).toBe("2 snapshots, Jan to Mar");
+    // 20:00 on December 31 in UTC is in the next year in Tokyo.
+    expect(chipsFor(model([cjaAt("2026-12-31 20:00:00 UTC")]), "Asia/Tokyo")[1]).toBe("1 snapshot, Jan 2027");
   });
 
   it("says when the grades are from more than one rubric, or name none", () => {
@@ -164,6 +182,25 @@ describe("fileRows", () => {
         ["with-zone.json", withZone],
       ]),
     ).toEqual(["no-zone.json", "with-zone.json"]);
+  });
+
+  it("writes each day in the zone, and a time with no zone as written", () => {
+    const files = load([
+      ["moment.json", cjaAt("2026-01-28 20:00:00 UTC")],
+      ["grade.json", gradeAt("2026-01-28T20:00:00Z")],
+    ]).files;
+    expect(
+      fileRows(files, "UTC")
+        .map((row) => row.detail.slice(0, row.detail.indexOf(".")))
+        .toSorted(),
+    ).toEqual(["Data view snapshot, Jan 28, 2026", "Grade, Jan 28, 2026"]);
+    expect(
+      fileRows(files, "Asia/Tokyo")
+        .map((row) => row.detail.slice(0, row.detail.indexOf(".")))
+        .toSorted(),
+    ).toEqual(["Data view snapshot, Jan 29, 2026", "Grade, Jan 29, 2026"]);
+    const written = fileRows(load([["written.json", cjaAt("2026-01-28 20:00:00")]]).files, "Asia/Tokyo");
+    expect(written[0]?.detail).toMatch(/^Data view snapshot, Jan 28, 2026\./);
   });
 
   it("describes a report suite snapshot, with no derived fields", () => {

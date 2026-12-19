@@ -6,21 +6,21 @@ import { SIZE } from "../render/scene.ts";
 import type { FileReading, Grade, Model, Snapshot } from "../read/model.ts";
 import { type CardWords, linesOf, type SummaryWords } from "../cards/text.ts";
 import { digitsOf } from "../read/time.ts";
-import { localDate } from "../read/zone.ts";
+import { type LocalDate, localDate } from "../read/zone.ts";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-function monthOf(iso: string): string {
-  return MONTHS[Number(iso.slice(5, 7)) - 1] ?? "";
+function monthOf(date: LocalDate): string {
+  return MONTHS[date.month - 1] ?? "";
 }
 
-function yearOf(iso: string): string {
-  return iso.slice(0, 4);
-}
-
-/** A day, e.g., "Jan 28, 2026", from the digits of a model time: in UTC for a moment, and as written for a time with no zone. */
-export function formatDay(iso: string): string {
-  return `${monthOf(iso)} ${Number(iso.slice(8, 10))}, ${yearOf(iso)}`;
+/**
+ * A day, e.g., "Jan 28, 2026", in the zone the cards use, so a file's day in the list agrees
+ * with its cards. A time the file gives no zone for is as written.
+ */
+export function formatDay(time: string, zone: string): string {
+  const date = localDate(time, zone);
+  return `${monthOf(date)} ${date.day}, ${date.year}`;
 }
 
 /** A count with its word, e.g., "1 metric" or "1,204 metrics". */
@@ -28,13 +28,14 @@ function count(n: number, one: string, many = `${one}s`): string {
   return `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 }
 
-function snapshotChip(snapshots: readonly Snapshot[]): string | null {
-  const first = snapshots[0]?.takenAt;
-  const last = snapshots.at(-1)?.takenAt;
-  if (first === undefined || last === undefined) return null;
+function snapshotChip(snapshots: readonly Snapshot[], zone: string): string | null {
+  const firstTime = snapshots[0]?.takenAt;
+  const lastTime = snapshots.at(-1)?.takenAt;
+  if (firstTime === undefined || lastTime === undefined) return null;
+  const [first, last] = [localDate(firstTime, zone), localDate(lastTime, zone)];
   const start = `${count(snapshots.length, "snapshot")}, `;
-  if (yearOf(first) !== yearOf(last)) return `${start}${monthOf(first)} ${yearOf(first)} to ${monthOf(last)} ${yearOf(last)}`;
-  if (monthOf(first) === monthOf(last)) return `${start}${monthOf(first)} ${yearOf(first)}`;
+  if (first.year !== last.year) return `${start}${monthOf(first)} ${first.year} to ${monthOf(last)} ${last.year}`;
+  if (first.month === last.month) return `${start}${monthOf(first)} ${first.year}`;
   return `${start}${monthOf(first)} to ${monthOf(last)}`;
 }
 
@@ -51,9 +52,9 @@ function gradeChip(grades: readonly Grade[]): string | null {
   return first.rubricVersion === null ? start : `${start}, pack ${first.rubricVersion}`;
 }
 
-/** The short labels after "Loaded:". */
-export function chipsFor(model: Model): string[] {
-  return [model.implementation.name, snapshotChip(model.snapshots), gradeChip(model.grades)].filter((chip) => chip !== null);
+/** The short labels after "Loaded:". The months are in the zone the cards use. */
+export function chipsFor(model: Model, zone = "UTC"): string[] {
+  return [model.implementation.name, snapshotChip(model.snapshots, zone), gradeChip(model.grades)].filter((chip) => chip !== null);
 }
 
 export interface FileRow {
@@ -64,7 +65,7 @@ export interface FileRow {
   notes: string[];
 }
 
-function describeSnapshot(snapshot: Snapshot): string {
+function describeSnapshot(snapshot: Snapshot, zone: string): string {
   const parts = [
     count(snapshot.dimensions.length, "dimension"),
     count(snapshot.metrics.length, "metric"),
@@ -74,12 +75,12 @@ function describeSnapshot(snapshot: Snapshot): string {
   // Only CJA has derived fields.
   if (snapshot.platform === "cja") parts.push(count(snapshot.derivedFields.length, "derived field"));
   const what = snapshot.platform === "cja" ? "Data view snapshot" : "Report suite snapshot";
-  return `${what}, ${formatDay(snapshot.takenAt)}. ${parts.join(", ")}.`;
+  return `${what}, ${formatDay(snapshot.takenAt, zone)}. ${parts.join(", ")}.`;
 }
 
-function describeGrade(grade: Grade): string {
+function describeGrade(grade: Grade, zone: string): string {
   const pack = grade.rubricVersion === null ? "" : `, pack ${grade.rubricVersion}`;
-  return `Grade, ${formatDay(grade.generatedAt)}. ${grade.grade}, ${grade.overallPct}%${pack}.`;
+  return `Grade, ${formatDay(grade.generatedAt, zone)}. ${grade.grade}, ${grade.overallPct}%${pack}.`;
 }
 
 function timeOf(file: FileReading): string {
@@ -89,12 +90,12 @@ function timeOf(file: FileReading): string {
 
 const ORDER = { read: 0, skipped: 1, bad: 2 } as const;
 
-/** One row for each file: the files that were read first, in order of time, then the rest. */
-export function fileRows(files: readonly FileReading[]): FileRow[] {
+/** One row for each file: the files that were read first, in order of time, then the rest. Each day is in the zone the cards use. */
+export function fileRows(files: readonly FileReading[], zone = "UTC"): FileRow[] {
   const sorted = files.toSorted((a, b) => ORDER[a.status] - ORDER[b.status] || timeOf(a).localeCompare(timeOf(b)));
   return sorted.map((file): FileRow => {
     if (file.status === "read") {
-      const detail = file.item.kind === "snapshot" ? describeSnapshot(file.item) : describeGrade(file.item);
+      const detail = file.item.kind === "snapshot" ? describeSnapshot(file.item, zone) : describeGrade(file.item, zone);
       return { name: file.name, status: "read", label: "Read", detail, notes: file.notes };
     }
     return {

@@ -229,6 +229,7 @@ describe("the words of the history cards", () => {
     counted: ["metric"],
     first: { takenAt: "2026-03-03T10:00:00.000Z", count: 1200 },
     last: { takenAt: "2026-03-28T10:00:00.000Z", count: 1190 },
+    asWritten: false,
     added: 0,
     removed: 10,
     newest: [],
@@ -295,6 +296,7 @@ describe("the words of the history cards", () => {
     const glow: GlowUpCard = {
       first: { generatedAt: "2026-05-02T10:00:00.000Z", grade: "D", percent: 50 },
       last: { generatedAt: "2026-05-30T10:00:00.000Z", grade: "C", percent: 60 },
+      asWritten: false,
       categories: [
         { name: "Fell", before: 70, after: 65, top: false },
         { name: "Stayed", before: 70, after: 70, top: false },
@@ -517,6 +519,7 @@ describe("the words of the summary", () => {
         name: "Old",
         lastChanged: "2025-11-05T10:00:00.000Z",
         neverEdited: false,
+        asWritten: false,
         fullYears: 0,
         counted: ["segment"],
       },

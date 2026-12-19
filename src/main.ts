@@ -34,7 +34,13 @@ let focusedBefore: Element | null = null;
  * nothing draws the cards again while, e.g., "Download all" makes the archive from them.
  */
 function cardControls(): Element[] {
-  return [element("year-select"), element("card-name"), element("names-switch"), ...element("card-list").querySelectorAll("button")];
+  return [
+    element("year-select"),
+    element("zone-select"),
+    element("card-name"),
+    element("names-switch"),
+    ...element("card-list").querySelectorAll("button"),
+  ];
 }
 
 function setBusy(value: boolean): void {

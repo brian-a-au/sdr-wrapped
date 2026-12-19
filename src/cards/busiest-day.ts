@@ -7,6 +7,7 @@
  * for stays on its own day. So the card is the same on every computer. It never shows a time of
  * day: the zone of a time is often a guess.
  */
+import { isWritten } from "../read/time.ts";
 import { changeTimes, type DatedFamily, type YearView } from "./year-view.ts";
 
 export type Weekday = "Monday" | "Tuesday" | "Wednesday" | "Thursday" | "Friday" | "Saturday" | "Sunday";
@@ -24,12 +25,15 @@ export interface BusiestDayCard {
   counted: DatedFamily[];
   /** False when no family has created dates. Then a creation cannot be told from an edit. */
   createdKnown: boolean;
+  /** True when a time it counts is as the file writes it, so its day is not cut in the zone. */
+  asWritten: boolean;
 }
 
 export function busiestDay(view: YearView): BusiestDayCard | null {
   const byDay = new Map<string, number>();
   const weekdays = new Map<string, Weekday>();
-  for (const time of changeTimes(view)) {
+  const times = changeTimes(view);
+  for (const time of times) {
     const { key, weekday } = view.dateOf(time);
     byDay.set(key, (byDay.get(key) ?? 0) + 1);
     weekdays.set(key, WEEKDAYS[weekday] ?? "Monday");
@@ -55,5 +59,6 @@ export function busiestDay(view: YearView): BusiestDayCard | null {
     favorite: { weekday: WEEKDAYS[byWeekday.indexOf(most)] ?? "Monday", count: most },
     counted: view.counted,
     createdKnown: view.withCreated.length > 0,
+    asWritten: times.some(isWritten),
   };
 }

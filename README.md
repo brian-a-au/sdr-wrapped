@@ -26,7 +26,7 @@ sdr-wrapped makes shareable "year in review" cards from the SDR snapshots you sa
 - A PNG file of each card, or all of the cards in one zip file.
 - Under each card, "Copy" puts its image on the clipboard, the same PNG that "PNG" saves, and "Alt text" copies its words as one paragraph to paste as the image's alt text in a post. A browser that cannot copy an image or text does not show the button. Where the browser can hand a PNG file to the system's share sheet, "Share" hands it the same PNG, with no words of its own.
 - Next to "Download all as PNG", "Post a link on LinkedIn" and "Post a link on X" open each site with a link to this page. Add your card there yourself.
-- Choices before you share. You pick the year and the name on the cards, and you decide whether builders are shown by name.
+- Choices before you share. You pick the year, the time zone and the name on the cards, and you decide whether builders are shown by name. The time zone starts on your computer's zone.
 
 ![The page with the CJA sample loaded, with the year, the name on the cards, the names switch, and the cards](docs/images/page.png)
 
@@ -47,7 +47,7 @@ Notes on the commands:
 - A CJA snapshot has no derived fields, so the most complex card looks only at segments and calculated metrics.
 - Only cja_auto_sdr files list the functions a component uses, so the favorite function card is for CJA only. The top tags card is for both.
 - Only cja_auto_sdr files say how many people or groups a component is shared with, and whether it is approved, so the most shared and approved cards are for CJA only.
-- The busiest day card takes days and weekdays in UTC. A time the file gives no zone for stays on its own day. The archetype card gives the year one of five labels. The architect label is for CJA only, since it reads functions and complexity scores.
+- The cards take days, months and years in the time zone you choose. A time the file gives no zone for stays as the file writes it, and a card that shows such a day says so. The archetype card gives the year one of five labels. The architect label is for CJA only, since it reads functions and complexity scores.
 - For sdr-grader, `output.json` is the JSON output of aa_auto_sdr or cja_auto_sdr. Grades are optional. They give the glow-up card.
 
 ### One file or a whole year
@@ -73,7 +73,7 @@ When you load files:
 - Each card shows the name of your report suite or data view. You can change it in "Name on the cards".
 - Four cards show the name of a component: the vintage award, the most complex build, the most shared and the family grew. Each of them has a "Hide name" switch.
 - The top tags card shows your tags. It has a "Hide tags" switch.
-- None of your choices are saved. Check each image before you share it.
+- None of your choices are saved or sent anywhere, the time zone included. Check each image before you share it.
 - The copy buttons only put a card on the clipboard. The page never reads the clipboard.
 - "Share" hands the card's PNG to your system's share sheet, and you choose where it goes. The page sends nothing itself.
 - Besides "GitHub", which links to this repository, the page has two links to other sites: "Post a link on LinkedIn" and "Post a link on X". Each carries the page's own address and nothing else, never a card, a file or a name. Nothing is sent to LinkedIn or X unless you click one.

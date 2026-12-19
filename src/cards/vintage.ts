@@ -4,7 +4,7 @@
  *
  * The card never says a component is unused. The files cannot show that.
  */
-import { digitsOf } from "../read/time.ts";
+import { digitsOf, isWritten } from "../read/time.ts";
 import type { LocalDate } from "../read/zone.ts";
 import { datedOf, type DatedFamily, keyOf, type YearView } from "./year-view.ts";
 
@@ -15,6 +15,8 @@ export interface VintageCard {
   lastChanged: string;
   /** True when the file has no modified date for it, so the date is when it was created. */
   neverEdited: boolean;
+  /** True when the date is as the file writes it, so it is not cut in the zone. */
+  asWritten: boolean;
   /** Whole years from the day of the last change to the day of the snapshot, in the zone. */
   fullYears: number;
   counted: DatedFamily[];
@@ -45,6 +47,7 @@ export function vintage(view: YearView): VintageCard | null {
         name: component.name,
         lastChanged,
         neverEdited: component.modified === null,
+        asWritten: isWritten(lastChanged),
         fullYears: fullYearsBetween(view.dateOf(lastChanged), view.dateOf(view.reference.takenAt)),
         counted: view.counted,
       };

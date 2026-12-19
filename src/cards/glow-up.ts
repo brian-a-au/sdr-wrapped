@@ -7,7 +7,7 @@
  * not go up, there is no card.
  */
 import type { Grade, Model } from "../read/model.ts";
-import { digitsOf } from "../read/time.ts";
+import { digitsOf, isWritten } from "../read/time.ts";
 import { localDate } from "../read/zone.ts";
 
 /** The most categories the card has room for. */
@@ -24,6 +24,8 @@ export interface GlowUpCategory {
 export interface GlowUpCard {
   first: { generatedAt: string; grade: string; percent: number };
   last: { generatedAt: string; grade: string; percent: number };
+  /** True when either time is as the file writes it, so its day is not cut in the zone. */
+  asWritten: boolean;
   /** The categories that both grades have, in the order of the last grade. */
   categories: GlowUpCategory[];
   /** Findings of the first grade that the last grade no longer has. */
@@ -97,6 +99,7 @@ export function glowUp(model: Model, year: number, zone: string): GlowUpCard | n
   return {
     first: { generatedAt: first.generatedAt, grade: first.grade, percent: Math.round(first.overallPct) },
     last: { generatedAt: last.generatedAt, grade: last.grade, percent: Math.round(last.overallPct) },
+    asWritten: isWritten(first.generatedAt) || isWritten(last.generatedAt),
     categories,
     findingsStopped,
     rubricPack: last.rubricPack ?? "",

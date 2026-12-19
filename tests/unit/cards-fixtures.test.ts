@@ -23,6 +23,7 @@ function plantedGlowUp() {
   return {
     first: { generatedAt: first.generatedAt, grade: first.grade, percent: first.overallPercent },
     last: { generatedAt: last.generatedAt, grade: last.grade, percent: last.overallPercent },
+    asWritten: false,
     categories: first.categories.map((category: { name: string; percent: number }) => ({
       name: category.name,
       before: category.percent,
@@ -72,6 +73,7 @@ describe("the cards on the CJA year", () => {
       name: cja.oldest.name,
       lastChanged: cja.oldest.lastChanged.replace("Z", ".000Z"),
       neverEdited: false,
+      asWritten: false,
       fullYears: 7,
       counted: ["segment", "calculatedMetric"],
     });
@@ -141,6 +143,7 @@ describe("the cards on the CJA year", () => {
       favorite: cja.favoriteWeekday,
       counted: cja.busiestDay.families,
       createdKnown: true,
+      asWritten: false,
     });
   });
 
@@ -164,6 +167,7 @@ describe("the history cards on the CJA year", () => {
       counted: ["dimension", "metric"],
       first: { takenAt: cja.snapshotTimes[0], count: cja.fields.january },
       last: { takenAt: cja.snapshotTimes.at(-1), count: cja.fields.december },
+      asWritten: false,
       added: cja.fields.added,
       removed: cja.fields.removed,
       newest: cja.fields.newest,
@@ -221,6 +225,7 @@ describe("the history cards on the AA year", () => {
       counted: ["dimension", "metric"],
       first: { takenAt: aa.snapshotTimes[0], count: aa.fields.january },
       last: { takenAt: aa.snapshotTimes.at(-1), count: aa.fields.december },
+      asWritten: false,
       added: aa.fields.added,
       removed: aa.fields.removed,
       newest: expect.any(Array),
@@ -312,6 +317,7 @@ describe("the cards on the AA year", () => {
       favorite: aa.favoriteWeekday,
       counted: aa.busiestDay.families,
       createdKnown: true,
+      asWritten: false,
     });
   });
 

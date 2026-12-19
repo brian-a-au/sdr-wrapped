@@ -50,6 +50,7 @@ describe("the family grew", () => {
       counted: ["dimension", "metric"],
       first: { takenAt: "2026-01-15T12:00:00.000Z", count: 4 },
       last: { takenAt: "2026-11-15T12:00:00.000Z", count: 5 },
+      asWritten: false,
       added: 3,
       removed: 2,
       // "e" came in the last snapshot. "d" and "m2" came in one snapshot, and go by name.
@@ -135,6 +136,7 @@ describe("the glow-up", () => {
     expect(card).toEqual({
       first: { generatedAt: "2026-01-15T12:00:00.000Z", grade: "C+", percent: 68 },
       last: { generatedAt: "2026-12-15T12:00:00.000Z", grade: "B+", percent: 84 },
+      asWritten: false,
       categories: [],
       findingsStopped: 0,
       rubricPack: "test",

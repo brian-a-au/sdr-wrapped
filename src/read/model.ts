@@ -98,7 +98,7 @@ export interface Model {
   snapshots: Snapshot[];
   /** Oldest first. */
   grades: Grade[];
-  /** The calendar year of the newest snapshot, from its digits: in UTC for a moment. The year the cards start with. */
+  /** The calendar year of the newest snapshot, from its digits: in UTC for a moment. The page does not read it: it starts on a year cut in the zone chosen. */
   year: number;
 }
 

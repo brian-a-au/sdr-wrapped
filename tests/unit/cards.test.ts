@@ -330,6 +330,7 @@ describe("vintage award", () => {
       name: "Never changed",
       lastChanged: at("2019-08-15"),
       neverEdited: true,
+      asWritten: false,
       fullYears: 6,
       counted: ["segment", "calculatedMetric"],
     });
@@ -714,6 +715,7 @@ describe("busiest day", () => {
       favorite: { weekday: "Wednesday", count: 3 },
       counted: ["segment", "calculatedMetric"],
       createdKnown: true,
+      asWritten: false,
     });
   });
 
@@ -768,6 +770,7 @@ describe("busiest day", () => {
       favorite: { weekday: "Thursday", count: 2 },
       counted: ["segment"],
       createdKnown: false,
+      asWritten: false,
     });
     expect(cards.busiestMonth?.months[3]).toBe(2);
   });

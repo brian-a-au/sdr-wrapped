@@ -47,38 +47,50 @@ function showDownloadProblem(): void {
   showStatus("The image could not be made. Reload the page and try again.");
 }
 
+/** The chips and the list of files, each day in the zone the cards use. */
+function showRead(loaded: Loaded, zone: string): void {
+  const chips = element("chips");
+  const files = element("files");
+  chips.replaceChildren();
+  files.replaceChildren();
+  if (loaded.ok && loaded.model)
+    chips.append(make("span", "chips-label", "Loaded:"), ...chipsFor(loaded.model, zone).map((chip) => make("span", "chip", chip)));
+  chips.hidden = chips.childElementCount === 0;
+  for (const row of fileRows(loaded.files, zone)) {
+    const item = make("li", `file file-${row.status}`, "");
+    item.append(make("span", "file-name", row.name), make("span", "file-label", row.label), make("p", "file-detail", row.detail));
+    for (const note of row.notes) item.append(make("p", "file-note", note));
+    files.append(item);
+  }
+}
+
 /**
  * Shows what was read, and the cards. `sample` is true for the page's own sample data.
  */
 export function showLoaded(loaded: Loaded | null, sample = false): void {
   const section = element("loaded");
-  const chips = element("chips");
   const problem = element("problem");
-  const files = element("files");
 
   section.hidden = loaded === null || loaded.files.length === 0;
   // Once something is loaded, the heading gets smaller and the lede goes.
   element("page").classList.toggle("is-loaded", !section.hidden);
-  chips.replaceChildren();
-  files.replaceChildren();
   problem.hidden = true;
   problem.textContent = "";
-  showCards(loaded?.ok ? loaded.model : null, sample, showDownloadProblem);
+  // A change of zone draws the chips and the list again, so a file's day agrees with its cards.
+  const zone = showCards(loaded?.ok ? loaded.model : null, sample, showDownloadProblem, (chosen) => {
+    if (loaded) showRead(loaded, chosen);
+  });
   if (loaded === null) {
+    element("chips").replaceChildren();
+    element("files").replaceChildren();
     filesOpen = false;
     showFiles(false);
     showYear(new Date().getFullYear());
     return;
   }
 
-  if (loaded.ok && loaded.model) {
-    chips.append(make("span", "chips-label", "Loaded:"), ...chipsFor(loaded.model).map((chip) => make("span", "chip", chip)));
-    // When there are cards, they show the year the person picked, so the heading keeps it.
-    if (element("cards").hidden) showYear(loaded.model.year);
-  } else {
-    showYear(new Date().getFullYear());
-  }
-  chips.hidden = chips.childElementCount === 0;
+  // With a model, the heading shows the year of the cards, in the zone. The cards set it.
+  if (!loaded.ok || !loaded.model) showYear(new Date().getFullYear());
 
   if (!loaded.ok) {
     problem.textContent = loaded.message;
@@ -88,10 +100,5 @@ export function showLoaded(loaded: Loaded | null, sample = false): void {
   // The list is shut, unless the person opened it or a file was not read: then it shows why.
   showFiles(filesOpen || !loaded.ok || loaded.files.some((file) => file.status !== "read"));
   element("files-summary").textContent = summaryLine(loaded.files);
-  for (const row of fileRows(loaded.files)) {
-    const item = make("li", `file file-${row.status}`, "");
-    item.append(make("span", "file-name", row.name), make("span", "file-label", row.label), make("p", "file-detail", row.detail));
-    for (const note of row.notes) item.append(make("p", "file-note", note));
-    files.append(item);
-  }
+  showRead(loaded, zone);
 }

@@ -74,6 +74,11 @@ export function digitsOf(time: string): string {
   return time.endsWith("Z") ? time.slice(0, -1) : time;
 }
 
+/** True for a time as the file writes it, with no "Z". No zone moves its day. */
+export function isWritten(time: string): boolean {
+  return !time.endsWith("Z");
+}
+
 /** The milliseconds of a model time, read from its digits as if they were UTC. Only for the gap between two times. */
 export function millisOf(time: string): number {
   return Date.parse(`${digitsOf(time)}Z`);

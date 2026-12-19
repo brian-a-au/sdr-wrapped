@@ -62,6 +62,10 @@
               <select id="year-select" class="field"></select>
             </div>
             <div class="control">
+              <label for="zone-select">Time zone</label>
+              <select id="zone-select" class="field" aria-describedby="zone-note"></select>
+            </div>
+            <div class="control">
               <label for="card-name">Name on the cards</label>
               <input type="text" id="card-name" class="field field-text" maxlength="60" autocomplete="off" spellcheck="false" />
             </div>
@@ -69,6 +73,7 @@
               <span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
               <span>Show names</span>
             </button>
+            <p id="zone-note" class="controls-note">Days, months and years are cut in this zone. A time the file gives no zone for stays as written.</p>
           </div>
           <div class="cards-head">
             <div>

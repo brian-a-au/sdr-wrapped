@@ -446,6 +446,14 @@ h1 {
   width: min(100%, 280px);
 }
 
+/* The line about the time zone, on a line of its own under the controls. */
+.controls-note {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-note);
+}
+
 .switch {
   display: inline-flex;
   gap: 10px;

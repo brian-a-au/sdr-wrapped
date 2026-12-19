@@ -16,6 +16,7 @@ import { loadFixtures, modelOf as sampleOf } from "./helpers/fixtures.ts";
 const YEAR = 2026;
 const LA = "America/Los_Angeles";
 const KIRITIMATI = "Pacific/Kiritimati";
+const TOKYO = "Asia/Tokyo";
 
 /** A snapshot taken at the time given, e.g., "2026-01-01T03:00:00.000Z". */
 function takenAt(time: string, parts: Parameters<typeof snapshot>[1] = {}) {
@@ -212,5 +213,88 @@ describe("the footnotes that name the zone", () => {
     };
     expect(footnotesIn(twoMonths).get("family-grew")).toBe("Compared by component ID across 2 snapshots.");
     expect(footnotesIn(twoMonths).get("glow-up")).toBe("By sdr-grader's rubric, pack 1.0. A review aid, not a certificate.");
+  });
+});
+
+/** The footnote of one card of the year in Tokyo. */
+function footnoteIn(model: Model, key: string): string | undefined {
+  return cardWords(buildCards(model, YEAR, TOKYO)).find((words) => words.key === key)?.footnote;
+}
+
+/** A moment at 03:00 UTC on a day, and the same digits as the file writes them, with no zone. */
+function moment(day: string): string {
+  return `${day}T03:00:00.000Z`;
+}
+
+function asWritten(day: string): string {
+  return `${day}T03:00:00.000`;
+}
+
+/** A snapshot whose one segment was last changed at the time given. */
+function vintageOf(time: string): Model {
+  return modelOf(snapshot("2026-06-30", { segments: [built("old", { modified: time })] }));
+}
+
+/** Two grades of September, the first at the time given. */
+function glow(first: string): Model {
+  return {
+    ...modelOf(snapshot("2026-09-30")),
+    grades: [{ ...grade("2026-09-13", { overallPct: 60 }), generatedAt: first }, grade("2026-09-28", { overallPct: 80 })],
+  };
+}
+
+describe("the footnotes of days the file writes with no zone", () => {
+  const DAYS = " Days in Asia/Tokyo.";
+  const OR_AS_WRITTEN = " Days in Asia/Tokyo, or as the file writes them.";
+
+  it("say so on the busiest day when any change it counts is as written", () => {
+    const changes = (second: string) =>
+      modelOf(
+        snapshot("2026-06-30", {
+          segments: [
+            built("a", { created: moment("2026-01-14") }),
+            built("b", { created: second }),
+            built("c", { created: at("2026-03-02") }),
+          ],
+        }),
+      );
+    expect(buildCards(changes(moment("2026-01-14")), YEAR, TOKYO).busiestDay).toMatchObject({ asWritten: false, count: 2 });
+    expect(footnoteIn(changes(moment("2026-01-14")), "busiest-day")).toMatch(new RegExp(`dates\\.${DAYS}$`));
+    // The time as written is not on the busiest day, but it is counted toward the weekdays, so the card says so.
+    const twoWritten = modelOf(
+      snapshot("2026-06-30", {
+        segments: [
+          built("a", { created: moment("2026-01-14") }),
+          built("b", { created: moment("2026-01-14") }),
+          built("c", { created: asWritten("2026-02-14") }),
+        ],
+      }),
+    );
+    expect(buildCards(twoWritten, YEAR, TOKYO).busiestDay).toMatchObject({ asWritten: true, day: "2026-01-14", count: 2 });
+    expect(footnoteIn(twoWritten, "busiest-day")).toMatch(new RegExp(`dates\\.${OR_AS_WRITTEN}$`));
+  });
+
+  it("say so on the vintage award when its last change is as written", () => {
+    expect(buildCards(vintageOf(moment("2020-06-15")), YEAR, TOKYO).vintage).toMatchObject({ asWritten: false });
+    expect(footnoteIn(vintageOf(moment("2020-06-15")), "vintage")).toBe(`Oldest segment nobody changed this year.${DAYS}`);
+    expect(buildCards(vintageOf(asWritten("2020-06-15")), YEAR, TOKYO).vintage).toMatchObject({ asWritten: true });
+    expect(footnoteIn(vintageOf(asWritten("2020-06-15")), "vintage")).toBe(`Oldest segment nobody changed this year.${OR_AS_WRITTEN}`);
+  });
+
+  it("say so on the family grew when either snapshot time is as written", () => {
+    const grew = (last: string) =>
+      modelOf(takenAt(moment("2026-09-13"), { dimensions: [field("d1")] }), takenAt(last, { dimensions: [field("d1"), field("d2")] }));
+    expect(buildCards(grew(moment("2026-09-28")), YEAR, TOKYO).familyGrew).toMatchObject({ asWritten: false });
+    expect(footnoteIn(grew(moment("2026-09-28")), "family-grew")).toBe(`Compared by component ID across 2 snapshots.${DAYS}`);
+    expect(buildCards(grew(asWritten("2026-09-28")), YEAR, TOKYO).familyGrew).toMatchObject({ asWritten: true });
+    expect(footnoteIn(grew(asWritten("2026-09-28")), "family-grew")).toBe(`Compared by component ID across 2 snapshots.${OR_AS_WRITTEN}`);
+  });
+
+  it("say so on the glow-up when either grade time is as written", () => {
+    const rubric = "By sdr-grader's rubric, pack 1.0. A review aid, not a certificate.";
+    expect(buildCards(glow(moment("2026-09-13")), YEAR, TOKYO).glowUp).toMatchObject({ asWritten: false });
+    expect(footnoteIn(glow(moment("2026-09-13")), "glow-up")).toBe(`${rubric}${DAYS}`);
+    expect(buildCards(glow(asWritten("2026-09-13")), YEAR, TOKYO).glowUp).toMatchObject({ asWritten: true });
+    expect(footnoteIn(glow(asWritten("2026-09-13")), "glow-up")).toBe(`${rubric}${OR_AS_WRITTEN}`);
   });
 });
