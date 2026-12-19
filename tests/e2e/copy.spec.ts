@@ -175,6 +175,18 @@ test("the summary's and the most complex card's alt text read as sentences", asy
   );
 });
 
+test("the busiest day's alt text says what its grid shows", async ({ page }) => {
+  await recordClipboard(page);
+  await loadSample(page);
+  const alt = page.getByRole("button", { name: "Copy alt text for Busiest day" });
+  await alt.click();
+  await expect(alt).toHaveText("Copied");
+  const end = new Date(cja.snapshotTimes.at(-1)).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
+  expect((await copied(page)).texts[0]).toContain(
+    `Each square is a day of ${cja.year}. A brighter square had more creates and edits. The files end on ${end}.`,
+  );
+});
+
 test("a refused copy reads Not copied, and nothing else happens", async ({ page }) => {
   await recordClipboard(page, "refuse");
   await loadSample(page);

@@ -57,6 +57,8 @@ export interface YearView {
   withCreated: DatedFamily[];
   /** The last month of the year that the files know about, 0 for January. It is 11 once a snapshot was taken after the year. */
   knownThrough: number;
+  /** True when a snapshot was taken after the year. Then the files know the whole year. */
+  afterYear: boolean;
 }
 
 const MINUTE = 60_000;
@@ -159,5 +161,6 @@ export function viewYear(model: Model, year: number, zone: string): YearView | n
     counted: FAMILIES.filter((family) => counted.has(family)),
     withCreated: FAMILIES.filter((family) => withCreated.has(family)),
     knownThrough,
+    afterYear,
   };
 }

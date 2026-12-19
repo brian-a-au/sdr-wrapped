@@ -93,6 +93,39 @@ describe("the busiest day in a zone", () => {
   });
 });
 
+describe("the year day by day in a zone", () => {
+  it("puts a change at 03:00 UTC on January 1 on the last day of the year before, west of UTC", () => {
+    const model = modelOf(
+      takenAt("2027-01-15T12:00:00.000Z", {
+        segments: [built("a", { created: "2027-01-01T03:00:00.000Z" }), built("b", { created: "2026-12-31T20:00:00.000Z" })],
+      }),
+    );
+    const days = buildCards(model, YEAR, LA).busiestDay?.days ?? [];
+    expect(days).toHaveLength(365);
+    expect(days[364]).toBe(2);
+    expect(days.reduce((total, count) => total + count, 0)).toBe(2);
+  });
+
+  it("cuts the day the files end in the zone, and says so in the footnote when the snapshot's time is as written", () => {
+    const changes = [built("a", { created: moment("2026-03-02") }), built("b", { created: moment("2026-03-02") })];
+    // 20:00 UTC on October 4 is October 5 in Tokyo.
+    const moved = modelOf(takenAt("2026-10-04T20:00:00.000Z", { segments: changes }));
+    expect(buildCards(moved, YEAR, "UTC").busiestDay).toMatchObject({ knownDays: 277, asWritten: false });
+    expect(buildCards(moved, YEAR, TOKYO).busiestDay).toMatchObject({ knownDays: 278, asWritten: false });
+    expect(footnoteIn(moved, "busiest-day")).toMatch(/ Days in Asia\/Tokyo\.$/);
+    // The same digits as written stay on October 4 in every zone, and the footnote does not claim the day is in Tokyo.
+    const written = modelOf(takenAt("2026-10-04T20:00:00.000", { segments: changes }));
+    expect(buildCards(written, YEAR, TOKYO).busiestDay).toMatchObject({ knownDays: 277, asWritten: true });
+    expect(footnoteIn(written, "busiest-day")).toMatch(/ Days in Asia\/Tokyo or as written\.$/);
+    // With a snapshot after the year, no day is named as the end, so the time as written moves no day on the card.
+    const later = modelOf(
+      takenAt("2026-10-04T20:00:00.000", { segments: changes }),
+      takenAt("2027-01-15T12:00:00.000Z", { segments: changes }),
+    );
+    expect(buildCards(later, YEAR, TOKYO).busiestDay).toMatchObject({ knownDays: 365, asWritten: false });
+  });
+});
+
 describe("the lines a zone moves", () => {
   it("moves the last month the files know about", () => {
     // 03:00 on July 1 in UTC is June 30 in Los Angeles.

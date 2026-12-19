@@ -466,3 +466,24 @@ test("there is nothing to download before cards are shown, or after Start over",
   await expect(page.getByRole("button", { name: "Download all as PNG" })).toBeHidden();
   await expect(page.locator("svg text")).toHaveCount(0);
 });
+
+test("the busiest day draws the year day by day, a square for each day the files know, and says so in its words", async ({ page }) => {
+  await loadSample(page, "CJA", 15);
+  const card = page.getByRole("article", { name: "Busiest day", exact: true });
+  // The squares are the small shapes. The rule above the favorite weekday is as wide as the card.
+  const squares = await card
+    .locator("svg path")
+    .evaluateAll((paths) =>
+      paths.filter((path) => (path as SVGGraphicsElement).getBBox().width < 20).map((path) => path.getAttribute("fill")),
+    );
+  const last = new Date(cja.snapshotTimes.at(-1));
+  const known = (Date.UTC(cja.year, last.getUTCMonth(), last.getUTCDate()) - Date.UTC(cja.year, 0, 1)) / 86_400_000 + 1;
+  expect(squares).toHaveLength(known);
+  // Each square is in the color of its level: none, or one of the four.
+  for (const fill of new Set(squares)) expect(["#2E3648", "#5C6F41", "#809A4E", "#A4C65C", COLORS.lime]).toContain(fill);
+  expect(squares).toContain(COLORS.lime);
+  const end = last.toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
+  await expect(card.locator("p")).toContainText([
+    `Each square is a day of ${cja.year}. A brighter square had more creates and edits. The files end on ${end}.`,
+  ]);
+});

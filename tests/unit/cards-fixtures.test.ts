@@ -14,6 +14,11 @@ function topThree(builders: Array<{ name?: string; ownerId?: string; created: nu
   return builders.slice(0, 3).map((builder) => ({ owner: builder.name ?? builder.ownerId, created: builder.created }));
 }
 
+/** The day of the year of a planted time in UTC, from 1 for January 1, e.g., 362 for "2026-12-28T14:00:00.000Z". */
+function dayOfYear(time: string): number {
+  return (Date.parse(time.slice(0, 10)) - Date.parse(`${time.slice(0, 4)}-01-01`)) / 86_400_000 + 1;
+}
+
 /** The glow-up of the two grader files, from the grades the script planted. */
 function plantedGlowUp() {
   const { first, last, rubric, findingsStopped, files } = cja.grades;
@@ -144,6 +149,8 @@ describe("the cards on the CJA year", () => {
       counted: cja.busiestDay.families,
       createdKnown: true,
       asWritten: false,
+      days: expect.any(Array),
+      knownDays: dayOfYear(cja.snapshotTimes.at(-1)),
     });
   });
 
@@ -318,6 +325,8 @@ describe("the cards on the AA year", () => {
       counted: aa.busiestDay.families,
       createdKnown: true,
       asWritten: false,
+      days: expect.any(Array),
+      knownDays: dayOfYear(aa.snapshotTimes.at(-1)),
     });
   });
 
@@ -412,5 +421,27 @@ describe("the cards of each sample in the zone planted under zoned", () => {
       expect(cards.busiestMonth?.busiest).toBe(zoned.busiestMonth.month - 1);
       expect(cards.busiestMonth?.months[zoned.busiestMonth.month - 1]).toBe(zoned.busiestMonth.count);
     });
+  }
+});
+
+describe("the year day by day of each sample", () => {
+  for (const [name, folders, counts] of [
+    ["CJA", ["cja", "grader"], cja],
+    ["AA", ["aa"], aa],
+  ] as const) {
+    for (const zone of ["UTC", counts.zoned.zone]) {
+      const planted = zone === "UTC" ? counts : counts.zoned;
+      const busiest = zone === "UTC" ? counts.busiestDay : { date: counts.zoned.busiestDay.day, count: counts.zoned.busiestDay.count };
+      it(`has the days with a change and the changes planted, on the ${name} year in ${zone}`, () => {
+        const card = buildCards(modelOf(loadFixtures(...folders)), YEAR, zone).busiestDay;
+        const days = card?.days ?? [];
+        expect(days).toHaveLength(365);
+        expect(days.filter((count) => count > 0)).toHaveLength(planted.activeDays);
+        expect(days.reduce((total, count) => total + count, 0)).toBe(planted.changes);
+        // The busiest day's count is the largest, at its own day.
+        expect(Math.max(...days)).toBe(busiest.count);
+        expect(days[dayOfYear(busiest.date) - 1]).toBe(busiest.count);
+      });
+    }
   }
 });

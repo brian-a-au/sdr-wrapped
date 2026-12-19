@@ -31,4 +31,10 @@ describe("homeZone", () => {
     for (const name of ["Etc/UTC", "Etc/GMT", "GMT", "Universal", "Zulu"]) expect(homeZone(name), name).toBe("UTC");
     expect(zoneList(["Africa/Abidjan"], homeZone("Etc/UTC"))).toEqual(["UTC", "Africa/Abidjan"]);
   });
+
+  it("is not UTC for a zone that is only near it", () => {
+    // London keeps UTC's clock in winter only, and "Etc/GMT+1" is an hour behind it.
+    expect(homeZone("Europe/London")).toBe("Europe/London");
+    expect(homeZone("Etc/GMT+1")).toBe("Etc/GMT+1");
+  });
 });

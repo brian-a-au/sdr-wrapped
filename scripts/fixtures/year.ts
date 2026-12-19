@@ -248,7 +248,16 @@ export function zonedDays(items: readonly Item[], year: number, zone: string) {
     busiestDay: { day, weekday: weekdayOfDay.get(day), count: dayCount },
     favoriteWeekday: { weekday, count: weekdayCount },
     busiestMonth: { month, count: monthCount },
+    /** The days of the year with one create or edit or more, and the creates and edits of the whole year. */
+    activeDays: byDay.size,
+    changes: sum([...byDay.values()]),
   };
+}
+
+/** The days with a change and the changes of the year, by day in UTC, for the grid of the busiest day card. */
+export function dayTotals(items: readonly Item[], year: number) {
+  const { activeDays, changes } = zonedDays(items, year, "UTC");
+  return { activeDays, changes };
 }
 
 /** The labels with their counts, the most first, level ones by name. */

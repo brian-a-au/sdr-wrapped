@@ -37,6 +37,15 @@ export const COLORS = {
   trackOnLime: "rgba(20,24,38,0.15)",
   /** A filled chip on ink. */
   chipFillOnInk: "#2A2F42",
+  /**
+   * The days of the busiest day's grid, levels 1 to 4, from the ink toward the lime and the lime
+   * itself. Each is lighter than the one before, with a contrast of 3 to 1 or more on the ink. A
+   * day with no change is `ruleOnInk`.
+   */
+  grid1: "#5C6F41",
+  grid2: "#809A4E",
+  grid3: "#A4C65C",
+  grid4: "#C8F169",
 } as const;
 
 export type FontFamily = "heading" | "body" | "mono";

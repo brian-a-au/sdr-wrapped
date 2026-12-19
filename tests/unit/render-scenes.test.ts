@@ -462,6 +462,68 @@ describe("the longest footnotes that name a zone", () => {
   });
 });
 
+/** The weekday of January 1, Monday as 0, and the days, of three years: a plain one, a leap year, and a leap year that starts on a Sunday and so needs 54 weeks. */
+const YEARS = { 2026: [3, 365], 2028: [5, 366], 2040: [6, 366] } as const;
+
+/** A grid of every level in turn, with the days from `known` on blank. */
+function gridOf(year: keyof typeof YEARS, known: number = YEARS[year][1]) {
+  const [firstWeekday, length] = YEARS[year];
+  return {
+    grid: { firstWeekday, levels: Array.from({ length }, (_, index) => (index < known ? index % 5 : null)) },
+    gridLabel: `Each square is a day of ${year}. A brighter square had more creates and edits.`,
+  };
+}
+
+/** The padding of a card. */
+const PAD = 88;
+
+/** The colors of the grid's days, level 0 first. */
+const DAY_COLORS = [COLORS.ruleOnInk, COLORS.grid1, COLORS.grid2, COLORS.grid3, COLORS.grid4];
+
+/** The squares of the busiest day's grid. The rule on the same card is as wide as the card. */
+function cells(scene: Scene): ShapeItem[] {
+  return shapes(scene).filter((shape) => DAY_COLORS.some((color) => color === shape.fill) && shape.width === shape.height);
+}
+
+/** Checks the grid of a busiest day scene: inside the margins, apart from every text, a square for each day with a level, in its color. */
+function checkGrid(scene: Scene, levels: ReadonlyArray<number | null>): void {
+  const drawn = cells(scene);
+  expect(drawn).toHaveLength(levels.filter((level) => level !== null).length);
+  expect(drawn.map((cell) => cell.fill)).toEqual(levels.flatMap((level) => (level === null ? [] : [DAY_COLORS[level]])));
+  for (const cell of drawn) {
+    expect(cell.x).toBeGreaterThanOrEqual(PAD);
+    expect(cell.x + cell.width).toBeLessThanOrEqual(SIZE - PAD);
+    expect(cell.y).toBeGreaterThanOrEqual(PAD);
+    expect(cell.y + cell.height).toBeLessThanOrEqual(SIZE - PAD);
+    const box = { left: cell.x, right: cell.x + cell.width, top: cell.y, bottom: cell.y + cell.height };
+    for (const item of texts(scene)) expect(overlap(box, boxOf(item)), `a square and "${item.text}" overlap`).toBe(false);
+  }
+}
+
+describe("the year day by day on the busiest day card", () => {
+  it("draws a square for each day the files know, in its level's color, on the CJA year", () => {
+    const scene = cjaScene("busiest-day");
+    const known = (Date.parse(cja.snapshotTimes.at(-1).slice(0, 10)) - Date.parse(`${YEAR}-01-01`)) / 86_400_000 + 1;
+    expect(cells(scene)).toHaveLength(known);
+    // Weeks are columns, Monday at the top: January 1, 2026 is a Thursday, the fourth row.
+    const [first, second] = cells(scene);
+    expect(second!.x).toBe(first!.x);
+    expect(second!.y - first!.y).toBe(16);
+    expect(cells(scene).every((cell) => cell.width === 14)).toBe(true);
+  });
+
+  it("colors the four levels lighter one by one, each with a contrast of 3 to 1 or more on the ink", () => {
+    const levels = [COLORS.grid1, COLORS.grid2, COLORS.grid3, COLORS.grid4];
+    for (const color of levels) {
+      expect(color).toMatch(/^#[0-9A-F]{6}$/);
+      expect(contrast(color, COLORS.ink), color).toBeGreaterThanOrEqual(3);
+    }
+    for (const [index, color] of levels.entries()) {
+      expect(luminance(color)).toBeGreaterThan(luminance(levels[index - 1] ?? COLORS.ruleOnInk));
+    }
+  });
+});
+
 describe("scenes with words that are hard to fit", () => {
   const long = "Supercalifragilistic".repeat(15);
   const sentence = "A very long name of a component that somebody wrote with care and many words, and then some more words to be sure. "
@@ -736,6 +798,7 @@ describe("scenes with words that are hard to fit", () => {
       detail: "A Wednesday, with 1,234,567 segments and calculated metrics created or edited.",
       weekdayLead: "Your favorite weekday",
       weekdays: { big: "Wednesdays", label: "1,234,567 segments and calculated metrics created or edited" },
+      ...gridOf(2040),
       footnote: `Segments and calculated metrics, by created and modified dates.${days}`,
     },
     {
@@ -746,6 +809,7 @@ describe("scenes with words that are hard to fit", () => {
       detail: "A Friday, with 2 creates and edits.",
       weekdayLead: "Your favorite weekday",
       weekdays: { big: "Fridays", label: "2 creates and edits" },
+      ...gridOf(2028),
       footnote: `Segments, by modified dates. The files give no created dates.${days}`,
     },
     {
@@ -756,6 +820,7 @@ describe("scenes with words that are hard to fit", () => {
       detail: "A Wednesday, with 1,234,567 segments and calculated metrics created or edited.",
       weekdayLead: "Your favorite weekday",
       weekdays: { big: "Wednesdays", label: "1,234,567 segments and calculated metrics created or edited" },
+      ...gridOf(2026),
       // The longest footnote of the busiest day: both families, no created dates, and the longer sentence.
       footnote: `Segments and calculated metrics, by modified dates. The files give no created dates.${daysOrAsWritten}`,
     },
@@ -845,6 +910,34 @@ describe("scenes with words that are hard to fit", () => {
         4,
       );
     }
+  });
+
+  it("fit the year day by day for a plain year, a leap year and a year of 54 weeks, with every hard busiest day", () => {
+    const busiest = hard.filter((one): one is CardWords & { key: "busiest-day" } => one.key === "busiest-day");
+    for (const year of [2026, 2028, 2040] as const) {
+      for (const one of busiest) {
+        for (const note of [one.footnote, sentence]) {
+          const day = { ...one, footnote: note, ...gridOf(year, year === 2026 ? 278 : undefined) };
+          const scene = cardScene(day, { year: YEAR, implementation: long }, measure);
+          checkScene(scene);
+          checkGrid(scene, day.grid.levels);
+          expect(cells(scene).every((cell) => cell.width === 14)).toBe(true);
+        }
+      }
+    }
+  });
+
+  it("fit the year day by day at full size when every text takes all the lines it may", () => {
+    const one = hard.find((card): card is CardWords & { key: "busiest-day" } => card.key === "busiest-day");
+    if (!one) throw new Error("There is no busiest day among the hard words.");
+    // A short day is drawn at the largest size. The lead, the detail, the count and the footnote are each cut to their most lines.
+    const tall = { ...one, lead: sentence, day: "May 1", detail: sentence, footnote: sentence, ...gridOf(2040) };
+    const scene = cardScene(tall, { year: YEAR, implementation: long }, measure);
+    checkScene(scene);
+    checkGrid(scene, tall.grid.levels);
+    expect(cells(scene).every((cell) => cell.width === 14)).toBe(true);
+    expect(texts(scene).filter((item) => item.font.size === 34)).toHaveLength(3);
+    expect(texts(scene).filter((item) => item.font.size === 22 && item.fill === COLORS.onInk)).toHaveLength(4);
   });
 
   it("cut a long name short with three dots, and never drop it", () => {

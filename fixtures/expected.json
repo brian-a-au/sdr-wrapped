@@ -248,6 +248,8 @@
       "weekday": "Tuesday",
       "count": 104
     },
+    "activeDays": 318,
+    "changes": 560,
     "archetype": {
       "label": "The architect",
       "functionsInUse": 14,
@@ -267,7 +269,9 @@
       "busiestMonth": {
         "month": 10,
         "count": 71
-      }
+      },
+      "activeDays": 282,
+      "changes": 560
     },
     "grades": {
       "files": 2,
@@ -535,6 +539,8 @@
       "weekday": "Friday",
       "count": 31
     },
+    "activeDays": 127,
+    "changes": 131,
     "archetype": {
       "label": "The collaborator",
       "ownersWhoCreated": 5
@@ -553,7 +559,9 @@
       "busiestMonth": {
         "month": 9,
         "count": 17
-      }
+      },
+      "activeDays": 115,
+      "changes": 131
     }
   }
 }

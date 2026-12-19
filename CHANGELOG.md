@@ -7,6 +7,7 @@ All notable changes to sdr-wrapped are listed here. The project follows [semanti
 ### Added
 
 - A "Time zone" select next to the year. It starts on UTC, and the computer's own zone is second in its list. The cards, the years offered, the file list and the snapshot chip cut days, months and years in the zone chosen. A time the file gives no zone for stays as written. The zone is not stored or sent anywhere, and it is forgotten with the other choices.
+- The busiest day card shows the year day by day: one small square for each day, brighter for a day with more creates and edits. Days after the files end are left blank. Its words and its alt text say what the squares show.
 
 ### Changed
 

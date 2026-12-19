@@ -1,5 +1,6 @@
 /** The words of each card in the parts the images are drawn from, and the words of the summary. */
 import { describe, expect, it } from "vitest";
+import type { BusiestDayCard } from "../../src/cards/busiest-day.ts";
 import type { FamilyGrewCard } from "../../src/cards/family-grew.ts";
 import type { GlowUpCard } from "../../src/cards/glow-up.ts";
 import { buildCards, type Cards } from "../../src/cards/index.ts";
@@ -114,6 +115,11 @@ describe("the parts of the most shared and approved cards on the CJA year", () =
   });
 });
 
+/** The day of a sample's last snapshot in UTC, e.g., "December 28", from the time planted for it. */
+function lastSnapshotDay(snapshotTimes: readonly string[]): string {
+  return new Date(snapshotTimes.at(-1) ?? "").toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
+}
+
 describe("the parts of the busiest day and archetype cards", () => {
   it("busiest day: the day is the big line, then its weekday and count, then the favorite weekday as a row", () => {
     expect(word(cjaCards, "busiest-day")).toEqual({
@@ -124,6 +130,8 @@ describe("the parts of the busiest day and archetype cards", () => {
       detail: `A ${cja.busiestDay.weekday}, with ${cja.busiestDay.count} creates and edits.`,
       weekdayLead: "Your favorite weekday",
       weekdays: { big: `${cja.favoriteWeekday.weekday}s`, label: `${cja.favoriteWeekday.count} creates and edits` },
+      grid: expect.objectContaining({ firstWeekday: 3 }),
+      gridLabel: `Each square is a day of 2026. A brighter square had more creates and edits. The files end on ${lastSnapshotDay(cja.snapshotTimes)}.`,
       footnote: "Segments and calculated metrics, by created and modified dates. Days in UTC.",
     });
   });
@@ -335,6 +343,69 @@ describe("the words of the history cards", () => {
     expect(named.footnote).toBe("By sdr-grader's rubric, pack made-up 3.1. A review aid, not a certificate. Days in UTC.");
     const long = word({ ...cjaCards, glowUp: { ...glow, packNamed: true, rubricPack: "p".repeat(120) } }, "glow-up");
     expect(long.footnote).toBe(`By sdr-grader's rubric, pack ${"p".repeat(24)}… 3.1. A review aid, not a certificate. Days in UTC.`);
+  });
+});
+
+/** A busiest day card of a year with these counts from January 1 on, and zero on the other days. */
+function dayCard(counts: number[], knownDays = 365, year = 2026, parts: Partial<BusiestDayCard> = {}): Cards {
+  const length = year % 4 === 0 ? 366 : 365;
+  const days = Array.from({ length }, (_, index) => counts[index] ?? 0);
+  const busiestDay: BusiestDayCard = {
+    day: `${year}-01-06`,
+    weekday: "Tuesday",
+    count: Math.max(...days),
+    favorite: { weekday: "Tuesday", count: Math.max(...days) },
+    counted: ["segment"],
+    createdKnown: true,
+    asWritten: false,
+    days,
+    knownDays,
+    ...parts,
+  };
+  return { ...aaCards, year, busiestDay };
+}
+
+describe("the year day by day on the busiest day card", () => {
+  it("gives each day a level of four, by its share of the busiest day, and never level 0 to a day with a change", () => {
+    const { grid } = word(dayCard([0, 1, 3, 5, 7, 9]), "busiest-day");
+    expect(grid.levels.slice(0, 6)).toEqual([0, 1, 2, 3, 4, 4]);
+    expect(grid.levels).toHaveLength(365);
+    const many = word(dayCard([1000, 1]), "busiest-day").grid.levels;
+    expect(many.slice(0, 2)).toEqual([4, 1]);
+  });
+
+  it("leaves the days after the files end blank, and says the day they end", () => {
+    const words = word(dayCard([0, 2], 278), "busiest-day");
+    expect(words.grid.levels.slice(0, 278).every((level) => level !== null)).toBe(true);
+    expect(words.grid.levels.slice(278).every((level) => level === null)).toBe(true);
+    expect(words.gridLabel).toBe("Each square is a day of 2026. A brighter square had more creates and edits. The files end on October 5.");
+    expect(word(dayCard([0, 2]), "busiest-day").grid.levels).not.toContain(null);
+  });
+
+  it("starts the grid on the weekday of January 1, Monday as 0", () => {
+    expect(word(dayCard([0, 2]), "busiest-day").grid.firstWeekday).toBe(3);
+    expect(word(dayCard([0, 2], 366, 2028), "busiest-day").grid).toMatchObject({ firstWeekday: 5 });
+    expect(word(dayCard([0, 2], 366, 2040), "busiest-day").grid).toMatchObject({ firstWeekday: 6 });
+    expect(word(dayCard([0, 2], 366, 2040), "busiest-day").gridLabel).toMatch(/^Each square is a day of 2040\./);
+  });
+
+  it("says created or edited when the files give no created dates", () => {
+    const cards = dayCard([0, 2], 365, 2026, { createdKnown: false, counted: ["segment", "calculatedMetric"] });
+    expect(word(cards, "busiest-day").gridLabel).toBe(
+      "Each square is a day of 2026. A brighter square had more segments and calculated metrics created or edited.",
+    );
+  });
+
+  it("puts the grid's line in the words under the image, after the busiest day", () => {
+    const words = word(cjaCards, "busiest-day");
+    expect(linesOf(words)).toEqual([
+      words.lead,
+      words.day,
+      words.detail,
+      words.gridLabel,
+      words.weekdayLead,
+      `${words.weekdays.big}: ${words.weekdays.label}`,
+    ]);
   });
 });
 

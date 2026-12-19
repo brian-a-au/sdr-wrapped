@@ -7,6 +7,7 @@ import { deal, makeRandom, sum } from "./random.ts";
 import {
   buildYear,
   check,
+  dayTotals,
   DECEMBER,
   type Item,
   itemsAt,
@@ -361,6 +362,7 @@ export function cjaYear(): CjaYear {
     /** Segments and calculated metrics in the December snapshot. Every one of them says yes or no. */
     approved: { families: ["segment", "calculatedMetric"], approved: dated.approved, saying: builtInDecember },
     ...plantedDays(DAYS, ["segment", "calculatedMetric"], MONTH_NAMES),
+    ...dayTotals(items, CJA_YEAR),
     /**
      * The first rule of the archetype table that the year meets: 8 or more functions in use, and
      * a complexity score of 80 or more. The highest score in December is on a component nobody

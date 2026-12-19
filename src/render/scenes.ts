@@ -255,11 +255,40 @@ function busiestMonth(measure: Measure, words: BusiestMonthWords, context: Scene
   return card(measure, words.key, theme, context, words.footnote, [top, chart(measure, words)]);
 }
 
+/**
+ * The squares of the year day by day: 14 pixels with a gap of 2, so 54 weeks are 862 wide and 7
+ * days are 110 high. Each text on the card is cut to a number of lines, so the grid always fits at this size.
+ */
+const CELL = 14;
+const CELL_GAP = 2;
+const WEEK = 7;
+/** The color of each level, 0 for a day with no change. */
+const DAY_COLORS: readonly string[] = [COLORS.ruleOnInk, COLORS.grid1, COLORS.grid2, COLORS.grid3, COLORS.grid4];
+
+/** The year day by day: weeks as columns from left to right, Monday at the top. A day after the files end is left blank. */
+function dayGrid(grid: BusiestDayWords["grid"]): Block {
+  const step = CELL + CELL_GAP;
+  const weeks = Math.ceil((grid.firstWeekday + grid.levels.length) / WEEK);
+  const height = WEEK * step - CELL_GAP;
+  return {
+    width: weeks * step - CELL_GAP,
+    height,
+    baseline: height,
+    draw: (x, y) =>
+      grid.levels.flatMap((level, index) => {
+        if (level === null) return [];
+        const slot = grid.firstWeekday + index;
+        const square = shape(CELL, CELL, { fill: DAY_COLORS[level] ?? COLORS.grid4, radii: 3 });
+        return square.draw(x + Math.floor(slot / WEEK) * step, y + (slot % WEEK) * step);
+      }),
+  };
+}
+
 function busiestDay(measure: Measure, words: BusiestDayWords, context: SceneContext): Scene {
   const theme = INK;
   const top = column(
     [
-      text(measure, words.lead, { font: body(36), fill: theme.text, maxWidth: WIDTH }),
+      text(measure, words.lead, { font: body(36), fill: theme.text, maxWidth: WIDTH, maxLines: 1 }),
       fit(measure, words.day, {
         spacing: TIGHT,
         font: heading(0),
@@ -297,7 +326,7 @@ function busiestDay(measure: Measure, words: BusiestDayWords, context: SceneCont
     ],
     18,
   );
-  return card(measure, words.key, theme, context, words.footnote, [top, favorite]);
+  return card(measure, words.key, theme, context, words.footnote, [top, dayGrid(words.grid), favorite]);
 }
 
 const DISC = 84;

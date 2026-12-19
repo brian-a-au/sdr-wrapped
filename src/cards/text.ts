@@ -81,6 +81,14 @@ export interface BusiestDayWords extends Common<"busiest-day"> {
   weekdayLead: string;
   /** The favorite weekday and its count, e.g., "Tuesdays" and "104 creates and edits". */
   weekdays: Row;
+  /**
+   * The year day by day. `firstWeekday` is the weekday of January 1, 0 for Monday. `levels` has one
+   * entry for each day: null after the files end, 0 for a day with no change, and 1 to 4 by its
+   * share of the busiest day.
+   */
+  grid: { firstWeekday: number; levels: Array<number | null> };
+  /** What the grid shows, in one or two sentences, for people who cannot see it. */
+  gridLabel: string;
 }
 
 export interface TopBuildersWords extends Common<"top-builders"> {
@@ -396,8 +404,17 @@ function changes(count: number, createdKnown: boolean, counted: readonly DatedFa
   return createdKnown ? createsAndEdits(count) : `${number(count)} ${families(counted, count)} created or edited`;
 }
 
+/** Writes a day with no year, e.g., "October 5" for Date.UTC(2026, 0, 278), the 278th day of 2026. */
+const NTH_DAY = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
+
+/** The levels of the grid: a day's share of the busiest day, as 1 to 4, and null after the files end. */
+const GRID_LEVELS = 4;
+
 function busiestDayWords(card: BusiestDayCard, zone: string): BusiestDayWords {
   const { favorite } = card;
+  const year = Number(card.day.slice(0, 4));
+  const more = card.createdKnown ? "creates and edits" : `${families(card.counted)} created or edited`;
+  const ends = card.knownDays < card.days.length ? ` The files end on ${NTH_DAY.format(Date.UTC(year, 0, card.knownDays))}.` : "";
   return {
     key: "busiest-day",
     name: "Busiest day",
@@ -407,6 +424,12 @@ function busiestDayWords(card: BusiestDayCard, zone: string): BusiestDayWords {
     detail: `A ${card.weekday}, with ${changes(card.count, card.createdKnown, card.counted)}.`,
     weekdayLead: "Your favorite weekday",
     weekdays: { big: `${favorite.weekday}s`, label: changes(favorite.count, card.createdKnown, card.counted) },
+    grid: {
+      // A date with no zone keeps its own digits, so this is the weekday of January 1 of the year.
+      firstWeekday: localDate(`${year}-01-01`, zone).weekday,
+      levels: card.days.map((count, index) => (index < card.knownDays ? Math.ceil((GRID_LEVELS * count) / card.count) : null)),
+    },
+    gridLabel: `Each square is a day of ${year}. A brighter square had more ${more}.${ends}`,
     // A day is taken in the zone, and the footnote names it. No time of day is shown: its zone is often a guess.
     footnote: `${byDates(card.counted, card.createdKnown)}${daysIn(zone, card.asWritten)}`,
   };
@@ -910,7 +933,7 @@ export function linesOf(words: CardWords | SummaryWords): string[] {
         words.bars.map((bar) => `${bar.short} ${number(bar.value)}`).join(", "),
       ];
     case "busiest-day":
-      return [words.lead, words.day, words.detail, words.weekdayLead, `${words.weekdays.big}: ${words.weekdays.label}`];
+      return [words.lead, words.day, words.detail, words.gridLabel, words.weekdayLead, `${words.weekdays.big}: ${words.weekdays.label}`];
     case "top-builders":
       return [words.lead, ...words.rows.map((row) => `${row.rank}. ${row.builder}, ${row.count}`)];
     case "vintage":

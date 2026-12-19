@@ -35,16 +35,24 @@ async function busiestDay(page: Page): Promise<string[]> {
   return page.getByRole("article", { name: "Busiest day", exact: true }).locator("p").allTextContents();
 }
 
+/** The grid's line: the files end on the day of the last snapshot in the zone, from the time planted for it. */
+function gridLine(snapshotTimes: readonly string[], zone: string): string {
+  const end = new Date(snapshotTimes.at(-1) ?? "").toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: zone });
+  return `Each square is a day of ${cja.year}. A brighter square had more creates and edits. The files end on ${end}.`;
+}
+
 function busiestDayLines(
   day: { day: string; weekday: string; count: number },
   favorite: { weekday: string; count: number },
   families: string,
   zone: string,
+  snapshotTimes: readonly string[],
 ): string[] {
   return [
     "Your busiest day was",
     dayName(day.day),
     `A ${day.weekday}, with ${day.count} creates and edits.`,
+    gridLine(snapshotTimes, zone),
     "Your favorite weekday",
     `${favorite.weekday}s: ${favorite.count} creates and edits`,
     `${families}, by created and modified dates. Days in ${zone}.`,
@@ -69,13 +77,13 @@ test.describe("on a computer in the planted zone", () => {
         ZONED,
       ]);
       const utcDay = { day: counts.busiestDay.date, weekday: counts.busiestDay.weekday, count: counts.busiestDay.count };
-      expect(await busiestDay(page)).toEqual(busiestDayLines(utcDay, counts.favoriteWeekday, families, "UTC"));
+      expect(await busiestDay(page)).toEqual(busiestDayLines(utcDay, counts.favoriteWeekday, families, "UTC", counts.snapshotTimes));
 
       await select.focus();
       await select.selectOption(ZONED);
       await expect
         .poll(() => busiestDay(page))
-        .toEqual(busiestDayLines(counts.zoned.busiestDay, counts.zoned.favoriteWeekday, families, ZONED));
+        .toEqual(busiestDayLines(counts.zoned.busiestDay, counts.zoned.favoriteWeekday, families, ZONED, counts.snapshotTimes));
       await expect(select).toBeFocused();
       await expect(select).toHaveValue(ZONED);
     }
@@ -113,6 +121,7 @@ test.describe("on a computer in the planted zone", () => {
       .poll(() => page.evaluate(() => (globalThis as unknown as { copiedTexts: string[] }).copiedTexts))
       .toEqual([
         `Your busiest day was ${dayName(zoned.busiestDay.day)}. A ${zoned.busiestDay.weekday}, with ${zoned.busiestDay.count} creates and edits. ` +
+          `${gridLine(cja.snapshotTimes, ZONED)} ` +
           `Your favorite weekday. ${zoned.favoriteWeekday.weekday}s: ${zoned.favoriteWeekday.count} creates and edits.`,
       ]);
 
@@ -227,8 +236,8 @@ test.describe("a mixed set on a computer east of UTC", () => {
 });
 
 test("with the real fonts, the busiest day names the longest zone whole, with days as written, inside its margin", async ({ page }) => {
-  // Both have 30 characters. Chromium lists the first as "America/Buenos_Aires", so it gets the second.
-  const LONGEST = ["America/Argentina/Buenos_Aires", "America/Argentina/Rio_Gallegos"];
+  // The longest zones a browser lists have 30 characters, e.g., "America/Argentina/Rio_Gallegos". Any of them will do: the point is the width.
+  const LONGEST = 30;
   // Two segments and two calculated metrics made on one day, each at a time the file gives no zone for.
   const AT = "2026-09-14 03:00:00";
   const segment = (id: string) => ({ segment_id: id, segment_name: `Made-up segment ${id}`, created: AT, modified: AT });
@@ -250,8 +259,8 @@ test("with the real fonts, the busiest day names the longest zone whole, with da
   await page.goto("./");
   await chooseFiles(page, [madeUp]);
   const options = await zoneSelect(page).locator("option").allTextContents();
-  const ZONE = LONGEST.find((zone) => options.includes(zone)) ?? "";
-  test.skip(ZONE === "", `This browser lists neither ${LONGEST.join(" nor ")}.`);
+  const ZONE = options.find((zone) => zone.length >= LONGEST) ?? "";
+  expect(ZONE, `a zone of ${LONGEST} characters or more in the select`).not.toBe("");
   await zoneSelect(page).selectOption(ZONE);
   await cardsInPageFonts(page);
   const card = page.getByRole("article", { name: "Busiest day", exact: true });
