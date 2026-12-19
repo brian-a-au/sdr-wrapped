@@ -85,10 +85,13 @@ export async function loadFonts(onLate: () => void): Promise<void> {
 async function whenLate(pen: CanvasRenderingContext2D, onLate: () => void): Promise<void> {
   try {
     await loadAll();
-    if ((await tryFonts(pen, performance.now() + MOST_WAIT)) === "ready") onLate();
+    if ((await tryFonts(pen, performance.now() + MOST_WAIT)) !== "ready") return;
   } catch {
     // A font file failed, so the cards keep the stand-in.
+    return;
   }
+  // Called in a microtask, so an error in the redraw is thrown as a page error and is not lost.
+  queueMicrotask(onLate);
 }
 
 /** Waits for a promise for at most the given time. It gives undefined when the time is up first. */

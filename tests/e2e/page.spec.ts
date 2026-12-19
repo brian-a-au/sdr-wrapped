@@ -84,8 +84,8 @@ test("puts the AA sample before the CJA sample, on the page and for the keyboard
   const sample = page.getByRole("group", { name: "Try with sample SDR data" });
   await expect(sample.getByRole("button")).toHaveText(["AA", "CJA"]);
   await sample.getByRole("button", { name: "Try with sample AA SDR data" }).focus();
-  // Safari moves to a button with Option and Tab. Tab alone skips buttons there.
-  await page.keyboard.press(browserName === "webkit" ? "Alt+Tab" : "Tab");
+  // WebKit on the Mac moves to a button with Option and Tab. Tab alone skips buttons there.
+  await page.keyboard.press(browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab");
   await expect(sample.getByRole("button", { name: "Try with sample CJA SDR data" })).toBeFocused();
 });
 

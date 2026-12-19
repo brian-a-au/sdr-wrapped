@@ -250,6 +250,8 @@ test("when the fonts come after the ten seconds, the cards are drawn again with 
   await button.focus();
 
   for (const route of held) await route.continue();
+  // Wait for the page's own font, so the measurement below is made with it and not a stand-in.
+  await page.waitForFunction(() => document.fonts.check("600 26px Inter"));
   // The cards are drawn again, now measured with the page's own fonts.
   await expect.poll(() => cornersAtMargin(page), { timeout: 10_000 }).toBe(true);
   expect(await drawn(page, "Summary")).toContain("Orbit Lab, ");
