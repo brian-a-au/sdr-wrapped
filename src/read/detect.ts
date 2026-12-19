@@ -13,9 +13,10 @@ export function detectKind(data: unknown): DetectedKind | null {
   if (!isRecord(data)) return null;
   const has = (key: string) => Object.hasOwn(data, key);
 
-  // cja_auto_sdr snapshot: snapshot_version and data_view_id at the top level. It has a metadata object,
-  // metrics and dimensions too, so it is told apart from the JSON output first.
-  const cjaSnapshot = has("snapshot_version") && has("data_view_id");
+  // cja_auto_sdr snapshot: snapshot_version, with data_view_id or metrics at the top level. It has a metadata
+  // object, metrics and dimensions too, so it is told apart from the JSON output first. Without its
+  // data_view_id it is still a snapshot, so the reader can say what is missing.
+  const cjaSnapshot = has("snapshot_version") && (has("data_view_id") || has("metrics"));
   // cja_auto_sdr JSON output: a metadata object, plus metrics and dimensions. The reader then asks for the data view ID.
   const cja = !cjaSnapshot && isRecord(own(data, "metadata")) && has("metrics") && has("dimensions");
   // aa_auto_sdr snapshot: schema starts with "aa-sdr-snapshot/".

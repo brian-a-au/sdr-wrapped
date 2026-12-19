@@ -334,16 +334,34 @@ describe("cja_auto_sdr snapshots", () => {
   it("says what is wrong with a snapshot, and where", () => {
     const noId = cjaSnapshot();
     delete noId.data_view_id;
-    noId.data_view_name = "Test data view";
-    // Without the data view ID, it is no longer told as a snapshot.
-    expect(readFile("a.json", text(noId)).status).toBe("bad");
+    expect(badMessage(noId)).toBe("This looks like a cja_auto_sdr snapshot, but data_view_id is missing.");
 
     const noTime = cjaSnapshot();
     noTime.created_at = "yesterday";
-    expect(badMessage(noTime)).toMatch(/^This looks like a cja_auto_sdr snapshot, but /);
+    expect(badMessage(noTime)).toBe(
+      "This looks like a cja_auto_sdr snapshot, but it has no time this page can read. The page takes the time from inside the file.",
+    );
 
     const badSegment = cjaSnapshot();
     (badSegment.segments_inventory as Json[])[0]!.segment_id = 7;
-    expect(badMessage(badSegment)).toContain("segments_inventory[0].segment_id");
+    expect(badMessage(badSegment)).toBe("This looks like a cja_auto_sdr snapshot, but segments_inventory[0].segment_id is not text.");
+
+    // A snapshot holds each inventory as a list, never as an object around one.
+    for (const wrong of [{ segments: [] }, { error: true }, 7]) {
+      const shaped = cjaSnapshot();
+      shaped.segments_inventory = wrong;
+      expect(badMessage(shaped)).toBe("This looks like a cja_auto_sdr snapshot, but segments_inventory is not a list.");
+    }
+  });
+
+  it("reads an inventory of null as not collected, and a time with no zone as UTC", () => {
+    const snapshot = cjaSnapshot();
+    snapshot.segments_inventory = null;
+    snapshot.calculated_metrics_inventory = null;
+    snapshot.created_at = "2026-03-28T13:00:00.000000";
+    const read = readSnapshot(snapshot).snapshot;
+    expect(read.segments).toEqual([]);
+    expect(read.calculatedMetrics).toEqual([]);
+    expect(read.takenAt).toBe("2026-03-28T13:00:00.000Z");
   });
 });

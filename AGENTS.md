@@ -14,7 +14,7 @@ Everything committed here is public at once, and so is the whole history. A file
 
 sdr-wrapped is a static web page. It turns SDR snapshots into shareable "year in review" cards about a team's year in Adobe Analytics (AA) or Customer Journey Analytics (CJA). There is no backend. Files are read in the browser tab and are gone on reload.
 
-It reads the JSON output and the snapshots of cja_auto_sdr and of aa_auto_sdr, and sdr-grader JSON output. For each tool, the JSON output and the snapshot hold the same components in two shapes.
+It reads the JSON output and the snapshots of cja_auto_sdr and of aa_auto_sdr, and sdr-grader JSON output. For each tool, the JSON output and the snapshot hold the same components in two shapes, except that a cja_auto_sdr snapshot has no derived fields.
 
 The work is done in phases, one branch and one pull request each. The owner reviews and merges. Phase 1 was the skeleton, the readers and the fixtures. Phase 2 added cards 1 to 6. Phase 3 draws each card as a 1080 by 1080 image, adds the summary card, and lets the person download the images as PNG files. Phase 4 adds the two cards that compare files, the family grew and the glow-up, and what the person chooses before sharing: the year, the name on the cards, builders by name, and a switch on a card that hides a component's name. Phase 5 tried the page on real files on the owner's computer, kept outside the repository, and fixed what they showed. Phase 7 gave the page and the cards the look of design direction 2.
 

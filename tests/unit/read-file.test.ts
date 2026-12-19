@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MAX_FILE_BYTES } from "../../src/read/limits.ts";
 import { readFile } from "../../src/read/read-file.ts";
-import { aaOutput, aaSnapshot, cjaOutput, graderOutput, text } from "./helpers/samples.ts";
+import { aaOutput, aaSnapshot, cjaOutput, cjaSnapshot, graderOutput, text } from "./helpers/samples.ts";
 
 const KINDS = "It reads cja_auto_sdr or aa_auto_sdr JSON output or snapshots, and sdr-grader JSON output.";
 
@@ -103,6 +103,7 @@ function withoutValueAt(data: unknown, path: Array<string | number>): unknown {
 describe("a reader never throws", () => {
   const samples: Array<[string, unknown]> = [
     ["cja_auto_sdr output", cjaOutput()],
+    ["cja_auto_sdr snapshot", cjaSnapshot()],
     ["aa_auto_sdr snapshot", aaSnapshot()],
     ["aa_auto_sdr JSON output", aaOutput()],
     ["sdr-grader output", graderOutput()],
