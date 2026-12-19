@@ -20,7 +20,21 @@ All notable changes to sdr-wrapped are listed here. The project follows [semanti
 - Local checks in a pre-push hook: format, types, lint, unused code, unit tests, build, bundle size, and browser tests in Chromium, Firefox and WebKit.
 - The page reads the JSON output of aa_auto_sdr (`--format json`) as well as its snapshots. Both give the same report suite.
 
+- The page is published at https://brian-a-au.github.io/sdr-wrapped/, and the README shows the cards and the page.
+- CI runs every check on each pull request and on `main`, and dependency review checks new dependencies.
+
+### Changed
+
+- The page and the cards have a calmer, data-first look. Once files are loaded, the cards come first, the summary is shown large, and the list of files read folds away.
+- A new logo in the header and as the favicon: a box tied with a ribbon, with a block of data in each part.
+- The names switch says "Show names", and a card's switch says "Hide name". Their state alone says whether they are on.
+
 ### Fixed
+
+- In WebKit, the cards could now and then be laid out with the browser's own font. The page now waits until its fonts are in use.
+- Tab and screen readers follow the order of the page once cards are shown, and the status line shows above the cards.
+- The heading keeps the year the person picked when a file is added, and the cards start on the newest year that has cards.
+- Top builders names only the families with created dates in its footnote.
 
 - Files with modified dates and no created dates, as aa_auto_sdr often writes them, no longer count every change as an edit. Your year in numbers shows one "created or edited" number for them and says why.
 - Grades of one snapshot by two rubric packs are both kept. Before, the second was left out as a copy. The glow-up picks its pack the same way whatever the order of the files, and names the pack when there is more than one.

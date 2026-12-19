@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md)
 
-This repository is private. It gets no tags, no releases and no published page until the owner decides it is ready. The owner starts every step on this page. Nobody else does, and no tool does it on its own.
+The repository went public on 2026-12-18, after the steps under "Going public". They are kept here as the record of what was checked. The owner starts every step on this page. Nobody else does, and no tool does it on its own.
 
 ## Going public
 

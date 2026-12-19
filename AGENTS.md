@@ -2,11 +2,13 @@
 
 Guidance for coding agents working in this repository. `CLAUDE.md` imports this file (`@AGENTS.md`).
 
-## This repository is private
+## This repository is public
 
-**Do not make this repository public, turn on GitHub Pages, tag it, cut a release, or publish a package unless the owner asks for that step in so many words.** A go-ahead for one step is not a go-ahead for the next. `docs/RELEASING.md` has the checklist for going public. The owner starts it, never an agent.
+The repository is public, and the page is published at https://brian-a-au.github.io/sdr-wrapped/ from `main`. Every merge to `main` publishes the page again.
 
-Everything committed here goes public with the repository one day, and so does the whole history. A file that is deleted later stays in the history. Treat every commit as public.
+**Do not tag it, cut a release, or publish a package unless the owner asks for that step in so many words.** A go-ahead for one step is not a go-ahead for the next. `docs/RELEASING.md` has the steps for a version. The owner starts them, never an agent.
+
+Everything committed here is public at once, and so is the whole history. A file that is deleted later stays in the history.
 
 ## Project overview
 
@@ -34,7 +36,7 @@ The look follows design direction 2, "calm and data-first", which the owner chos
 |---|---|
 | `npm run dev` | Vite dev server. It has no Content Security Policy, since Vite injects inline styles there. |
 | `npm run build` | Static build into `dist/`. |
-| `npm run preview` | Builds, then serves `dist/` at http://localhost:4173/. This is how the owner tries the page while the repository is private. |
+| `npm run preview` | Builds, then serves `dist/` at http://localhost:4173/. This is how to try a change before it is merged. |
 | `npm run format` / `npm run format:check` | oxfmt on TypeScript files (`.oxfmtrc.json`). Never Markdown, JSON, CSS or HTML. |
 | `npm run check` | TypeScript, strict, with `noUncheckedIndexedAccess` and `erasableSyntaxOnly`. |
 | `npm run lint` | Oxlint with type-aware rules (`.oxlintrc.json`). An unused disable comment fails. |
@@ -45,7 +47,7 @@ The look follows design direction 2, "calm and data-first", which the owner chos
 | `npm run check:all` | All of the checks above, in order. |
 | `npm run fixtures` | Writes `fixtures/` again. The result is the same bytes every time. |
 
-Run `npm run check:all` before each push. The pre-push hook (`.githooks/pre-push`) runs the same eight checks in the same order and stops the push on the first failure. `npm install` sets the hook up. While the repository is private, these local checks are the ones that count.
+Run `npm run check:all` before each push. The pre-push hook (`.githooks/pre-push`) runs the same eight checks in the same order and stops the push on the first failure. `npm install` sets the hook up. CI runs them again on every pull request and on `main`.
 
 ## Layout
 

@@ -1,7 +1,7 @@
 name: CI
 
-# Runs every check, in the same order as the pre-push hook. While the
-# repository is private, the local checks are the ones that count.
+# Runs every check, in the same order as the pre-push hook. On a pull request,
+# dependency review also stops a new dependency with a known vulnerability.
 on:
   push:
     branches: [main]
@@ -54,3 +54,15 @@ jobs:
           name: playwright-results
           path: test-results/
           retention-days: 7
+
+  dependency-review:
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: moderate
