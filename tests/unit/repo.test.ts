@@ -146,8 +146,10 @@ describe("the fonts", () => {
       .filter((line) => !line.trim().startsWith('<meta property="og:'));
     // Each allowed link is taken out only as a whole href, so a longer address that starts with one is still found.
     const sources = LINKS.reduce((text, link) => text.replaceAll(`href="${link}"`, ""), [...page, read("src", "styles.css")].join("\n"));
-    // An address with no scheme, e.g., "//x.com", is an address to another site too.
-    expect(sources).not.toMatch(/fonts\.googleapis|fonts\.gstatic|@import|https?:\/\/|\/\/[a-z0-9-]+\.[a-z]/i);
+    // An address with no scheme, e.g., "//x.com", "//localhost" or "//[::1]", is an address to another site too.
+    const foreign = /fonts\.googleapis|fonts\.gstatic|@import|https?:\/\/|\/\/[\p{L}\p{N}[%_-]/iu;
+    for (const address of ["//x.com", "//localhost", "//127.0.0.1", "//[::1]"]) expect(`url(${address}/a)`).toMatch(foreign);
+    expect(sources).not.toMatch(foreign);
   });
 
   it("point the link preview only at the page's own site, and at an image the build has", () => {

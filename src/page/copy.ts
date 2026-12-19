@@ -63,12 +63,19 @@ export function canSharePng(): boolean {
 /**
  * Hands a PNG to the system's share sheet, as a file with this name and nothing else: no text, no
  * title and no address. The person writes their own words there. The page itself sends nothing.
+ * When `isShown` says the image is no longer the one on the page once the PNG is made, e.g., a
+ * name was hidden meanwhile, nothing is handed over.
  *
  * A browser allows a share only for a few seconds after the click. The PNG is made after the
- * first click that needs it, in a small part of that time, and is ready at once for a later click.
+ * first click that needs it, and no browser says how long that takes. In the browser tests,
+ * headless Chromium was seen to wait about seven seconds before it made one, longer than the
+ * click allows. When that happens, the share is refused and the button reads "Not shared". The
+ * PNG is kept for the cards shown, so the next click shares at once.
  */
-export async function sharePng(name: string, png: Promise<Uint8Array<ArrayBuffer>>): Promise<void> {
-  await navigator.share({ files: [new File([await png], name, { type: "image/png" })] });
+export async function sharePng(name: string, png: Promise<Uint8Array<ArrayBuffer>>, isShown: () => boolean): Promise<void> {
+  const bytes = await png;
+  if (!isShown()) return;
+  await navigator.share({ files: [new File([bytes], name, { type: "image/png" })] });
 }
 
 /**

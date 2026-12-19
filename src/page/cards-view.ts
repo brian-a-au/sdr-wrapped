@@ -53,8 +53,10 @@ let drawn: Drawn[] = [];
 let shown: { model: Model; sample: boolean; onError: () => void } | null = null;
 let choices: Choices = noChoices(0);
 /**
- * How many times the cards were drawn. A copy or a share that ends after they were drawn again
- * shows nothing: the button with the same id may show another image now.
+ * How many times the cards were drawn. A copy or a share whose PNG is made after they were drawn
+ * again hands over nothing, since the image shown now may differ, e.g., with a name hidden. And
+ * one that ends after they were drawn again shows nothing: the button with the same id may show
+ * another image now.
  */
 let draws = 0;
 
@@ -103,6 +105,13 @@ function pngBytes(image: Drawn): Promise<Uint8Array<ArrayBuffer>> {
 /** The PNG of a card as a file, for the download and the copy. */
 async function cardPng(image: Drawn): Promise<Blob> {
   return new Blob([await pngBytes(image)], { type: "image/png" });
+}
+
+/** The PNG of a card for a copy. It fails when the cards were drawn again before it was made, so the clipboard gets nothing. */
+async function copiedPng(image: Drawn, isShown: () => boolean): Promise<Blob> {
+  const png = await cardPng(image);
+  if (!isShown()) throw new Error("The cards were drawn again.");
+  return png;
 }
 
 async function savePng(image: Drawn): Promise<void> {
@@ -159,30 +168,32 @@ function cardButton(id: string, label: string, ariaLabel: string, onClick: (butt
 
 /**
  * A button that copies or shares, and then says how it went: `done` for a copy that worked, or
- * `failed`. Nothing is said when the cards were drawn again meanwhile, nor for what `quiet` lets pass.
+ * `failed`. `run` is told whether the cards are still the ones drawn at the click. Nothing is said
+ * when the cards were drawn again meanwhile, nor for what `quiet` lets pass.
  */
 function doButton(
   id: string,
   label: string,
   ariaLabel: string,
-  run: () => Promise<void>,
+  run: (isShown: () => boolean) => Promise<void>,
   said: { done?: string; failed: string; quiet?: (error: unknown) => boolean },
 ): HTMLElement {
   return cardButton(id, label, ariaLabel, (button) => {
     const at = draws;
+    const isShown = () => draws === at;
     let ran: Promise<void>;
     // A browser can refuse at once, e.g., an image type it does not take. That is a failure too.
     try {
-      ran = run();
+      ran = run(isShown);
     } catch (error) {
       ran = Promise.reject(error);
     }
     ran.then(
       () => {
-        if (draws === at && said.done) showDone(button, label, said.done);
+        if (isShown() && said.done) showDone(button, label, said.done);
       },
       (error: unknown) => {
-        if (draws === at && !said.quiet?.(error)) showDone(button, label, said.failed);
+        if (isShown() && !said.quiet?.(error)) showDone(button, label, said.failed);
       },
     );
   });
@@ -214,14 +225,16 @@ function drawCard(words: CardWords | SummaryWords, image: Drawn, canHide: boolea
   if (canHide && words.key !== "summary") buttons.append(hideButton(words.key, title.id));
   // Safari allows a copy only inside the click, so the PNG is asked for there and not awaited.
   if (can.copyImage)
-    buttons.append(doButton(`copy-${words.key}`, "Copy", `Copy ${words.name} as an image`, () => copyImage(cardPng(image)), COPIED));
-  // The alt text is made from the same words as the image, so a hidden name is hidden here too.
+    buttons.append(
+      doButton(`copy-${words.key}`, "Copy", `Copy ${words.name} as an image`, (isShown) => copyImage(copiedPng(image, isShown)), COPIED),
+    );
+  // The alt text is made at the click from the words shown then, so a hidden name is hidden here too.
   if (can.copyText)
     buttons.append(doButton(`alt-${words.key}`, "Alt text", `Copy alt text for ${words.name}`, () => copyText(altText(words)), COPIED));
   // A share that works says nothing here: the share sheet itself is the answer. Closing it is no failure.
   if (can.share)
     buttons.append(
-      doButton(`share-${words.key}`, "Share", `Share ${words.name}`, () => sharePng(image.file, pngBytes(image)), {
+      doButton(`share-${words.key}`, "Share", `Share ${words.name}`, (isShown) => sharePng(image.file, pngBytes(image), isShown), {
         failed: "Not shared",
         quiet: isNoFailure,
       }),

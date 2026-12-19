@@ -2,12 +2,15 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
+import { holdPng, pngsRead, releasePng } from "./helpers/hold-png.ts";
 import { expect, test } from "./helpers/test.ts";
 
 /** What the page handed to the share sheet, as the recorder kept it. */
 interface Shared {
   /** The files each canShare call was asked about. */
   asked: { name: string; type: string; size: number }[];
+  /** How many times share was called, counted as the call begins. */
+  calls: number;
   shares: {
     /** The keys of what the page handed over, e.g., ["files"]. */
     keys: string[];
@@ -19,19 +22,16 @@ interface Shared {
 
 /**
  * How the recorder answers: "share" takes the file, "abort" is the person closing the sheet,
- * "busy" is a sheet still open from an earlier click, "fail" is any other failure, "hold-fail"
- * fails only once the test calls `release()` in the page, "cannot" is a canShare that says no,
- * and "missing" is a browser with no canShare at all.
+ * "busy" is a sheet still open from an earlier click, "fail" is any other failure, "cannot" is a
+ * canShare that says no, and "missing" is a browser with no canShare at all.
  */
-type Answer = "share" | "abort" | "busy" | "fail" | "hold-fail" | "cannot" | "missing";
+type Answer = "share" | "abort" | "busy" | "fail" | "cannot" | "missing";
 
 /** Puts a recorder in place of navigator.canShare and navigator.share before the page loads. */
 async function recordShare(page: Page, answer: Answer): Promise<void> {
   await page.addInitScript((how: Answer) => {
-    const record: Shared = { asked: [], shares: [] };
-    let release: (() => void) | undefined;
-    const released = how === "hold-fail" ? new Promise<void>((resolve) => (release = resolve)) : Promise.resolve();
-    Object.assign(globalThis, { shared: record, release: () => release?.() });
+    const record: Shared = { asked: [], calls: 0, shares: [] };
+    Object.assign(globalThis, { shared: record });
     const canShare = (data?: ShareData) => {
       for (const file of data?.files ?? []) record.asked.push({ name: file.name, type: file.type, size: file.size });
       return how !== "cannot";
@@ -40,8 +40,8 @@ async function recordShare(page: Page, answer: Answer): Promise<void> {
     Object.defineProperty(navigator, "share", {
       configurable: true,
       value: async (data: ShareData) => {
+        record.calls += 1;
         const active = (navigator as { userActivation?: { isActive: boolean } }).userActivation?.isActive ?? null;
-        await released;
         const files = [];
         for (const file of data.files ?? []) {
           const bytes = await file.arrayBuffer();
@@ -52,7 +52,7 @@ async function recordShare(page: Page, answer: Answer): Promise<void> {
         record.shares.push({ keys: Object.keys(data), files, active });
         if (how === "abort") throw new DOMException("The person closed the share sheet.", "AbortError");
         if (how === "busy") throw new DOMException("A share is already open.", "InvalidStateError");
-        if (how === "fail" || how === "hold-fail") throw new DOMException("The share failed.", "DataError");
+        if (how === "fail") throw new DOMException("The share failed.", "DataError");
       },
     });
   }, answer);
@@ -148,19 +148,23 @@ test("a second click while the share sheet is open shows nothing", async ({ page
   expect(await page.locator("#card-status").textContent()).toBe("");
 });
 
-test("a share that fails after the cards were drawn again shows nothing", async ({ page }) => {
+test("a share whose PNG comes after the cards were drawn again hands over nothing and shows nothing", async ({ page }) => {
   // The page's timers run on a clock the test moves, to look past the live region's short wait.
   await page.clock.install();
-  await recordShare(page, "hold-fail");
+  await holdPng(page);
+  await recordShare(page, "share");
   await loadSample(page);
   const card = page.getByRole("article", { name: "Vintage award", exact: true });
   const first = card.getByRole("button", { name: "Share Vintage award" });
   const old = await first.elementHandle();
   await first.click();
+  // The held PNG shows the name. The image on the page now hides it.
   await card.getByRole("button", { name: "Hide name", pressed: false }).click();
   await expect(card.getByRole("button", { name: "Hide name", pressed: true })).toBeVisible();
-  await page.evaluate(() => (globalThis as unknown as { release: () => void }).release());
-  await expect.poll(async () => (await shared(page)).shares.length, MAKING_PNG).toBe(1);
+  await releasePng(page);
+  // Once the page has the PNG's bytes, it decides before the test can look. It called nothing.
+  await expect.poll(async () => pngsRead(page), MAKING_PNG).toBe(1);
+  expect((await shared(page)).calls).toBe(0);
   await page.clock.runFor(500);
   expect(await old?.textContent()).toBe("Share");
   expect(await card.getByRole("button", { name: "Share Vintage award" }).textContent()).toBe("Share");
@@ -190,7 +194,9 @@ for (const answer of ["cannot", "missing"] as const) {
 
 test.describe("with the real share sheet", () => {
   // Only WebKit on macOS has a share sheet these tests can use. Elsewhere navigator.share may be
-  // missing, may refuse files, or may never settle with no share sheet to answer it.
+  // missing, may refuse files, or may never settle with no share sheet to answer it. CI runs on
+  // Linux, so it never runs this test: there, the tests above with the recorder are all the share
+  // tests that run.
   test.skip(
     ({ browserName }) => browserName !== "webkit" || process.platform !== "darwin",
     "Only WebKit on macOS has navigator.share with files here.",

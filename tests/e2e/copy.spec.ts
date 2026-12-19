@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
 import { expected } from "./helpers/files.ts";
+import { holdPng, releasePng } from "./helpers/hold-png.ts";
 import { expect, test } from "./helpers/test.ts";
 
 const { cja } = expected;
@@ -16,6 +17,8 @@ interface Copied {
   /** Each image, with its first eight bytes and the SHA-256 of all of them. */
   images: { types: string[]; head: number[]; sha256: string }[];
   texts: string[];
+  /** How many image writes failed since the PNG they were promised never came. */
+  noPng: number;
   /** For each write, true when it began while the click that asked for it was still being handled. */
   inClick: boolean[];
 }
@@ -23,19 +26,17 @@ interface Copied {
 /**
  * Puts a recorder in place of the clipboard's write and writeText before the page loads. It keeps
  * what the page hands over. With "refuse", each write fails, as when the person refused the
- * permission. With "hold", an image write waits until the test calls `release()` in the page.
+ * permission. An image write whose promised PNG fails writes nothing and fails, as a browser's does.
  *
  * It also notes whether each write began inside the click, as Safari requires: a flag is set before
  * the page's own click listeners run and cleared after them. A write that waited for the PNG first
  * would begin after the flag is cleared.
  */
-async function recordClipboard(page: Page, how: "copy" | "refuse" | "hold" = "copy"): Promise<void> {
+async function recordClipboard(page: Page, how: "copy" | "refuse" = "copy"): Promise<void> {
   await page.addInitScript((answer: string) => {
     const fail = answer === "refuse";
-    const record: Copied = { images: [], texts: [], inClick: [] };
-    let release: (() => void) | undefined;
-    const released = answer === "hold" ? new Promise<void>((resolve) => (release = resolve)) : Promise.resolve();
-    Object.assign(globalThis, { copied: record, release: () => release?.() });
+    const record: Copied = { images: [], texts: [], noPng: 0, inClick: [] };
+    Object.assign(globalThis, { copied: record });
     let clicking = false;
     globalThis.addEventListener("click", () => (clicking = true), { capture: true });
     globalThis.addEventListener("click", () => (clicking = false));
@@ -43,9 +44,14 @@ async function recordClipboard(page: Page, how: "copy" | "refuse" | "hold" = "co
       value: async (items: ClipboardItem[]) => {
         record.inClick.push(clicking);
         if (fail) throw new DOMException("The person refused.", "NotAllowedError");
-        await released;
         for (const item of items) {
-          const blob = await item.getType("image/png");
+          let blob: Blob;
+          try {
+            blob = await item.getType("image/png");
+          } catch {
+            record.noPng += 1;
+            throw new DOMException("The image never came.", "NotAllowedError");
+          }
           const bytes = await blob.arrayBuffer();
           const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
           const sha256 = Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -196,22 +202,26 @@ test("a choice that draws the cards again ends the Copied state at once", async 
   expect(await page.getByRole("button", { name: "Copy Approved as an image" }).textContent()).toBe("Copy");
 });
 
-test("a copy that ends after the cards were drawn again shows nothing", async ({ page }) => {
+test("a copy whose PNG comes after the cards were drawn again copies nothing and shows nothing", async ({ page }) => {
   // The page's timers run on a clock the test moves, so the test can look past the live region's
   // short wait and inside the button's two seconds without waiting on a fixed time.
   await page.clock.install();
-  await recordClipboard(page, "hold");
+  await holdPng(page);
+  await recordClipboard(page);
   await loadSample(page);
   const card = page.getByRole("article", { name: "Vintage award", exact: true });
   const first = card.getByRole("button", { name: "Copy Vintage award as an image" });
   const old = await first.elementHandle();
   await first.click();
+  // The write began inside the click, with a promise of the PNG, and the PNG is held back.
   await expect.poll(async () => (await copied(page)).inClick).toEqual([true]);
-  // The image on the clipboard still shows the name. The new button's image hides it.
+  // The held PNG shows the name. The image on the page now hides it.
   await card.getByRole("button", { name: "Hide name", pressed: false }).click();
   await expect(card.getByRole("button", { name: "Hide name", pressed: true })).toBeVisible();
-  await page.evaluate(() => (globalThis as unknown as { release: () => void }).release());
-  await expect.poll(async () => (await copied(page)).images.length, MAKING_PNG).toBe(1);
+  await releasePng(page);
+  // The promise of the PNG failed, so the write failed, and nothing went on the clipboard.
+  await expect.poll(async () => (await copied(page)).noPng, MAKING_PNG).toBe(1);
+  expect((await copied(page)).images).toEqual([]);
   // Past the live region's wait, and well inside the two seconds a result is shown.
   await page.clock.runFor(500);
   expect(await old?.textContent()).toBe("Copy");
