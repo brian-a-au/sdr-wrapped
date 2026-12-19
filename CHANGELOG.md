@@ -14,6 +14,8 @@ All notable changes to sdr-wrapped are listed here. The project follows [semanti
 - An archetype card, the last card: one label for the year, the architect, the collaborator, the builder, the refiner or the keeper, with one sentence that says why and the numbers its rule read. The architect is for CJA only.
 - A "Copy" button on each card puts its image on the clipboard, the same PNG that the "PNG" button saves. It reads "Copied" for about two seconds. A browser that cannot copy an image does not show it.
 - An "Alt text" button on each card copies its words as one short paragraph to paste as the image's alt text. With a name or tags hidden on the card, the text hides them too.
+- A "Share" button on each card hands its PNG, the same one the "PNG" button saves, to the system's share sheet, with no words of its own. It reads "Not shared" for about two seconds when the share fails. A browser that cannot share a PNG file does not show it.
+- Two links next to "Download all as PNG", "Post a link on LinkedIn" and "Post a link on X", open each site with a link to the page. They carry the page's own address and nothing else, and nothing is sent unless the person clicks one.
 
 ### Fixed
 

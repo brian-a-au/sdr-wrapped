@@ -24,7 +24,8 @@ sdr-wrapped makes shareable "year in review" cards from the SDR snapshots you sa
 
 - Up to fourteen cards about your year, and a summary card. Each card is a square image, 1080 by 1080 pixels.
 - A PNG file of each card, or all of the cards in one zip file.
-- Under each card, "Copy" puts its image on the clipboard, the same PNG that "PNG" saves, and "Alt text" copies its words as one paragraph to paste as the image's alt text in a post. A browser that cannot copy an image or text does not show the button.
+- Under each card, "Copy" puts its image on the clipboard, the same PNG that "PNG" saves, and "Alt text" copies its words as one paragraph to paste as the image's alt text in a post. A browser that cannot copy an image or text does not show the button. Where the system has a share sheet, "Share" hands it the same PNG, with no words of its own.
+- Next to "Download all as PNG", "Post a link on LinkedIn" and "Post a link on X" open each site with a link to this page. Add your card there yourself.
 - Choices before you share. You pick the year and the name on the cards, and you decide whether builders are shown by name.
 
 ![The page with the CJA sample loaded, with the year, the name on the cards, the names switch, and the cards](docs/images/page.png)
@@ -74,6 +75,8 @@ When you load files:
 - The top tags card shows your tags. It has a "Hide tags" switch.
 - None of your choices are saved. Check each image before you share it.
 - The copy buttons only put a card on the clipboard. The page never reads the clipboard.
+- "Share" hands the card's PNG to your system's share sheet, and you choose where it goes. The page sends nothing itself.
+- The page has two links to other sites: "Post a link on LinkedIn" and "Post a link on X". Each carries the page's own address and nothing else, never a card, a file or a name. Nothing is sent to LinkedIn or X unless you click one.
 
 ## Report a problem
 

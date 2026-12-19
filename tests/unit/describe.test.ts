@@ -1,9 +1,23 @@
 import { describe, expect, it } from "vitest";
 import { altText, cardsNote, chipsFor, imageName, fileRows, formatDay, summaryLine, yearsToTry } from "../../src/page/describe.ts";
-import type { BusiestMonthWords, MostComplexWords, SummaryWords, TopTagsWords, VintageWords } from "../../src/cards/text.ts";
+import { buildCards, type Cards } from "../../src/cards/index.ts";
+import {
+  type BusiestMonthWords,
+  CARDS_WITH_NAMES,
+  cardWords,
+  type CardWords,
+  linesOf,
+  type MostComplexWords,
+  summaryWords,
+  type SummaryWords,
+  type TextOptions,
+  type TopTagsWords,
+  type VintageWords,
+} from "../../src/cards/text.ts";
 import { buildModel } from "../../src/read/build-model.ts";
 import type { Loaded, Model } from "../../src/read/model.ts";
 import { readFile } from "../../src/read/read-file.ts";
+import { loadFixtures, modelOf } from "./helpers/fixtures.ts";
 import { aaSnapshot, cjaOutput, graderOutput, text } from "./helpers/samples.ts";
 
 type Json = Record<string, unknown>;
@@ -197,6 +211,15 @@ describe("cardsNote", () => {
   });
 });
 
+/** A line as the alt text says it: the kind and a tile's label in their own letter case, and "/ 100" as "of 100". */
+function said(words: CardWords | SummaryWords, line: string): { text: string; caseless: boolean } {
+  if ("kind" in words && line === words.kind) return { text: line, caseless: true };
+  if (words.key === "most-complex" && line === `${words.score} ${words.outOf}`)
+    return { text: line.replace("/ 100", "of 100"), caseless: false };
+  if (words.key === "summary" && words.tiles.some((tile) => line.startsWith(`${tile.label}: `))) return { text: line, caseless: true };
+  return { text: line, caseless: false };
+}
+
 describe("imageName", () => {
   it("names a file by the year and the card, with the cards in order", () => {
     expect(imageName(2026, "year-in-numbers", 0)).toBe("sdr-wrapped-2026-1-year-in-numbers.png");
@@ -282,5 +305,65 @@ describe("altText", () => {
       rows: [{ rank: "1", name: "PII / Email", count: "12 components", share: 1 }],
     };
     expect(altText(tags)).toBe("Top tags. 218 components have a tag. 1. PII / Email, 12 components.");
+  });
+
+  it("leaves out empty lines, and a lead that runs on into one still ends with a period", () => {
+    const month: BusiestMonthWords = {
+      ...common,
+      key: "busiest-month",
+      lead: "Your busiest month was",
+      month: "",
+      detail: "  ",
+      chartLabel: "",
+      bars: [],
+    };
+    expect(altText(month)).toBe("Your busiest month was.");
+    const tags: TopTagsWords = { ...common, key: "top-tags", title: "Top tags", lead: "", rows: [] };
+    expect(altText(tags)).toBe("Top tags.");
+  });
+
+  describe("says every line of the card, in order", () => {
+    const year = 2026;
+    const cjaCards = buildCards(modelOf(loadFixtures("cja", "grader")), year);
+    const aaCards = buildCards(modelOf(loadFixtures("aa")), year);
+    // The CJA year with names the page could misread: a colon prefix in capitals, a slash, and a name that ends in "to".
+    const odd: Cards = structuredClone(cjaCards);
+    if (odd.vintage) odd.vintage.name = "PROD: Checkout";
+    if (odd.mostComplex) odd.mostComplex.name = "Mobile / Web visits";
+    if (odd.mostShared) odd.mostShared.name = "Visits to";
+    if (odd.familyGrew) odd.familyGrew.newest = ["ACME: WEB", "Builds / Reports", "Return to"];
+    if (odd.topTags)
+      odd.topTags.tags = odd.topTags.tags.map((tag, index) => ({ ...tag, name: ["PII: EMAIL", "A / B", "Opt in to"][index] ?? tag.name }));
+    const optionSets: Array<[string, TextOptions]> = [
+      ["as shown", {}],
+      ["with names and tags hidden", { hideNames: new Set(CARDS_WITH_NAMES) }],
+      ["with names on", { showNames: true }],
+    ];
+
+    for (const [name, cards] of [
+      ["the CJA sample", cjaCards],
+      ["the AA sample", aaCards],
+      ["names the page could misread", odd],
+    ] as const) {
+      for (const [how, options] of optionSets) {
+        it(`on ${name}, ${how}`, () => {
+          const all = [...cardWords(cards, options)];
+          const theSummary = summaryWords(cards, { ...options, implementationName: "ACME: WEB / Reports to", sample: false });
+          const every = theSummary ? [...all, theSummary] : all;
+          expect(every.length).toBeGreaterThan(5);
+          for (const words of every) {
+            const alt = altText(words);
+            let from = 0;
+            for (const line of linesOf(words)) {
+              if (line.trim() === "") continue;
+              const { text: expected, caseless } = said(words, line);
+              const at = caseless ? alt.toLowerCase().indexOf(expected.toLowerCase(), from) : alt.indexOf(expected, from);
+              expect(at, `"${line}" in the alt text of ${words.key}: ${alt}`).toBeGreaterThanOrEqual(from);
+              from = at + expected.length;
+            }
+          }
+        });
+      }
+    }
   });
 });

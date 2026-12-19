@@ -1,16 +1,19 @@
 /**
- * Copies a card to the clipboard: its image as a PNG, or its words as alt text. Nothing is ever
- * read from the clipboard. A button says "Copied" or "Not copied" for about two seconds, and one
- * live region says it once for a screen reader.
+ * Copies a card to the clipboard, its image as a PNG or its words as alt text, and hands its PNG
+ * to the system's share sheet. Nothing is ever read from the clipboard. A button says how it went
+ * for about two seconds, e.g., "Copied" or "Not shared", and one live region says it once for a
+ * screen reader.
  */
 
-/** How long a button says "Copied" or "Not copied", in milliseconds. */
+/** How long a button says how it went, in milliseconds. */
 const SHOWN_FOR = 2000;
+/** How long the live region stays empty before it says the result, so the same result twice is said twice. */
+const QUIET_FOR = 100;
 
-/** The ids of the buttons that say "Copied" or "Not copied" now, each with the timer that puts its label back. */
+/** The ids of the buttons that say how it went now, each with the timer that puts its label back. */
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
-/** The frame that will fill the live region, if one is waiting. */
-let frame = 0;
+/** The timer that will fill the live region, if one is waiting. */
+let filling: ReturnType<typeof setTimeout> | undefined;
 
 /** The clipboard, where the browser has one. A page that is not served over HTTPS has none. */
 function clipboard(): Clipboard | undefined {
@@ -43,35 +46,59 @@ export function copyText(text: string): Promise<void> {
   return navigator.clipboard.writeText(text);
 }
 
+/** A made-up PNG, the signature alone. The browser is asked about it, never about a card's image. */
+const MADE_UP_PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+
+/** True when the browser can hand a PNG file to the system's share sheet. */
+export function canSharePng(): boolean {
+  const { canShare } = navigator as { canShare?: (data: ShareData) => boolean };
+  if (typeof canShare !== "function" || typeof navigator.share !== "function") return false;
+  return canShare.call(navigator, { files: [new File([new Uint8Array(MADE_UP_PNG)], "card.png", { type: "image/png" })] });
+}
+
+/**
+ * Hands a PNG to the system's share sheet, as a file with this name and nothing else: no text, no
+ * title and no address. The person writes their own words there. The page itself sends nothing.
+ *
+ * A browser allows a share only for a few seconds after the click. The PNG is made after the
+ * click, in a small part of that time, so the share still starts inside it.
+ */
+export async function sharePng(name: string, png: Promise<Uint8Array<ArrayBuffer>>): Promise<void> {
+  await navigator.share({ files: [new File([await png], name, { type: "image/png" })] });
+}
+
+/** True when the person closed the share sheet. That is not a failure, and nothing is shown. */
+export function isClosed(error: unknown): boolean {
+  return error instanceof DOMException && error.name === "AbortError";
+}
+
 function liveRegion(): HTMLElement | null {
   return document.getElementById("card-status");
 }
 
-/**
- * Shows on the button with this id, and says once, whether the copy worked. Then the button has its
- * label again. When the cards were drawn again while the copy ran, the new button gets the result.
- */
-export function showCopied(id: string, label: string, done: boolean): void {
-  const button = document.getElementById(id);
-  if (!button) return;
-  const said = done ? "Copied" : "Not copied";
+/** Shows on the button, and says once, how it went, e.g., "Copied". Then the button has its label again. */
+export function showDone(button: HTMLElement, label: string, said: string): void {
+  const { id } = button;
   clearTimeout(timers.get(id));
   button.textContent = said;
   const region = liveRegion();
+  clearTimeout(filling);
   if (region) {
-    // Emptied first and filled on the next frame, so a second "Copied" in a row is said again.
+    // Emptied first and filled a moment later, so a second "Copied" in a row is said again.
     region.textContent = "";
-    cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(() => {
+    filling = setTimeout(() => {
       region.textContent = said;
-    });
+    }, QUIET_FOR);
   }
   timers.set(
     id,
     setTimeout(() => {
       timers.delete(id);
       button.textContent = label;
-      if (timers.size === 0 && region) region.textContent = "";
+      if (timers.size > 0) return;
+      // The last result is over. A fill that is still waiting, e.g., in a hidden tab, never comes.
+      clearTimeout(filling);
+      if (region) region.textContent = "";
     }, SHOWN_FOR),
   );
 }
@@ -80,7 +107,7 @@ export function showCopied(id: string, label: string, done: boolean): void {
 export function stopCopied(): void {
   for (const timer of timers.values()) clearTimeout(timer);
   timers.clear();
-  cancelAnimationFrame(frame);
+  clearTimeout(filling);
   const region = liveRegion();
   if (region) region.textContent = "";
 }

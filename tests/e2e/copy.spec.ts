@@ -22,16 +22,20 @@ interface Copied {
 
 /**
  * Puts a recorder in place of the clipboard's write and writeText before the page loads. It keeps
- * what the page hands over. With `refuse`, each write fails, as when the person refused the permission.
+ * what the page hands over. With "refuse", each write fails, as when the person refused the
+ * permission. With "hold", an image write waits until the test calls `release()` in the page.
  *
  * It also notes whether each write began inside the click, as Safari requires: a flag is set before
  * the page's own click listeners run and cleared after them. A write that waited for the PNG first
  * would begin after the flag is cleared.
  */
-async function recordClipboard(page: Page, refuse = false): Promise<void> {
-  await page.addInitScript((fail: boolean) => {
+async function recordClipboard(page: Page, how: "copy" | "refuse" | "hold" = "copy"): Promise<void> {
+  await page.addInitScript((answer: string) => {
+    const fail = answer === "refuse";
     const record: Copied = { images: [], texts: [], inClick: [] };
-    Object.assign(globalThis, { copied: record });
+    let release: (() => void) | undefined;
+    const released = answer === "hold" ? new Promise<void>((resolve) => (release = resolve)) : Promise.resolve();
+    Object.assign(globalThis, { copied: record, release: () => release?.() });
     let clicking = false;
     globalThis.addEventListener("click", () => (clicking = true), { capture: true });
     globalThis.addEventListener("click", () => (clicking = false));
@@ -39,6 +43,7 @@ async function recordClipboard(page: Page, refuse = false): Promise<void> {
       value: async (items: ClipboardItem[]) => {
         record.inClick.push(clicking);
         if (fail) throw new DOMException("The person refused.", "NotAllowedError");
+        await released;
         for (const item of items) {
           const blob = await item.getType("image/png");
           const bytes = await blob.arrayBuffer();
@@ -55,7 +60,7 @@ async function recordClipboard(page: Page, refuse = false): Promise<void> {
         record.texts.push(text);
       },
     });
-  }, refuse);
+  }, how);
 }
 
 async function copied(page: Page): Promise<Copied> {
@@ -162,7 +167,7 @@ test("the summary's and the most complex card's alt text read as sentences", asy
 });
 
 test("a refused copy reads Not copied, and nothing else happens", async ({ page }) => {
-  await recordClipboard(page, true);
+  await recordClipboard(page, "refuse");
   await loadSample(page);
   const card = page.getByRole("article", { name: "Top builders", exact: true });
   for (const [name, label] of [
@@ -189,6 +194,22 @@ test("a choice that draws the cards again ends the Copied state at once", async 
   // Read at once: the old timer would also empty the live region, but only two seconds later.
   expect(await page.locator("#card-status").textContent()).toBe("");
   expect(await page.getByRole("button", { name: "Copy Approved as an image" }).textContent()).toBe("Copy");
+});
+
+test("a copy that ends after the cards were drawn again shows nothing", async ({ page }) => {
+  await recordClipboard(page, "hold");
+  await loadSample(page);
+  const card = page.getByRole("article", { name: "Vintage award", exact: true });
+  await card.getByRole("button", { name: "Copy Vintage award as an image" }).click();
+  await expect.poll(async () => (await copied(page)).inClick).toEqual([true]);
+  // The image on the clipboard still shows the name. The new button's image hides it.
+  await card.getByRole("button", { name: "Hide name", pressed: false }).click();
+  await expect(card.getByRole("button", { name: "Hide name", pressed: true })).toBeVisible();
+  await page.evaluate(() => (globalThis as unknown as { release: () => void }).release());
+  await expect.poll(async () => (await copied(page)).images.length, MAKING_PNG).toBe(1);
+  // Read at once: the page answers the finished copy before the recorder can be read.
+  expect(await card.getByRole("button", { name: "Copy Vintage award as an image" }).textContent()).toBe("Copy");
+  expect(await page.locator("#card-status").textContent()).toBe("");
 });
 
 test("without a clipboard, neither button is in the page", async ({ page }) => {
