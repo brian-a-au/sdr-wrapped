@@ -49,11 +49,15 @@ export function copyText(text: string): Promise<void> {
 /** A made-up PNG, the signature alone. The browser is asked about it, never about a card's image. */
 const MADE_UP_PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
-/** True when the browser can hand a PNG file to the system's share sheet. */
+/** True when the browser can hand a PNG file to the system's share sheet. A browser that throws on the question cannot. */
 export function canSharePng(): boolean {
   const { canShare } = navigator as { canShare?: (data: ShareData) => boolean };
   if (typeof canShare !== "function" || typeof navigator.share !== "function") return false;
-  return canShare.call(navigator, { files: [new File([new Uint8Array(MADE_UP_PNG)], "card.png", { type: "image/png" })] });
+  try {
+    return canShare.call(navigator, { files: [new File([new Uint8Array(MADE_UP_PNG)], "card.png", { type: "image/png" })] });
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -61,15 +65,18 @@ export function canSharePng(): boolean {
  * title and no address. The person writes their own words there. The page itself sends nothing.
  *
  * A browser allows a share only for a few seconds after the click. The PNG is made after the
- * click, in a small part of that time, so the share still starts inside it.
+ * first click that needs it, in a small part of that time, and is ready at once for a later click.
  */
 export async function sharePng(name: string, png: Promise<Uint8Array<ArrayBuffer>>): Promise<void> {
   await navigator.share({ files: [new File([await png], name, { type: "image/png" })] });
 }
 
-/** True when the person closed the share sheet. That is not a failure, and nothing is shown. */
-export function isClosed(error: unknown): boolean {
-  return error instanceof DOMException && error.name === "AbortError";
+/**
+ * True when a share ended in no failure, and nothing is shown: the person closed the share sheet,
+ * or a second click came while the first sheet was still open.
+ */
+export function isNoFailure(error: unknown): boolean {
+  return error instanceof DOMException && (error.name === "AbortError" || error.name === "InvalidStateError");
 }
 
 function liveRegion(): HTMLElement | null {

@@ -146,7 +146,8 @@ describe("the fonts", () => {
       .filter((line) => !line.trim().startsWith('<meta property="og:'));
     // Each allowed link is taken out only as a whole href, so a longer address that starts with one is still found.
     const sources = LINKS.reduce((text, link) => text.replaceAll(`href="${link}"`, ""), [...page, read("src", "styles.css")].join("\n"));
-    expect(sources).not.toMatch(/fonts\.googleapis|fonts\.gstatic|@import|https?:\/\//);
+    // An address with no scheme, e.g., "//x.com", is an address to another site too.
+    expect(sources).not.toMatch(/fonts\.googleapis|fonts\.gstatic|@import|https?:\/\/|\/\/[a-z0-9-]+\.[a-z]/i);
   });
 
   it("point the link preview only at the page's own site, and at an image the build has", () => {

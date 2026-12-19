@@ -76,7 +76,7 @@ When you load files:
 - None of your choices are saved. Check each image before you share it.
 - The copy buttons only put a card on the clipboard. The page never reads the clipboard.
 - "Share" hands the card's PNG to your system's share sheet, and you choose where it goes. The page sends nothing itself.
-- The page has two links to other sites: "Post a link on LinkedIn" and "Post a link on X". Each carries the page's own address and nothing else, never a card, a file or a name. Nothing is sent to LinkedIn or X unless you click one.
+- Besides "GitHub", which links to this repository, the page has two links to other sites: "Post a link on LinkedIn" and "Post a link on X". Each carries the page's own address and nothing else, never a card, a file or a name. Nothing is sent to LinkedIn or X unless you click one.
 
 ## Report a problem
 

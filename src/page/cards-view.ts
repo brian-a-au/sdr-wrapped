@@ -15,7 +15,7 @@ import type { Scene } from "../render/scene.ts";
 import { cardScene } from "../render/scenes.ts";
 import { sceneToSvg } from "../render/svg.ts";
 import { zip } from "../render/zip.ts";
-import { canCopyImage, canCopyText, canSharePng, copyImage, copyText, isClosed, sharePng, showDone, stopCopied } from "./copy.ts";
+import { canCopyImage, canCopyText, canSharePng, copyImage, copyText, isNoFailure, sharePng, showDone, stopCopied } from "./copy.ts";
 import { altText, cardsNote, imageName, yearsToTry } from "./describe.ts";
 
 interface Drawn {
@@ -23,6 +23,11 @@ interface Drawn {
   /** The name of its PNG file. It holds the year and the card, and nothing from the files. */
   file: string;
   scene: Scene;
+  /**
+   * Its PNG, once it was asked for. It is kept for this draw only: the next draw makes new images,
+   * so the bytes are always those of the image shown now. A PNG that failed is not kept.
+   */
+  png: Promise<Uint8Array<ArrayBuffer>> | null;
 }
 
 /** What the person chose for the cards on the page. */
@@ -82,10 +87,17 @@ function save(file: Blob, name: string): void {
 
 /**
  * The PNG of a card. The download, the archive, the copy and the share all take it from here, so
- * each is the image that was shown.
+ * each is the image that was shown. It is made once for each draw, on the first click that needs it.
  */
-async function pngBytes(image: Drawn): Promise<Uint8Array<ArrayBuffer>> {
-  return new Uint8Array(await sceneToPng(image.scene));
+function pngBytes(image: Drawn): Promise<Uint8Array<ArrayBuffer>> {
+  if (image.png) return image.png;
+  const made = sceneToPng(image.scene).then((buffer) => new Uint8Array(buffer));
+  image.png = made;
+  // The next click tries again. The caller still gets the failure.
+  made.catch(() => {
+    if (image.png === made) image.png = null;
+  });
+  return made;
 }
 
 /** The PNG of a card as a file, for the download and the copy. */
@@ -178,7 +190,14 @@ function doButton(
 
 const COPIED = { done: "Copied", failed: "Not copied" };
 
-function drawCard(words: CardWords | SummaryWords, image: Drawn, canHide: boolean, onError: () => void): HTMLElement {
+/** What the browser can do with a card, asked once for each draw. */
+interface Can {
+  copyImage: boolean;
+  copyText: boolean;
+  share: boolean;
+}
+
+function drawCard(words: CardWords | SummaryWords, image: Drawn, canHide: boolean, can: Can, onError: () => void): HTMLElement {
   const card = document.createElement("article");
   // The summary leads, larger than the other cards.
   card.className = words.key === "summary" ? "card card-featured" : "card";
@@ -194,17 +213,17 @@ function drawCard(words: CardWords | SummaryWords, image: Drawn, canHide: boolea
   const buttons = make("div", "card-buttons", "");
   if (canHide && words.key !== "summary") buttons.append(hideButton(words.key, title.id));
   // Safari allows a copy only inside the click, so the PNG is asked for there and not awaited.
-  if (canCopyImage())
+  if (can.copyImage)
     buttons.append(doButton(`copy-${words.key}`, "Copy", `Copy ${words.name} as an image`, () => copyImage(cardPng(image)), COPIED));
   // The alt text is made from the same words as the image, so a hidden name is hidden here too.
-  if (canCopyText())
+  if (can.copyText)
     buttons.append(doButton(`alt-${words.key}`, "Alt text", `Copy alt text for ${words.name}`, () => copyText(altText(words)), COPIED));
   // A share that works says nothing here: the share sheet itself is the answer. Closing it is no failure.
-  if (canSharePng())
+  if (can.share)
     buttons.append(
       doButton(`share-${words.key}`, "Share", `Share ${words.name}`, () => sharePng(image.file, pngBytes(image)), {
         failed: "Not shared",
-        quiet: isClosed,
+        quiet: isNoFailure,
       }),
     );
   buttons.append(
@@ -237,13 +256,14 @@ function render(): void {
     const context = { year, implementation: implementationName };
     const options = { showNames: choices.showNames, hideNames: choices.hideNames };
     const measure = canvasMeasure();
+    const can = { copyImage: canCopyImage(), copyText: canCopyText(), share: canSharePng() };
     const all = cardWords(cards, options);
     count = all.length;
     const summary = summaryWords(cards, { ...options, implementationName, sample });
     for (const [index, words] of [...all, ...(summary ? [summary] : [])].entries()) {
-      const image = { name: words.name, file: imageName(year, words.key, index), scene: cardScene(words, context, measure) };
+      const image = { name: words.name, file: imageName(year, words.key, index), scene: cardScene(words, context, measure), png: null };
       drawn.push(image);
-      const article = drawCard(words, image, CARDS_WITH_NAMES.some((key) => key === words.key) && hasName(cards, words.key), onError);
+      const article = drawCard(words, image, CARDS_WITH_NAMES.some((key) => key === words.key) && hasName(cards, words.key), can, onError);
       // The summary is drawn last, so its file comes last in the archive, but it is shown first.
       if (words.key === "summary") articles.unshift(article);
       else articles.push(article);

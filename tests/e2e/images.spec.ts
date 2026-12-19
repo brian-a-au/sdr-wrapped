@@ -381,6 +381,26 @@ test("the busiest month downloads with its coral bar, and the summary with its t
   for (const color of [COLORS.ink, COLORS.paper, COLORS.lime]) expect(tiles.count(color)).toBeGreaterThan(80_000);
 });
 
+test("a card's PNG is kept for one draw: the same bytes twice, and new bytes after a redraw", async ({ page }) => {
+  await loadSample(page, "CJA", CJA_CARDS.length);
+  const card = page.getByRole("article", { name: "Vintage award", exact: true });
+  const download = async () => {
+    const [file] = await Promise.all([
+      page.waitForEvent("download"),
+      card.getByRole("button", { name: "Download Vintage award as PNG" }).click(),
+    ]);
+    return saved(file);
+  };
+  const first = await download();
+  const again = await download();
+  expect(again.equals(first)).toBe(true);
+  // Hiding the name draws the cards again, so the kept PNG, which shows the name, is dropped.
+  await card.getByRole("button", { name: "Hide name", pressed: false }).click();
+  const hidden = await download();
+  expect(isPng(hidden)).toBe(true);
+  expect(hidden.equals(first)).toBe(false);
+});
+
 test("Download all as PNG gives one archive with every image", async ({ page }) => {
   await loadSample(page, "AA", 10);
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download all as PNG" }).click()]);

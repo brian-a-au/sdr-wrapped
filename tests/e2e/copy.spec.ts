@@ -197,17 +197,24 @@ test("a choice that draws the cards again ends the Copied state at once", async 
 });
 
 test("a copy that ends after the cards were drawn again shows nothing", async ({ page }) => {
+  // The page's timers run on a clock the test moves, so the test can look past the live region's
+  // short wait and inside the button's two seconds without waiting on a fixed time.
+  await page.clock.install();
   await recordClipboard(page, "hold");
   await loadSample(page);
   const card = page.getByRole("article", { name: "Vintage award", exact: true });
-  await card.getByRole("button", { name: "Copy Vintage award as an image" }).click();
+  const first = card.getByRole("button", { name: "Copy Vintage award as an image" });
+  const old = await first.elementHandle();
+  await first.click();
   await expect.poll(async () => (await copied(page)).inClick).toEqual([true]);
   // The image on the clipboard still shows the name. The new button's image hides it.
   await card.getByRole("button", { name: "Hide name", pressed: false }).click();
   await expect(card.getByRole("button", { name: "Hide name", pressed: true })).toBeVisible();
   await page.evaluate(() => (globalThis as unknown as { release: () => void }).release());
   await expect.poll(async () => (await copied(page)).images.length, MAKING_PNG).toBe(1);
-  // Read at once: the page answers the finished copy before the recorder can be read.
+  // Past the live region's wait, and well inside the two seconds a result is shown.
+  await page.clock.runFor(500);
+  expect(await old?.textContent()).toBe("Copy");
   expect(await card.getByRole("button", { name: "Copy Vintage award as an image" }).textContent()).toBe("Copy");
   expect(await page.locator("#card-status").textContent()).toBe("");
 });
