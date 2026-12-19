@@ -152,6 +152,23 @@ test("the summary says it is sample data until a file of the person's own is rea
   expect(await drawn(page, "Summary")).toContain("Sample data.");
 });
 
+/** A failed font download, as each browser words it in the console. */
+function blockedFont(error: string): boolean {
+  return /woff2|font|Failed to load resource/i.test(error);
+}
+
+test("the cards still come when the font files never do, in the browser's own font", async ({ page, outside }) => {
+  // The page waits up to ten seconds for its fonts, then lays the cards out with the stand-in.
+  test.setTimeout(30_000);
+  await page.route("**/*.woff2", (route) => route.abort());
+  await page.goto("./");
+  await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
+  await expect(page.locator("#card-list article svg")).toHaveCount(9, { timeout: 20_000 });
+  await expect(page.locator("#status")).toHaveText(/^Done\./);
+  // The failed font downloads were asked for. Take them off the list, so the checks after the test see only what was not.
+  outside.errors.splice(0, outside.errors.length, ...outside.errors.filter((error) => !blockedFont(error)));
+});
+
 test("the images are drawn with the page's own fonts", async ({ page }) => {
   // The font files come late, so a layout that did not wait for them would be measured with another font.
   await page.route("**/*.woff2", async (route) => {
@@ -185,7 +202,7 @@ test("the images are drawn with the page's own fonts", async ({ page }) => {
   expect(ends).toHaveLength(8);
   for (const end of ends) expect(Math.abs(end - (1080 - 88))).toBeLessThan(0.5);
   expect(
-    await page.evaluate(() => ['700 72px "Space Grotesk"', "400 34px Inter", "600 26px Inter"].map((font) => document.fonts.check(font))),
+    await page.evaluate(() => ['500 72px "Space Grotesk"', "400 34px Inter", "600 26px Inter"].map((font) => document.fonts.check(font))),
   ).toEqual([true, true, true]);
   const families = await page
     .locator("#card-list article svg text")

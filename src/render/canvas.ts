@@ -6,19 +6,61 @@
  * needs no "blob:" or "data:" source in the page's Content Security Policy.
  */
 import { letters } from "./layout.ts";
-import { type Font, fontCss, type Measure, type Scene, SIZE } from "./scene.ts";
+import { type Font, FONT_FAMILIES, fontCss, type Measure, type Scene, SIZE } from "./scene.ts";
 
 /** One font of each kind and weight that the cards use. The size does not matter for loading. */
 const FONTS: readonly Font[] = [
   { family: "heading", size: 72, weight: 500 },
-  { family: "heading", size: 72, weight: 700 },
   { family: "body", size: 34, weight: 400 },
   { family: "body", size: 26, weight: 600 },
 ];
 
-/** Loads the page's own font files, so that text is measured and drawn with them and not with a stand-in. */
+/** A text whose width differs between the page's fonts and the browser's stand-ins. */
+const SAMPLE = "SDR WRAPPED 2026 Wavy Tower 148";
+/** How long to wait between two tries, and for how long in all, in milliseconds. */
+const RETRY = 50;
+const MOST_WAIT = 10_000;
+
+function pause(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, RETRY));
+}
+
+/**
+ * True when a canvas measures the font with its own file. It measures the page's font against
+ * monospace, never against the stand-in the page names, since a computer's own font can be Inter.
+ */
+function inUse(pen: CanvasRenderingContext2D, font: Font): boolean {
+  const own = FONT_FAMILIES[font.family].split(",")[0] ?? "";
+  const size = `${font.weight} ${font.size}px`;
+  pen.font = `${size} ${own}, monospace`;
+  const width = pen.measureText(SAMPLE).width;
+  pen.font = `${size} monospace`;
+  return width !== pen.measureText(SAMPLE).width;
+}
+
+/** True when a font file of the page could not be loaded, so waiting longer will not help. */
+function failed(): boolean {
+  return [...document.fonts].some((face) => face.status === "error");
+}
+
+/**
+ * Loads the page's own font files, so that text is measured and drawn with them and not with a stand-in.
+ *
+ * Two things can make the browser answer too soon. Before the style sheet that names the fonts is in
+ * use, `document.fonts.load` finds no font and resolves at once. And WebKit can go on measuring a canvas
+ * with the stand-in for a moment after a font has loaded. So this tries again until every font is found
+ * and a canvas measures with it. It stops when a font file fails, and after ten seconds it gives up. The
+ * cards then use the stand-in.
+ */
 export async function loadFonts(): Promise<void> {
-  await Promise.all(FONTS.map((font) => document.fonts.load(fontCss(font))));
+  const pen = context(document.createElement("canvas"));
+  const until = performance.now() + MOST_WAIT;
+  while (performance.now() < until) {
+    const found = await Promise.all(FONTS.map((font) => document.fonts.load(fontCss(font))));
+    if (found.every((faces) => faces.length > 0) && FONTS.every((font) => inUse(pen, font))) return;
+    if (failed()) return;
+    await pause();
+  }
 }
 
 function context(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
