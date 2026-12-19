@@ -117,6 +117,20 @@ describe("the cards on the CJA year", () => {
       counted: ["dimension", "metric", "segment", "calculatedMetric"],
     });
   });
+
+  it("most shared", () => {
+    expect(cards.mostShared).toEqual({
+      family: cja.shared.top.kind,
+      name: cja.shared.top.name,
+      sharedTo: cja.shared.top.count,
+      shared: cja.shared.shared,
+      counted: cja.shared.families,
+    });
+  });
+
+  it("approved", () => {
+    expect(cards.approved).toEqual({ approved: cja.approved.approved, saying: cja.approved.saying, counted: cja.approved.families });
+  });
 });
 
 describe("the history cards on the CJA year", () => {
@@ -162,6 +176,8 @@ describe("the cards on the two grader files alone", () => {
       namingStyle: null,
       favoriteFunction: null,
       topTags: null,
+      mostShared: null,
+      approved: null,
       familyGrew: null,
     });
   });
@@ -290,6 +306,12 @@ describe("the cards on the AA year", () => {
   it("has no favorite function, since AA files list no functions", () => {
     expect(aa.functions).toBeNull();
     expect(cards.favoriteFunction).toBeNull();
+  });
+
+  it("has no most shared and no approved, since AA files say neither", () => {
+    expect(aa).toMatchObject({ shared: null, approved: null });
+    expect(cards.mostShared).toBeNull();
+    expect(cards.approved).toBeNull();
   });
 
   it("top tags", () => {

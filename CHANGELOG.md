@@ -8,6 +8,8 @@ All notable changes to sdr-wrapped are listed here. The project follows [semanti
 
 - A favorite function card: the three functions used by the most calculated metrics, segments and derived fields, with how many use each. It is for CJA, since only cja_auto_sdr files list functions.
 - A top tags card: the three tags on the most dimensions, metrics, segments and calculated metrics, with how many components carry each, and how many have a tag at all. A "Hide tags" switch shows them as "Tag 1" to "Tag 3".
+- A most shared card: the segment or calculated metric shared with the most people or groups, with that count, and how many are shared with others. It never says who. A "Hide name" switch hides the name. It is for CJA, since only cja_auto_sdr files give the count.
+- An approved card: how many segments and calculated metrics are approved, out of those marked yes or no, with a bar. A year with nothing approved has no card. It is for CJA, since only cja_auto_sdr files say.
 
 ## 0.1.2 (2026-12-19)
 

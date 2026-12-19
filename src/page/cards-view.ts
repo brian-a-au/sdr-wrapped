@@ -94,6 +94,7 @@ function hasName(cards: Cards, key: CardKey | "summary"): key is CardKey {
   if (key === "vintage") return cards.vintage?.name != null;
   if (key === "most-complex") return cards.mostComplex?.name != null;
   if (key === "top-tags") return cards.topTags !== null;
+  if (key === "most-shared") return cards.mostShared?.name != null;
   return key === "family-grew" && (cards.familyGrew?.newest.length ?? 0) > 0;
 }
 

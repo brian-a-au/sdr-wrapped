@@ -22,6 +22,8 @@ const none: Cards = {
   namingStyle: null,
   favoriteFunction: null,
   topTags: null,
+  mostShared: null,
+  approved: null,
   familyGrew: null,
   glowUp: null,
 };
@@ -59,7 +61,7 @@ describe("the words of the cards on the CJA year", () => {
   const texts = cardTexts(buildCards(model, YEAR));
   const cards = byKey(texts);
 
-  it("has the ten cards, in order", () => {
+  it("has the twelve cards, in order", () => {
     expect(texts.map((text) => [text.key, text.name])).toEqual([
       ["year-in-numbers", "Your year in numbers"],
       ["busiest-month", "Busiest month"],
@@ -69,6 +71,8 @@ describe("the words of the cards on the CJA year", () => {
       ["naming-style", "Your naming style"],
       ["favorite-function", "Favorite function"],
       ["top-tags", "Top tags"],
+      ["most-shared", "Most shared"],
+      ["approved", "Approved"],
       ["family-grew", "The family grew"],
       ["glow-up", "Glow-up"],
     ]);
@@ -173,8 +177,8 @@ describe("the words of the cards on the CJA year", () => {
         "Your favorite function is",
         "Division",
         `In ${first.components} calculated metrics and derived fields.`,
-        `2. Segment filter, ${second.components} components`,
-        `3. If, ${third.components} components`,
+        `Segment filter, ${second.components} components`,
+        `If, ${third.components} components`,
       ],
       footnote: "Calculated metrics and derived fields, by the functions they use.",
     });
@@ -210,6 +214,47 @@ describe("the words of the cards on the CJA year", () => {
     expect(hidden?.footnote).toBe("Dimensions, metrics, segments and calculated metrics, by tag. Tags hidden.");
   });
 
+  it("most shared, with the name shown", () => {
+    expect(cards["most-shared"]).toEqual({
+      key: "most-shared",
+      name: "Most shared",
+      lines: [
+        "Your most shared build",
+        "SEGMENT",
+        cja.shared.top.name,
+        `Shared with ${cja.shared.top.count} people or groups.`,
+        `${cja.shared.shared} segments and calculated metrics shared with others`,
+      ],
+      footnote: "Segments and calculated metrics, by how many people or groups each is shared with.",
+    });
+  });
+
+  it("most shared, with the name hidden and the counts kept", () => {
+    const hidden = byKey(cardTexts(buildCards(model, YEAR), { hideNames: new Set(["most-shared"]) }))["most-shared"];
+    expect(hidden).toMatchObject({
+      lines: [
+        "Your most shared build",
+        "SEGMENT",
+        `Shared with ${cja.shared.top.count} people or groups.`,
+        `${cja.shared.shared} segments and calculated metrics shared with others`,
+      ],
+      footnote: "Segments and calculated metrics, by how many people or groups each is shared with.",
+    });
+    expect(JSON.stringify(hidden)).not.toContain(cja.shared.top.name);
+  });
+
+  it("approved", () => {
+    expect(cards.approved).toEqual({
+      key: "approved",
+      name: "Approved",
+      lines: [
+        `${cja.approved.approved} segments and calculated metrics your team approved`,
+        `${cja.approved.approved} of ${cja.approved.saying} marked yes or no`,
+      ],
+      footnote: "Segments and calculated metrics, by approval, from cja_auto_sdr.",
+    });
+  });
+
   it("shows no ID, and no owner while names are off", () => {
     const words = JSON.stringify(texts);
     const snapshots = model.snapshots;
@@ -238,6 +283,11 @@ describe("the words of the cards on the AA year", () => {
     expect(cards["top-builders"]?.footnote).toBe("Segments by owner. Names hidden.");
     expect(cards.vintage?.footnote).toBe("Oldest segment nobody changed this year.");
     expect(cards["most-complex"]).toBeUndefined();
+  });
+
+  it("have no most shared and no approved, since AA files say neither", () => {
+    expect(cards["most-shared"]).toBeUndefined();
+    expect(cards.approved).toBeUndefined();
   });
 
   it("have top tags and no favorite function", () => {
@@ -329,6 +379,37 @@ describe("the words for other numbers", () => {
       lines: ["Top tags", "1 component has a tag.", "1. web, 1 component"],
       footnote: "Dimensions, by tag.",
     });
+  });
+
+  it("write one share and one approval in the singular, and name only the families counted", () => {
+    const cards = byKey(
+      cardTexts({
+        ...none,
+        mostShared: { family: "calculatedMetric", name: "Orders", sharedTo: 1, shared: 1, counted: ["calculatedMetric"] },
+        approved: { approved: 1, saying: 1, counted: ["segment"] },
+      }),
+    );
+    expect(cards["most-shared"]).toMatchObject({
+      lines: [
+        "Your most shared build",
+        "CALCULATED METRIC",
+        "Orders",
+        "Shared with 1 person or group.",
+        "1 calculated metric shared with others",
+      ],
+      footnote: "Calculated metrics, by how many people or groups each is shared with.",
+    });
+    expect(cards.approved).toMatchObject({
+      lines: ["1 segment your team approved", "1 of 1 marked yes or no"],
+      footnote: "Segments, by approval, from cja_auto_sdr.",
+    });
+  });
+
+  it("leave out a most shared component's name when the file has none, as the other cards do", () => {
+    const lines = byKey(
+      cardTexts({ ...none, mostShared: { family: "segment", name: null, sharedTo: 1_234, shared: 2, counted: ["segment"] } }),
+    )["most-shared"]?.lines;
+    expect(lines).toEqual(["Your most shared build", "SEGMENT", "Shared with 1,234 people or groups.", "2 segments shared with others"]);
   });
 
   it("name one or more of the families the favorite function counted", () => {
@@ -474,12 +555,17 @@ describe("the words for other numbers", () => {
       snapshot("2026-06-30", {
         dimensions: [field("d1", { name: "x" })],
         segments: [
-          built("s1", { name: "y", created: at("2012-01-01") }),
-          built("s2", { name: "z", created: at("2026-02-01"), owner: "Owner A" }),
+          built("s1", { name: "y", created: at("2012-01-01"), approved: false, sharedTo: 0 }),
+          built("s2", { name: "z", created: at("2026-02-01"), owner: "Owner A", approved: true, sharedTo: 2 }),
+          built("s3", { name: "w", created: at("2026-03-01"), approved: false }),
         ],
       }),
     );
-    const words = JSON.stringify(cardTexts(buildCards(model, YEAR))).toLowerCase();
+    const texts = byKey(cardTexts(buildCards(model, YEAR)));
+    expect(Object.keys(texts)).toEqual(expect.arrayContaining(["most-shared", "approved"]));
+    const words = JSON.stringify(texts).toLowerCase();
     expect(words).not.toMatch(/\b(bad|unused|worst|messy|poor|fail|lazy)\b/);
+    // The approved card never points at the rest.
+    expect(JSON.stringify(texts.approved).toLowerCase()).not.toMatch(/\b(only|unapproved|still|not|yet|missing)\b/);
   });
 });

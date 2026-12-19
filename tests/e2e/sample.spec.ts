@@ -95,7 +95,7 @@ test("one sample takes the place of the other, and never mixes with it", async (
   await expect(page.locator("#chips > *").nth(1)).toHaveText(cja.implementation.name);
   await expect(page.locator("#problem")).toBeHidden();
   await expect(page.locator("#files .file")).toHaveCount(cja.snapshots + cja.grades.files);
-  await expect(page.locator("#card-list article")).toHaveCount(11);
+  await expect(page.locator("#card-list article")).toHaveCount(13);
 
   await page.getByRole("button", { name: "Try with sample AA SDR data" }).click();
   await expect(page.locator("#chips > *").nth(1)).toHaveText(expected.aa.implementation.name);
@@ -131,7 +131,7 @@ test("the sample data takes the place of files that were loaded before", async (
 test("files of the person's own take the place of the sample when they are from another implementation", async ({ page }) => {
   await page.goto("./");
   await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
-  await expect(page.locator("#card-list article")).toHaveCount(11);
+  await expect(page.locator("#card-list article")).toHaveCount(13);
 
   await chooseFiles(page, [fixture("aa", "aa-snapshot-2026-01.json")]);
   await expect(page.locator("#chips > *")).toHaveText(["Loaded:", expected.aa.implementation.name, "1 snapshot, Jan 2026"]);

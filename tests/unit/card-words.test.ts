@@ -86,6 +86,34 @@ describe("the parts of each card on the CJA year", () => {
   });
 });
 
+describe("the parts of the most shared and approved cards on the CJA year", () => {
+  it("most shared: the component's name and family, how many it is shared with, and a row of how many are shared", () => {
+    expect(word(cjaCards, "most-shared")).toEqual({
+      key: "most-shared",
+      name: "Most shared",
+      lead: "Your most shared build",
+      kind: "SEGMENT",
+      component: cja.shared.top.name,
+      detail: `Shared with ${cja.shared.top.count} people or groups.`,
+      stat: { big: String(cja.shared.shared), label: "segments and calculated metrics shared with others" },
+      footnote: "Segments and calculated metrics, by how many people or groups each is shared with.",
+    });
+  });
+
+  it("approved: the count is the big number, then the share with a bar", () => {
+    const { approved, saying } = cja.approved;
+    expect(word(cjaCards, "approved")).toEqual({
+      key: "approved",
+      name: "Approved",
+      big: String(approved),
+      label: "segments and calculated metrics your team approved",
+      share: { big: `${approved} of ${saying}`, label: "marked yes or no" },
+      part: approved / saying,
+      footnote: "Segments and calculated metrics, by approval, from cja_auto_sdr.",
+    });
+  });
+});
+
 describe("the parts of the ranked cards on the CJA year", () => {
   it("favorite function: the first function is the big line, and the next two are rows with a share of its count", () => {
     const [first, second, third] = cja.functions.top;
@@ -308,11 +336,16 @@ describe("names on the cards", () => {
   });
 
   it("can be hidden on each card that shows the name of a component", () => {
-    expect(CARDS_WITH_NAMES).toEqual(["vintage", "most-complex", "top-tags", "family-grew"]);
-    const shownNames = [cja.oldest.name, cja.mostComplex.name, ...cja.fields.newest];
+    expect(CARDS_WITH_NAMES).toEqual(["vintage", "most-complex", "top-tags", "most-shared", "family-grew"]);
+    const shownNames = [cja.oldest.name, cja.mostComplex.name, cja.shared.top.name, ...cja.fields.newest];
     for (const name of shownNames) expect(all({})).toContain(name);
     expect(word(cjaCards, "vintage", { hideNames: new Set<CardKey>(["vintage"]) }).component).toBeNull();
     expect(word(cjaCards, "most-complex", { hideNames: new Set<CardKey>(["most-complex"]) }).component).toBeNull();
+    expect(word(cjaCards, "most-shared", { hideNames: new Set<CardKey>(["most-shared"]) })).toMatchObject({
+      component: null,
+      kind: "SEGMENT",
+      detail: `Shared with ${cja.shared.top.count} people or groups.`,
+    });
     expect(word(cjaCards, "family-grew", { hideNames: new Set<CardKey>(["family-grew"]) }).added.label).toBe("added during the year");
     // One switch hides one card's name and no other.
     const one = all({ hideNames: new Set<CardKey>(["vintage"]) });
@@ -422,6 +455,8 @@ describe("the words of the summary", () => {
       namingStyle: null,
       favoriteFunction: null,
       topTags: null,
+      mostShared: null,
+      approved: null,
       familyGrew: null,
       glowUp: null,
     };
@@ -446,6 +481,8 @@ describe("the words of the summary", () => {
       namingStyle: null,
       favoriteFunction: null,
       topTags: null,
+      mostShared: null,
+      approved: null,
       familyGrew: null,
       glowUp: null,
     };

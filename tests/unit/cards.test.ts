@@ -527,7 +527,7 @@ describe("favorite function", () => {
 });
 
 describe("top tags", () => {
-  it("counts the components that carry each tag over four families, as the file writes it, and takes level counts in the order of the names", () => {
+  it("counts the components that carry each tag over four families, keeps letter case, and takes level counts in the order of the names", () => {
     const model = modelOf(
       snapshot("2026-04-30", {
         dimensions: [field("d1", { tags: ["web", "KPI"] }), field("d2", { tags: ["web"] }), field("d3")],
@@ -556,5 +556,82 @@ describe("top tags", () => {
   it("is missing when no component has a tag, and when the year has no snapshot", () => {
     expect(buildCards(modelOf(snapshot("2026-04-30", { dimensions: [field("d1")] })), YEAR).topTags).toBeNull();
     expect(buildCards(modelOf(snapshot("2026-04-30", { dimensions: [field("d1", { tags: ["web"] })] })), YEAR + 1).topTags).toBeNull();
+  });
+});
+
+describe("most shared", () => {
+  it("picks the segment or calculated metric shared with the most people or groups, and counts those shared with one or more", () => {
+    const model = modelOf(
+      snapshot("2026-04-30", {
+        segments: [built("s1", { name: "Web visits", sharedTo: 4 }), built("s2", { sharedTo: 0 }), built("s3")],
+        calculatedMetrics: [built("c1", { name: "Revenue per visit", sharedTo: 9 }), built("c2", { sharedTo: 1 })],
+      }),
+    );
+    expect(buildCards(model, YEAR).mostShared).toEqual({
+      family: "calculatedMetric",
+      name: "Revenue per visit",
+      sharedTo: 9,
+      shared: 3,
+      counted: ["segment", "calculatedMetric"],
+    });
+  });
+
+  it("takes level counts in the order of the names", () => {
+    const segments = [built("s2", { name: "Beta", sharedTo: 5 }), built("s1", { name: "Alpha", sharedTo: 5 })];
+    expect(buildCards(modelOf(snapshot("2026-04-30", { segments })), YEAR).mostShared?.name).toBe("Alpha");
+    expect(buildCards(modelOf(snapshot("2026-04-30", { segments: segments.toReversed() })), YEAR).mostShared?.name).toBe("Alpha");
+  });
+
+  it("reads the newest snapshot of the year only, and names only the families that give a count", () => {
+    const march = snapshot("2026-03-31", { segments: [built("s1", { sharedTo: 20 })] });
+    const june = snapshot("2026-06-30", {
+      segments: [built("s1")],
+      calculatedMetrics: [built("c1", { name: "Orders", sharedTo: 2 })],
+    });
+    expect(buildCards(modelOf(march, june), YEAR).mostShared).toEqual({
+      family: "calculatedMetric",
+      name: "Orders",
+      sharedTo: 2,
+      shared: 1,
+      counted: ["calculatedMetric"],
+    });
+  });
+
+  it("keeps a component with no name, and never puts its ID in its place", () => {
+    const model = modelOf(snapshot("2026-04-30", { segments: [built("s1", { name: null, sharedTo: 3 })] }));
+    expect(buildCards(model, YEAR).mostShared).toMatchObject({ family: "segment", name: null, sharedTo: 3 });
+  });
+
+  it("is missing when nothing is shared, when the files do not say, and when the year has no snapshot", () => {
+    expect(buildCards(modelOf(snapshot("2026-04-30", { segments: [built("s1", { sharedTo: 0 })] })), YEAR).mostShared).toBeNull();
+    expect(buildCards(modelOf(snapshot("2026-04-30", { segments: [built("s1")] })), YEAR).mostShared).toBeNull();
+    expect(buildCards(modelOf(snapshot("2026-04-30", { segments: [built("s1", { sharedTo: 3 })] })), YEAR + 1).mostShared).toBeNull();
+  });
+});
+
+describe("approved", () => {
+  it("counts the approved segments and calculated metrics, out of those that say yes or no", () => {
+    const model = modelOf(
+      snapshot("2026-04-30", {
+        segments: [built("s1", { approved: true }), built("s2", { approved: false }), built("s3")],
+        calculatedMetrics: [built("c1", { approved: true }), built("c2", { approved: false }), built("c3", { approved: false })],
+      }),
+    );
+    expect(buildCards(model, YEAR).approved).toEqual({ approved: 2, saying: 5, counted: ["segment", "calculatedMetric"] });
+  });
+
+  it("reads the newest snapshot of the year only, and names only the families that say yes or no", () => {
+    const march = snapshot("2026-03-31", { calculatedMetrics: [built("c1", { approved: true }), built("c2", { approved: true })] });
+    const june = snapshot("2026-06-30", {
+      segments: [built("s1", { approved: true }), built("s2", { approved: false })],
+      calculatedMetrics: [built("c1"), built("c2")],
+    });
+    expect(buildCards(modelOf(march, june), YEAR).approved).toEqual({ approved: 1, saying: 2, counted: ["segment"] });
+  });
+
+  it("is missing when nothing is approved, when the files do not say, and when the year has no snapshot", () => {
+    expect(buildCards(modelOf(snapshot("2026-04-30", { segments: [built("s1", { approved: false })] })), YEAR).approved).toBeNull();
+    expect(buildCards(modelOf(snapshot("2026-04-30", { segments: [built("s1")] })), YEAR).approved).toBeNull();
+    expect(buildCards(modelOf(snapshot("2026-04-30", { segments: [built("s1", { approved: true })] })), YEAR + 1).approved).toBeNull();
   });
 });

@@ -119,7 +119,7 @@ function checkScene(scene: Scene): void {
 }
 
 describe("the scenes of the CJA year", () => {
-  it("are the ten cards and the summary, each on its own ground", () => {
+  it("are the twelve cards and the summary, each on its own ground", () => {
     expect(cjaScenes.map((scene) => [scene.key, scene.background])).toEqual([
       ["year-in-numbers", COLORS.ink],
       ["busiest-month", COLORS.paper],
@@ -129,6 +129,8 @@ describe("the scenes of the CJA year", () => {
       ["naming-style", COLORS.paper],
       ["favorite-function", COLORS.ink],
       ["top-tags", COLORS.paper],
+      ["most-shared", COLORS.coral],
+      ["approved", COLORS.ink],
       ["family-grew", COLORS.lime],
       ["glow-up", COLORS.ink],
       ["summary", COLORS.coral],
@@ -140,17 +142,18 @@ describe("the scenes of the CJA year", () => {
   });
 
   it("carry the year, the name of the implementation and where the image came from", () => {
-    for (const scene of cjaScenes.slice(0, 10)) {
+    for (const scene of cjaScenes.slice(0, 12)) {
       expect(words(scene)).toContain(`SDR WRAPPED ${YEAR}`);
       expect(words(scene)).toContain(cja.implementation.name.toUpperCase());
       expect(words(scene)).toContain("Made with sdr-wrapped");
     }
-    expect(words(cjaScenes[10]!).replaceAll(/\s+/g, " ")).toContain(`${cja.implementation.name}, ${YEAR}`);
-    expect(words(cjaScenes[10]!)).toContain("Made with sdr-wrapped · brian-a-au.github.io/sdr-wrapped");
+    expect(words(cjaScenes[12]!).replaceAll(/\s+/g, " ")).toContain(`${cja.implementation.name}, ${YEAR}`);
+    expect(words(cjaScenes[12]!)).toContain("Made with sdr-wrapped · brian-a-au.github.io/sdr-wrapped");
   });
 
   it("draw the words of each card", () => {
-    const [numbers, busiest, builders, vintage, complex, naming, favorite, tags, family, glow, summary] = cjaScenes.map(words);
+    const [numbers, busiest, builders, vintage, complex, naming, favorite, tags, shared, approved, family, glow, summary] =
+      cjaScenes.map(words);
     for (const text of [
       "Your year in numbers",
       String(cja.built.created),
@@ -191,6 +194,24 @@ describe("the scenes of the CJA year", () => {
     }
     for (const text of ["Top tags", `${cja.tags.tagged} components have a tag.`, ...cja.tags.top.map((tag: { name: string }) => tag.name)])
       expect(tags).toContain(text);
+    for (const text of [
+      "Your most shared build",
+      "SEGMENT",
+      cja.shared.top.name,
+      `Shared with ${cja.shared.top.count} people or groups.`,
+      String(cja.shared.shared),
+      "segments and calculated metrics shared with others",
+    ]) {
+      expect(shared).toContain(text);
+    }
+    for (const text of [
+      String(cja.approved.approved),
+      "segments and calculated metrics your team approved",
+      `${cja.approved.approved} of ${cja.approved.saying}`,
+      "marked yes or no",
+    ]) {
+      expect(approved).toContain(text);
+    }
     for (const text of [
       "The family grew",
       String(cja.fields.january),
@@ -260,10 +281,32 @@ describe("the scenes of the CJA year", () => {
     }
   });
 
+  it("draw the approved share as a bar as long as its part of the card", () => {
+    const scene = cjaScenes[9]!;
+    const track = shapes(scene).filter((shape) => shape.fill === COLORS.ruleOnInk && shape.height === 20);
+    const bar = shapes(scene).filter((shape) => shape.fill === COLORS.lime && shape.height === 20);
+    expect(track.map((shape) => shape.width)).toEqual([904]);
+    expect(bar).toHaveLength(1);
+    expect(bar[0]!.width / 904).toBeCloseTo(cja.approved.approved / cja.approved.saying, 3);
+  });
+
+  it("draw the most shared component in its box, as the vintage card does, and leave the box with its family when the name is hidden", () => {
+    const cards = buildCards(modelOf(loadFixtures("cja")), YEAR);
+    const hidden = cardWords(cards, { hideNames: new Set(["most-shared"]) }).find((one) => one.key === "most-shared");
+    if (!hidden) throw new Error("There is no most shared card.");
+    const scene = cardScene(hidden, { year: YEAR, implementation: "Ours" }, measure);
+    checkScene(scene);
+    expect(words(scene)).not.toContain(cja.shared.top.name);
+    expect(words(scene)).toContain("SEGMENT");
+    for (const one of [scene, cjaScenes[8]!]) {
+      expect(shapes(one).filter((shape) => shape.fill === COLORS.paper && shape.stroke === COLORS.ink)).toHaveLength(1);
+    }
+  });
+
   it("draw an arrow between the two counts, and between the two grades", () => {
     for (const [scene, fill] of [
-      [cjaScenes[8]!, COLORS.ink],
-      [cjaScenes[9]!, COLORS.lime],
+      [cjaScenes[10]!, COLORS.ink],
+      [cjaScenes[11]!, COLORS.lime],
     ] as const) {
       const arrows = shapes(scene).filter((shape) => shape.d.split("M").length - 1 === 3);
       expect(arrows).toHaveLength(1);
@@ -277,7 +320,7 @@ describe("the scenes of the CJA year", () => {
   });
 
   it("draw each category's bar as long as its later score, with a mark at the earlier one", () => {
-    const glow = shapes(cjaScenes[9]!);
+    const glow = shapes(cjaScenes[11]!);
     const tracks = glow.filter((shape) => shape.fill === COLORS.ruleOnInk && shape.height === 18);
     const bars = glow.filter((shape) => (shape.fill === COLORS.lime || shape.fill === COLORS.barOnInk) && shape.height === 18);
     const marks = glow.filter((shape) => shape.fill === COLORS.paper && shape.width === 4);
@@ -558,6 +601,54 @@ describe("scenes with words that are hard to fit", () => {
       lead: "1 component has a tag.",
       rows: [{ rank: "1", name: "web", count: "1 component", share: 1 }],
       footnote: "Dimensions, by tag.",
+    },
+    {
+      key: "most-shared",
+      name: "Most shared",
+      lead: "Your most shared build",
+      kind: "CALCULATED METRIC",
+      component: long,
+      detail: "Shared with 1,234,567 people or groups.",
+      stat: { big: "1,234,567", label: "segments and calculated metrics shared with others" },
+      footnote: "Segments and calculated metrics, by how many people or groups each is shared with.",
+    },
+    {
+      key: "most-shared",
+      name: "Most shared",
+      lead: "Your most shared build",
+      kind: "SEGMENT",
+      component: sentence,
+      detail: "Shared with 1 person or group.",
+      stat: { big: "1", label: "segment shared with others" },
+      footnote: "Segments, by how many people or groups each is shared with.",
+    },
+    {
+      key: "most-shared",
+      name: "Most shared",
+      lead: "Your most shared build",
+      kind: "SEGMENT",
+      component: null,
+      detail: "Shared with 12 people or groups.",
+      stat: { big: "143", label: "segments shared with others" },
+      footnote: "Segments, by how many people or groups each is shared with.",
+    },
+    {
+      key: "approved",
+      name: "Approved",
+      big: "1,234,567",
+      label: "segments and calculated metrics your team approved",
+      share: { big: "1,234,567 of 1,234,567", label: "marked yes or no" },
+      part: 1,
+      footnote: "Segments and calculated metrics, by approval, from cja_auto_sdr.",
+    },
+    {
+      key: "approved",
+      name: "Approved",
+      big: "1",
+      label: "segment your team approved",
+      share: { big: "1 of 1,234,567", label: "marked yes or no" },
+      part: 1 / 1_234_567,
+      footnote: "Segments, by approval, from cja_auto_sdr.",
     },
     {
       key: "summary",

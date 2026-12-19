@@ -5,12 +5,14 @@
  * Rules for the words: celebrate, never shame. Say what a number counts. Never call a component
  * unused. Show no ID, and no owner unless the person turns names on.
  */
+import type { ApprovedCard } from "./approved.ts";
 import type { BusiestMonthCard } from "./busiest-month.ts";
 import type { FamilyGrewCard, PlainFamily } from "./family-grew.ts";
 import type { FavoriteFunctionCard, FunctionFamily } from "./favorite-function.ts";
 import type { GlowUpCard } from "./glow-up.ts";
 import type { Cards } from "./index.ts";
 import type { MostComplexCard } from "./most-complex.ts";
+import type { MostSharedCard } from "./most-shared.ts";
 import { EXAMPLE_OF, NAMING_RULES, type NamingLabel, type NamingStyle } from "./naming-rules.ts";
 import type { NamingStyleCard } from "./naming-style.ts";
 import type { TopBuildersCard } from "./top-builders.ts";
@@ -28,11 +30,13 @@ export type CardKey =
   | "naming-style"
   | "favorite-function"
   | "top-tags"
+  | "most-shared"
+  | "approved"
   | "family-grew"
   | "glow-up";
 
 /** The cards that show the name of a component, or a tag. Each has a switch on the page to hide it. */
-export const CARDS_WITH_NAMES: readonly CardKey[] = ["vintage", "most-complex", "top-tags", "family-grew"];
+export const CARDS_WITH_NAMES: readonly CardKey[] = ["vintage", "most-complex", "top-tags", "most-shared", "family-grew"];
 
 /** A big number or word, and the small text that says what it is. */
 export interface Row {
@@ -123,6 +127,27 @@ export interface TopTagsWords extends Common<"top-tags"> {
   rows: RankedRow[];
 }
 
+export interface MostSharedWords extends Common<"most-shared"> {
+  lead: string;
+  kind: string;
+  /** The component's name. Null when the file has none, or the person hid it. */
+  component: string | null;
+  /** How many people or groups it is shared with. */
+  detail: string;
+  /** How many components are shared with one or more. */
+  stat: Row;
+}
+
+export interface ApprovedWords extends Common<"approved"> {
+  /** How many are approved, and what that counts. */
+  big: string;
+  label: string;
+  /** The approved ones out of those marked yes or no, e.g., "187 of 618". */
+  share: Row;
+  /** The same share, from 0 to 1, for the bar. */
+  part: number;
+}
+
 export interface FamilyGrewWords extends Common<"family-grew"> {
   title: string;
   lead: string;
@@ -154,6 +179,8 @@ export type CardWords =
   | NamingStyleWords
   | FavoriteFunctionWords
   | TopTagsWords
+  | MostSharedWords
+  | ApprovedWords
   | FamilyGrewWords
   | GlowUpWords;
 
@@ -507,6 +534,34 @@ function topTagsWords(card: TopTagsCard, options: TextOptions): TopTagsWords {
   };
 }
 
+function mostSharedWords(card: MostSharedCard, options: TextOptions): MostSharedWords {
+  // The files give a count of shares, never who they are, so the card says only the count.
+  const people = card.sharedTo === 1 ? "person or group" : "people or groups";
+  return {
+    key: "most-shared",
+    name: "Most shared",
+    lead: "Your most shared build",
+    kind: familyLabel(card.family),
+    component: hidden("most-shared", options) ? null : card.name,
+    detail: `Shared with ${number(card.sharedTo)} ${people}.`,
+    stat: { big: number(card.shared), label: `${families(card.counted, card.shared)} shared with others` },
+    footnote: `${capital(families(card.counted))}, by how many people or groups each is shared with.`,
+  };
+}
+
+/** The approved ones, and their share of those marked yes or no. No word here judges the rest. */
+function approvedWords(card: ApprovedCard): ApprovedWords {
+  return {
+    key: "approved",
+    name: "Approved",
+    big: number(card.approved),
+    label: `${families(card.counted, card.approved)} your team approved`,
+    share: { big: `${number(card.approved)} of ${number(card.saying)}`, label: "marked yes or no" },
+    part: card.saying === 0 ? 0 : card.approved / card.saying,
+    footnote: `${capital(families(card.counted))}, by approval, from cja_auto_sdr.`,
+  };
+}
+
 function plainFamilies(counted: readonly PlainFamily[]): string {
   return counted.map((family) => `${family}s`).join(" and ");
 }
@@ -583,6 +638,8 @@ export function cardWords(cards: Cards, options: TextOptions = {}): CardWords[] 
     cards.namingStyle && namingStyleWords(cards.namingStyle),
     cards.favoriteFunction && favoriteFunctionWords(cards.favoriteFunction),
     cards.topTags && topTagsWords(cards.topTags, options),
+    cards.mostShared && mostSharedWords(cards.mostShared, options),
+    cards.approved && approvedWords(cards.approved),
     cards.familyGrew && familyGrewWords(cards.familyGrew, options),
     cards.glowUp && glowUpWords(cards.glowUp),
   ].filter((words) => words !== null);
@@ -708,9 +765,14 @@ export function linesOf(words: CardWords | SummaryWords): string[] {
         ...words.stats.map(rowLine),
       ];
     case "favorite-function":
-      return [words.lead, words.favorite, words.detail, ...words.rows.map(rankedLine)];
+      // The image draws no rank on the next two rows, so their lines have none either.
+      return [words.lead, words.favorite, words.detail, ...words.rows.map((row) => `${row.name}, ${row.count}`)];
     case "top-tags":
       return [words.title, words.lead, ...words.rows.map(rankedLine)];
+    case "most-shared":
+      return [words.lead, words.kind, ...(words.component === null ? [] : [words.component]), words.detail, rowLine(words.stat)];
+    case "approved":
+      return [`${words.big} ${words.label}`, rowLine(words.share)];
     case "family-grew":
       return [words.title, words.lead, ...[words.before, words.after, words.added, words.removed].map(rowLine)];
     case "glow-up":

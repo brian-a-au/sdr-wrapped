@@ -37,7 +37,7 @@ async function png(page: Page, card: string): Promise<Buffer> {
 }
 
 test("builders are shown by name only after the person turns names on, and the image changes with the switch", async ({ page }) => {
-  await loadSample(page, "CJA", 11);
+  await loadSample(page, "CJA", 13);
   const names = page.locator("#names-switch");
   await expect(names).toBeVisible();
   await expect(names).toHaveAttribute("aria-pressed", "false");
@@ -77,9 +77,14 @@ test("an AA year has no names switch, since its owners are numbers", async ({ pa
 });
 
 test("each card that shows a component's name has a switch that hides it", async ({ page }) => {
-  await loadSample(page, "CJA", 11);
-  await expect(page.getByRole("button", { name: "Hide name" })).toHaveCount(3);
-  const shown = { "Vintage award": cja.oldest.name, "Most complex": cja.mostComplex.name, "The family grew": cja.fields.newest[0] };
+  await loadSample(page, "CJA", 13);
+  await expect(page.getByRole("button", { name: "Hide name" })).toHaveCount(4);
+  const shown = {
+    "Vintage award": cja.oldest.name,
+    "Most complex": cja.mostComplex.name,
+    "Most shared": cja.shared.top.name,
+    "The family grew": cja.fields.newest[0],
+  };
 
   for (const [card, name] of Object.entries(shown)) {
     const article = page.getByRole("article", { name: card, exact: true });
@@ -97,7 +102,7 @@ test("each card that shows a component's name has a switch that hides it", async
   }
   // Every switch is on: no component name is left on the page.
   await expect(page.getByRole("button", { name: "Hide name", pressed: false })).toHaveCount(0);
-  for (const name of [cja.oldest.name, cja.mostComplex.name, ...cja.fields.newest])
+  for (const name of [cja.oldest.name, cja.mostComplex.name, cja.shared.top.name, ...cja.fields.newest])
     await expect(page.locator("#cards")).not.toContainText(name);
   expect(await drawn(page, "The family grew")).toContain("added during the year");
   expect(await drawn(page, "The family grew")).not.toContain("newest");
@@ -110,17 +115,17 @@ test("each card that shows a component's name has a switch that hides it", async
 });
 
 test("the name on the cards can be changed, and an empty field gives the name from the files", async ({ page }) => {
-  await loadSample(page, "CJA", 11);
+  await loadSample(page, "CJA", 13);
   const field = page.getByLabel("Name on the cards");
   await expect(field).toHaveValue(cja.implementation.name);
   await expect(field).toHaveAttribute("maxlength", "60");
 
   await field.fill("Our CJA");
-  await expect(page.locator("#card-list article svg")).toHaveCount(11);
+  await expect(page.locator("#card-list article svg")).toHaveCount(13);
   const headers = await page
     .locator("#card-list article svg")
     .evaluateAll((images) => images.map((image) => image.querySelectorAll("text")[1]?.textContent));
-  expect(headers.slice(1)).toEqual(Array.from({ length: 10 }, () => "OUR CJA"));
+  expect(headers.slice(1)).toEqual(Array.from({ length: 12 }, () => "OUR CJA"));
   expect((await drawn(page, "Summary")).replaceAll(/\s+/g, " ")).toContain(`Our CJA, ${cja.year}`);
   expect(await everyImage(page)).not.toContain(cja.implementation.name);
   expect((await everyImage(page)).toUpperCase()).not.toContain(cja.implementation.name.toUpperCase());
@@ -168,7 +173,7 @@ test("when the newest year has no cards, the page starts on the newest year that
 });
 
 test("the year can be changed to another year the files know about", async ({ page }) => {
-  await loadSample(page, "CJA", 11);
+  await loadSample(page, "CJA", 13);
   const year = page.getByLabel("Year", { exact: true });
   await expect(year).toHaveValue(String(cja.year));
   expect(await year.locator("option").allTextContents()).toEqual([String(cja.year), String(cja.year - 1)]);
@@ -189,12 +194,12 @@ test("the year can be changed to another year the files know about", async ({ pa
   expect(download.suggestedFilename()).toBe(`sdr-wrapped-${cja.year - 1}-summary.png`);
 
   await year.selectOption(String(cja.year));
-  await expect(page.locator("#card-list article")).toHaveCount(11);
+  await expect(page.locator("#card-list article")).toHaveCount(13);
   await expect(page.getByRole("heading", { level: 1 })).toContainText(`Your ${cja.year} implementation`);
 });
 
 test("what the person chose stays while they add files, and is gone with another implementation or Start over", async ({ page }) => {
-  await loadSample(page, "CJA", 11);
+  await loadSample(page, "CJA", 13);
   await page.locator("#names-switch").click();
   await page.getByLabel("Name on the cards").fill("Our CJA");
   await page.getByRole("article", { name: "Vintage award" }).getByRole("button", { name: "Hide name" }).click();
@@ -221,7 +226,7 @@ test("what the person chose stays while they add files, and is gone with another
   // Start over forgets every choice: names are off again.
   await page.getByRole("button", { name: "Start over" }).click();
   await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
-  await expect(page.locator("#card-list article")).toHaveCount(11);
+  await expect(page.locator("#card-list article")).toHaveCount(13);
   await expect(page.locator("#names-switch")).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByLabel("Name on the cards")).toHaveValue(cja.implementation.name);
   await expect(page.getByRole("button", { name: "Hide name", pressed: true })).toHaveCount(0);
@@ -240,14 +245,14 @@ test("what the person chose stays while they add files, and is gone with another
   expect(await everyImage(page)).not.toContain("OUR CJA");
   // Back on the first one, names are off again.
   await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
-  await expect(page.locator("#card-list article")).toHaveCount(11);
+  await expect(page.locator("#card-list article")).toHaveCount(13);
   await expect(page.locator("#names-switch")).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByRole("button", { name: "Hide name", pressed: true })).toHaveCount(0);
   for (const builder of cja.builders) await expect(page.locator("body")).not.toContainText(builder.name);
 });
 
 test("nothing the person chooses is stored, and a reload forgets it", async ({ page }) => {
-  await loadSample(page, "CJA", 11);
+  await loadSample(page, "CJA", 13);
   await page.locator("#names-switch").click();
   await page.getByLabel("Name on the cards").fill("Our CJA");
   await page.getByLabel("Year", { exact: true }).selectOption(String(cja.year - 1));
@@ -263,7 +268,7 @@ test("nothing the person chooses is stored, and a reload forgets it", async ({ p
   await page.reload();
   await expect(page.locator("#cards")).toBeHidden();
   await chooseFiles(page, [fixture("cja", "cja-sdr-2026-12.json")]);
-  await expect(page.locator("#card-list article")).toHaveCount(9);
+  await expect(page.locator("#card-list article")).toHaveCount(11);
   await expect(page.locator("#names-switch")).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByLabel("Name on the cards")).toHaveValue(cja.implementation.name);
   await expect(page.getByLabel("Year", { exact: true })).toHaveValue(String(cja.year));
@@ -271,7 +276,7 @@ test("nothing the person chooses is stored, and a reload forgets it", async ({ p
 
 test("the controls can be used with the keyboard and fit a narrow screen", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
-  await loadSample(page, "CJA", 11);
+  await loadSample(page, "CJA", 13);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   await page.locator("#names-switch").focus();
   await page.keyboard.press("Space");

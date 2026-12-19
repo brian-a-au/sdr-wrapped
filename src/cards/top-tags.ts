@@ -2,8 +2,8 @@
  * Top tags: the three tags on the most components, in the snapshot the cards of the year read,
  * over dimensions, metrics, segments and calculated metrics.
  *
- * A tag is the person's own text, so the card has a switch that hides it. A tag is counted as
- * the file writes it: "KPI" and "kpi" are two tags.
+ * A tag is the person's own text, so the card has a switch that hides it. A tag keeps its
+ * letter case, so "KPI" and "kpi" are two tags. The reader has already trimmed its outer spaces.
  */
 import type { Component } from "../read/model.ts";
 import type { YearView } from "./year-view.ts";

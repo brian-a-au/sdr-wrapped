@@ -3,11 +3,13 @@
  * the same numbers. A card whose input is missing is null, and the page leaves it out.
  */
 import type { Model } from "../read/model.ts";
+import { approved, type ApprovedCard } from "./approved.ts";
 import { busiestMonth, type BusiestMonthCard } from "./busiest-month.ts";
 import { favoriteFunction, type FavoriteFunctionCard } from "./favorite-function.ts";
 import { familyGrew, type FamilyGrewCard } from "./family-grew.ts";
 import { glowUp, type GlowUpCard } from "./glow-up.ts";
 import { mostComplex, type MostComplexCard } from "./most-complex.ts";
+import { mostShared, type MostSharedCard } from "./most-shared.ts";
 import { namingStyle, type NamingStyleCard } from "./naming-style.ts";
 import { topBuilders, type TopBuildersCard } from "./top-builders.ts";
 import { topTags, type TopTagsCard } from "./top-tags.ts";
@@ -25,6 +27,8 @@ export interface Cards {
   namingStyle: NamingStyleCard | null;
   favoriteFunction: FavoriteFunctionCard | null;
   topTags: TopTagsCard | null;
+  mostShared: MostSharedCard | null;
+  approved: ApprovedCard | null;
   familyGrew: FamilyGrewCard | null;
   glowUp: GlowUpCard | null;
 }
@@ -43,6 +47,8 @@ export function buildCards(model: Model, year: number): Cards {
       namingStyle: null,
       favoriteFunction: null,
       topTags: null,
+      mostShared: null,
+      approved: null,
       familyGrew: null,
       glowUp: glowUp(model, year),
     };
@@ -57,6 +63,8 @@ export function buildCards(model: Model, year: number): Cards {
     namingStyle: namingStyle(view),
     favoriteFunction: favoriteFunction(view),
     topTags: topTags(view),
+    mostShared: mostShared(view),
+    approved: approved(view),
     familyGrew: familyGrew(view),
     glowUp: glowUp(model, year),
   };
