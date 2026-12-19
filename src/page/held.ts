@@ -30,5 +30,6 @@ export function addReadings(held: Held, added: readonly FileReading[], sample: b
   if (held.onlySample && anyRead && !buildModel([...held.files, ...added]).ok) return { files: [...added], onlySample: false };
   const room = MAX_FILES - held.files.length;
   const kept = held.onlySample ? added.map((file, index) => (index < room ? file : leftOut(file.name))) : added;
-  return { files: [...held.files, ...kept], onlySample: held.onlySample && !anyRead };
+  // The mark goes only when a file of the person's own was kept, not one that was left out.
+  return { files: [...held.files, ...kept], onlySample: held.onlySample && !kept.some((file) => file.status === "read") };
 }

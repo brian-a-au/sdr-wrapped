@@ -26,7 +26,7 @@ interface Drawn {
 /** What the person chose for the cards on the page. */
 interface Choices {
   year: number;
-  /** True once the person picked a year. Until then the year follows the newest snapshot. */
+  /** True once the person picked a year. Until then the year is the newest one that has cards. */
   yearPicked: boolean;
   /** The name on the cards. Empty means the name from the files. */
   name: string;

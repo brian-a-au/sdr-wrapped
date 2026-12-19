@@ -77,4 +77,17 @@ describe("addReadings", () => {
       message: `This page reads ${MAX_FILES.toLocaleString("en-US")} files at a time, so this one was left out.`,
     });
   });
+
+  it("keeps the sample mark when every file read was left out past the limit", () => {
+    // The room is filled with files that could not be read, so the one file that was read is left out.
+    const room = MAX_FILES - sample.files.length;
+    const added = [...Array.from({ length: room }, (_, i) => badFile(`${i}.txt`)), cjaFile("mine.json", "2026-12-30")];
+    const held = addReadings(sample, added, false);
+    expect(held.onlySample).toBe(true);
+    expect(held.files.at(-1)).toMatchObject({ name: "mine.json", status: "skipped" });
+
+    // The sample is still the only data, so files of the person's own from another implementation take its place.
+    const own = [aaFile("mine-aa.json")];
+    expect(addReadings(held, own, false)).toEqual({ files: own, onlySample: false });
+  });
 });
