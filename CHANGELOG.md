@@ -4,6 +4,8 @@ All notable changes to sdr-wrapped are listed here. The project follows [semanti
 
 ## Unreleased
 
+## 0.1.0 (2026-12-18)
+
 ### Added
 
 - The page: a drop zone, a file picker, and "Try with sample SDR data" with a CJA and an AA sample. It lists each file it read, and says in plain words why a file was left out or not read.
