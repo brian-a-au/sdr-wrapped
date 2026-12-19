@@ -286,3 +286,24 @@ export function aaOutput(): Json {
     ...(snapshot.components as Json),
   };
 }
+
+/**
+ * A cja_auto_sdr snapshot, as `--snapshot` saves it with --include-segments and --include-calculated:
+ * the data view at the top level, and the inventories as lists.
+ */
+export function cjaSnapshot(): Json {
+  const output = cjaOutput();
+  return {
+    snapshot_version: "2.0",
+    created_at: "2026-03-28T13:00:00.000000+00:00",
+    data_view_id: "dv_test_one",
+    data_view_name: "Test data view",
+    owner: "Test Owner A",
+    description: "",
+    metrics: output.metrics,
+    dimensions: output.dimensions,
+    metadata: { tool_version: "1.0.0", metrics_count: 2, dimensions_count: 2 },
+    calculated_metrics_inventory: (output.calculated_metrics as Json).metrics,
+    segments_inventory: (output.segments as Json).segments,
+  };
+}

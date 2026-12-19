@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Snapshot } from "../../src/read/model.ts";
 import { readFile } from "../../src/read/read-file.ts";
-import { cjaFlatOutput, cjaOutput, text } from "./helpers/samples.ts";
+import { cjaFlatOutput, cjaOutput, cjaSnapshot, text } from "./helpers/samples.ts";
 
 type Json = Record<string, unknown>;
 
@@ -303,5 +303,47 @@ describe("cja_auto_sdr JSON output", () => {
       change(data);
       expect(badMessage(data)).toBe(message);
     });
+  });
+});
+
+describe("cja_auto_sdr snapshots", () => {
+  it("reads the data view, the time, the components and the inventories, as the JSON output gives them", () => {
+    const { snapshot } = readSnapshot(cjaSnapshot());
+    const output = readSnapshot(cjaOutput()).snapshot;
+    expect(snapshot).toMatchObject({ platform: "cja", implementationId: "dv_test_one", implementationName: "Test data view" });
+    expect(snapshot.takenAt).toBe("2026-03-28T13:00:00.000Z");
+    expect(snapshot.dimensions).toEqual(output.dimensions);
+    expect(snapshot.metrics).toEqual(output.metrics);
+    expect(snapshot.segments).toEqual(output.segments);
+    expect(snapshot.calculatedMetrics).toEqual(output.calculatedMetrics);
+    // A snapshot has no derived fields list.
+    expect(snapshot.derivedFields).toEqual([]);
+  });
+
+  it("reads a snapshot saved without inventories, with only dimensions and metrics", () => {
+    const bare = cjaSnapshot();
+    delete bare.segments_inventory;
+    delete bare.calculated_metrics_inventory;
+    bare.snapshot_version = "1.0";
+    const { snapshot } = readSnapshot(bare);
+    expect(snapshot.segments).toEqual([]);
+    expect(snapshot.calculatedMetrics).toEqual([]);
+    expect(snapshot.metrics).toHaveLength(2);
+  });
+
+  it("says what is wrong with a snapshot, and where", () => {
+    const noId = cjaSnapshot();
+    delete noId.data_view_id;
+    noId.data_view_name = "Test data view";
+    // Without the data view ID, it is no longer told as a snapshot.
+    expect(readFile("a.json", text(noId)).status).toBe("bad");
+
+    const noTime = cjaSnapshot();
+    noTime.created_at = "yesterday";
+    expect(badMessage(noTime)).toMatch(/^This looks like a cja_auto_sdr snapshot, but /);
+
+    const badSegment = cjaSnapshot();
+    (badSegment.segments_inventory as Json[])[0]!.segment_id = 7;
+    expect(badMessage(badSegment)).toContain("segments_inventory[0].segment_id");
   });
 });
