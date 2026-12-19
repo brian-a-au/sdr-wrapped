@@ -46,6 +46,12 @@ describe("parseTimestamp", () => {
     expect(parseTimestamp("2026-03-28 06:00:00 Pacific <b>Time")).toBeNull();
   });
 
+  it("gives null for a long zone name after a date with no time", () => {
+    for (const bad of ["2026-03-28 Pacific Daylight Time", "2026-03-28 last spring", "2026-03-28 to 2026-04-01"]) {
+      expect(parseTimestamp(bad), bad).toBeNull();
+    }
+  });
+
   it("gives null for text that is not a time", () => {
     for (const bad of [
       "",

@@ -79,7 +79,8 @@ export function parseTimestamp(text: string): ParsedTime | null {
     if (hours === undefined) zoneGuessed = zone.toUpperCase();
     else minutesAhead = hours * 60;
   } else if (zone && zone !== "Z") {
-    if (zone.length > MAX_ZONE) return null;
+    // A long name is taken only after a time, so that a date with other words after it is not read.
+    if (match[4] === undefined || zone.length > MAX_ZONE) return null;
     zoneGuessed = zone;
   }
   return { iso: new Date(local - minutesAhead * 60_000).toISOString(), zoneGuessed };
