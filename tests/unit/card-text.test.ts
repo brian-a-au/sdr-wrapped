@@ -73,6 +73,7 @@ const busiestDayText = (createdKnown: boolean, count: number) =>
         createdKnown,
         days: Array.from({ length: 365 }, (_, index) => (index === 59 ? 2 : 0)),
         knownDays: 365,
+        end: null,
       },
     }),
   )["busiest-day"];

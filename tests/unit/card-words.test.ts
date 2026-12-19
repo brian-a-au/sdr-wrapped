@@ -13,6 +13,7 @@ import {
   summaryWords,
   type TextOptions,
 } from "../../src/cards/text.ts";
+import { localDate } from "../../src/read/zone.ts";
 import { expectedCounts, loadFixtures, modelOf } from "./helpers/fixtures.ts";
 
 const { cja, aa } = expectedCounts();
@@ -360,6 +361,7 @@ function dayCard(counts: number[], knownDays = 365, year = 2026, parts: Partial<
     asWritten: false,
     days,
     knownDays,
+    end: null,
     ...parts,
   };
   return { ...aaCards, year, busiestDay };
@@ -375,7 +377,7 @@ describe("the year day by day on the busiest day card", () => {
   });
 
   it("leaves the days after the files end blank, and says the day they end", () => {
-    const words = word(dayCard([0, 2], 278), "busiest-day");
+    const words = word(dayCard([0, 2], 278, 2026, { end: localDate("2026-10-05", "UTC") }), "busiest-day");
     expect(words.grid.levels.slice(0, 278).every((level) => level !== null)).toBe(true);
     expect(words.grid.levels.slice(278).every((level) => level === null)).toBe(true);
     expect(words.gridLabel).toBe("Each square is a day of 2026. A brighter square had more creates and edits. The files end on October 5.");

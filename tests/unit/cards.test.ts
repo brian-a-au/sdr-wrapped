@@ -719,6 +719,7 @@ describe("busiest day", () => {
       days: expect.any(Array),
       // June 30 is the 181st day of 2026.
       knownDays: 181,
+      end: expect.objectContaining({ key: "2026-06-30" }),
     });
   });
 
@@ -776,6 +777,7 @@ describe("busiest day", () => {
       asWritten: false,
       days: expect.any(Array),
       knownDays: 151,
+      end: expect.objectContaining({ key: "2026-05-31" }),
     });
     expect(cards.busiestMonth?.months[3]).toBe(2);
   });
@@ -854,6 +856,8 @@ describe("the year day by day on the busiest day card", () => {
     const card = buildCards(modelOf(snapshot("2026-10-05", { segments: late })), YEAR).busiestDay;
     expect(card?.knownDays).toBe(279);
     expect(card?.days[278]).toBe(1);
+    // The files end on the day of that change, not of the snapshot.
+    expect(card?.end?.key).toBe("2026-10-06");
   });
 });
 

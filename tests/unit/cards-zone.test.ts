@@ -110,19 +110,19 @@ describe("the year day by day in a zone", () => {
     const changes = [built("a", { created: moment("2026-03-02") }), built("b", { created: moment("2026-03-02") })];
     // 20:00 UTC on October 4 is October 5 in Tokyo.
     const moved = modelOf(takenAt("2026-10-04T20:00:00.000Z", { segments: changes }));
-    expect(buildCards(moved, YEAR, "UTC").busiestDay).toMatchObject({ knownDays: 277, asWritten: false });
-    expect(buildCards(moved, YEAR, TOKYO).busiestDay).toMatchObject({ knownDays: 278, asWritten: false });
+    expect(buildCards(moved, YEAR, "UTC").busiestDay).toMatchObject({ knownDays: 277, end: { key: "2026-10-04" }, asWritten: false });
+    expect(buildCards(moved, YEAR, TOKYO).busiestDay).toMatchObject({ knownDays: 278, end: { key: "2026-10-05" }, asWritten: false });
     expect(footnoteIn(moved, "busiest-day")).toMatch(/ Days in Asia\/Tokyo\.$/);
     // The same digits as written stay on October 4 in every zone, and the footnote does not claim the day is in Tokyo.
     const written = modelOf(takenAt("2026-10-04T20:00:00.000", { segments: changes }));
-    expect(buildCards(written, YEAR, TOKYO).busiestDay).toMatchObject({ knownDays: 277, asWritten: true });
+    expect(buildCards(written, YEAR, TOKYO).busiestDay).toMatchObject({ knownDays: 277, end: { key: "2026-10-04" }, asWritten: true });
     expect(footnoteIn(written, "busiest-day")).toMatch(/ Days in Asia\/Tokyo or as written\.$/);
     // With a snapshot after the year, no day is named as the end, so the time as written moves no day on the card.
     const later = modelOf(
       takenAt("2026-10-04T20:00:00.000", { segments: changes }),
       takenAt("2027-01-15T12:00:00.000Z", { segments: changes }),
     );
-    expect(buildCards(later, YEAR, TOKYO).busiestDay).toMatchObject({ knownDays: 365, asWritten: false });
+    expect(buildCards(later, YEAR, TOKYO).busiestDay).toMatchObject({ knownDays: 365, end: null, asWritten: false });
   });
 });
 

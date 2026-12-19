@@ -506,9 +506,16 @@ describe("the year day by day on the busiest day card", () => {
     const known = (Date.parse(cja.snapshotTimes.at(-1).slice(0, 10)) - Date.parse(`${YEAR}-01-01`)) / 86_400_000 + 1;
     expect(cells(scene)).toHaveLength(known);
     // Weeks are columns, Monday at the top: January 1, 2026 is a Thursday, the fourth row.
-    const [first, second] = cells(scene);
+    const [first, second, , sunday, monday] = cells(scene);
     expect(second!.x).toBe(first!.x);
     expect(second!.y - first!.y).toBe(16);
+    // The grid's top is the row of the Mondays. January 1 is three rows under it, and Sunday, January 4, at the bottom.
+    const top = Math.min(...cells(scene).map((cell) => cell.y));
+    expect(first!.y).toBe(top + 3 * 16);
+    expect(sunday!.y).toBe(top + 6 * 16);
+    // Monday, January 5, starts the next column, at the top.
+    expect(monday!.y).toBe(top);
+    expect(monday!.x).toBe(first!.x + 16);
     expect(cells(scene).every((cell) => cell.width === 14)).toBe(true);
   });
 
@@ -930,14 +937,29 @@ describe("scenes with words that are hard to fit", () => {
   it("fit the year day by day at full size when every text takes all the lines it may", () => {
     const one = hard.find((card): card is CardWords & { key: "busiest-day" } => card.key === "busiest-day");
     if (!one) throw new Error("There is no busiest day among the hard words.");
-    // A short day is drawn at the largest size. The lead, the detail, the count and the footnote are each cut to their most lines.
-    const tall = { ...one, lead: sentence, day: "May 1", detail: sentence, footnote: sentence, ...gridOf(2040) };
+    // A short day and a short weekday are drawn at their largest sizes. The lead, the detail, the count and the footnote are each cut to their most lines.
+    const tall = {
+      ...one,
+      lead: sentence,
+      day: "May 1",
+      detail: sentence,
+      weekdays: { big: "Mondays", label: sentence },
+      footnote: sentence,
+      ...gridOf(2040),
+    };
     const scene = cardScene(tall, { year: YEAR, implementation: long }, measure);
     checkScene(scene);
     checkGrid(scene, tall.grid.levels);
     expect(cells(scene).every((cell) => cell.width === 14)).toBe(true);
     expect(texts(scene).filter((item) => item.font.size === 34)).toHaveLength(3);
     expect(texts(scene).filter((item) => item.font.size === 22 && item.fill === COLORS.onInk)).toHaveLength(4);
+    // The weekday at its largest size, and its count on all three of its lines.
+    expect(
+      texts(scene)
+        .filter((item) => item.text === "Mondays")
+        .map((item) => item.font.size),
+    ).toEqual([96]);
+    expect(texts(scene).filter((item) => item.font.size === 32)).toHaveLength(3);
   });
 
   it("cut a long name short with three dots, and never drop it", () => {

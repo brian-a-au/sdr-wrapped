@@ -151,6 +151,7 @@ describe("the cards on the CJA year", () => {
       asWritten: false,
       days: expect.any(Array),
       knownDays: dayOfYear(cja.snapshotTimes.at(-1)),
+      end: expect.objectContaining({ key: cja.snapshotTimes.at(-1)?.slice(0, 10) }),
     });
   });
 
@@ -327,6 +328,7 @@ describe("the cards on the AA year", () => {
       asWritten: false,
       days: expect.any(Array),
       knownDays: dayOfYear(aa.snapshotTimes.at(-1)),
+      end: expect.objectContaining({ key: aa.snapshotTimes.at(-1)?.slice(0, 10) }),
     });
   });
 

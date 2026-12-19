@@ -35,6 +35,11 @@ export interface BusiestDayCard {
   days: number[];
   /** How many days of the year, from January 1, the files can speak for. The rest are blank on the grid. */
   knownDays: number;
+  /**
+   * The day the files end, in the zone: the day of the snapshot the cards read, or of a later
+   * counted change. Null when the files speak for the whole year.
+   */
+  end: LocalDate | null;
 }
 
 const DAY = 86_400_000;
@@ -81,5 +86,6 @@ export function busiestDay(view: YearView): BusiestDayCard | null {
     asWritten: endWritten || times.some(isWritten),
     days,
     knownDays,
+    end: knownDays < days.length ? (dates[knownDays - 1] ?? taken) : null,
   };
 }

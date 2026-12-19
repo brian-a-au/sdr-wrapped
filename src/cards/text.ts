@@ -404,9 +404,6 @@ function changes(count: number, createdKnown: boolean, counted: readonly DatedFa
   return createdKnown ? createsAndEdits(count) : `${number(count)} ${families(counted, count)} created or edited`;
 }
 
-/** Writes a day with no year, e.g., "October 5" for Date.UTC(2026, 0, 278), the 278th day of 2026. */
-const NTH_DAY = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
-
 /** The levels of the grid: a day's share of the busiest day, as 1 to 4, and null after the files end. */
 const GRID_LEVELS = 4;
 
@@ -414,7 +411,7 @@ function busiestDayWords(card: BusiestDayCard, zone: string): BusiestDayWords {
   const { favorite } = card;
   const year = Number(card.day.slice(0, 4));
   const more = card.createdKnown ? "creates and edits" : `${families(card.counted)} created or edited`;
-  const ends = card.knownDays < card.days.length ? ` The files end on ${NTH_DAY.format(Date.UTC(year, 0, card.knownDays))}.` : "";
+  const ends = card.end === null ? "" : ` The files end on ${dayOf(card.end)}.`;
   return {
     key: "busiest-day",
     name: "Busiest day",
