@@ -39,35 +39,7 @@
         <p class="lede">Drop the Adobe Analytics (AA) or Customer Journey Analytics (CJA) SDR snapshots you already save. Get a set of cards about your team's year, ready to share.</p>
       </div>
 
-      <div class="start">
-        <section id="drop-zone" class="drop-zone" aria-labelledby="drop-title">
-          <svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 16V4M7 9l5-5 5 5" />
-            <path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
-          </svg>
-          <h2 id="drop-title" class="drop-title">Drop snapshot files here</h2>
-          <p class="drop-text">cja_auto_sdr JSON output, aa_auto_sdr snapshots or JSON output, and sdr-grader JSON. One file works. A folder of dated snapshots unlocks more cards.</p>
-          <div class="buttons">
-            <button type="button" id="choose-files" class="button button-solid">Choose files</button>
-            <div class="sample" role="group" aria-labelledby="sample-label">
-              <span id="sample-label" class="sample-label">Try with sample SDR data</span>
-              <button type="button" id="try-sample-cja" class="button button-outline" aria-label="Try with sample CJA SDR data">CJA</button>
-              <button type="button" id="try-sample-aa" class="button button-outline" aria-label="Try with sample AA SDR data">AA</button>
-            </div>
-          </div>
-          <input type="file" id="file-input" multiple hidden />
-          <p id="status" class="status" role="status"></p>
-        </section>
-
-        <aside id="privacy" class="privacy" aria-labelledby="privacy-title">
-          <h2 id="privacy-title" class="privacy-title">Your files stay here</h2>
-          <ul>
-            <li>Read in this browser tab. Nothing is uploaded.</li>
-            <li>Gone when you reload the page.</li>
-            <li>Names off by default. No IDs on any card.</li>
-          </ul>
-        </aside>
-      </div>
+      <p id="status" class="status" role="status"></p>
 
       <section id="loaded" class="loaded" aria-labelledby="files-title" hidden>
         <div id="chips" class="chips"></div>
@@ -84,7 +56,7 @@
             </div>
             <button type="button" id="names-switch" class="switch" aria-pressed="false" hidden>
               <span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
-              <span id="names-label">Names hidden</span>
+              <span>Show names</span>
             </button>
           </div>
           <div class="cards-head">
@@ -112,6 +84,35 @@
           <ul id="files" class="files" hidden></ul>
         </div>
       </section>
+
+      <div class="start">
+        <section id="drop-zone" class="drop-zone" aria-labelledby="drop-title">
+          <svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 16V4M7 9l5-5 5 5" />
+            <path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
+          </svg>
+          <h2 id="drop-title" class="drop-title">Drop snapshot files here</h2>
+          <p class="drop-text">cja_auto_sdr JSON output, aa_auto_sdr snapshots or JSON output, and sdr-grader JSON. One file works. A folder of dated snapshots unlocks more cards.</p>
+          <div class="buttons">
+            <button type="button" id="choose-files" class="button button-solid">Choose files</button>
+            <div class="sample" role="group" aria-labelledby="sample-label">
+              <span id="sample-label" class="sample-label">Try with sample SDR data</span>
+              <button type="button" id="try-sample-cja" class="button button-outline" aria-label="Try with sample CJA SDR data">CJA</button>
+              <button type="button" id="try-sample-aa" class="button button-outline" aria-label="Try with sample AA SDR data">AA</button>
+            </div>
+          </div>
+          <input type="file" id="file-input" multiple hidden />
+        </section>
+
+        <aside id="privacy" class="privacy" aria-labelledby="privacy-title">
+          <h2 id="privacy-title" class="privacy-title">Your files stay here</h2>
+          <ul>
+            <li>Read in this browser tab. Nothing is uploaded.</li>
+            <li>Gone when you reload the page.</li>
+            <li>Names off by default. No IDs on any card.</li>
+          </ul>
+        </aside>
+      </div>
 
       <p id="how" class="footnote">
         Made from files that cja_auto_sdr, aa_auto_sdr and sdr-grader write. sdr-wrapped is a personal project and is not affiliated with Adobe. Adobe, Adobe Analytics and

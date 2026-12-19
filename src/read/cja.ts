@@ -157,7 +157,7 @@ function built(problems: Problems, data: Json, section: Section): BuiltComponent
       complexityScore: optionalNumber(problems, own(record, "complexity_score"), `${place}.complexity_score`),
       functionsUsed: textList(problems, own(record, "functions_used"), `${place}.functions_used`),
       metricReferences:
-        references === undefined || references === null
+        references === undefined || references === null || (typeof references === "string" && ["", "-"].includes(references.trim()))
           ? null
           : textList(problems, references, `${place}.metric_references`, MAX_ENTRIES).length,
     };

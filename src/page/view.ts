@@ -57,7 +57,7 @@ export function showLoaded(loaded: Loaded | null, sample = false): void {
   const files = element("files");
 
   section.hidden = loaded === null || loaded.files.length === 0;
-  // Once something is loaded, the cards come first and the drop zone moves below them.
+  // Once something is loaded, the heading gets smaller and the lede goes.
   element("page").classList.toggle("is-loaded", !section.hidden);
   chips.replaceChildren();
   files.replaceChildren();
@@ -73,7 +73,8 @@ export function showLoaded(loaded: Loaded | null, sample = false): void {
 
   if (loaded.ok && loaded.model) {
     chips.append(make("span", "chips-label", "Loaded:"), ...chipsFor(loaded.model).map((chip) => make("span", "chip", chip)));
-    showYear(loaded.model.year);
+    // When there are cards, they show the year the person picked, so the heading keeps it.
+    if (element("cards").hidden) showYear(loaded.model.year);
   } else {
     showYear(new Date().getFullYear());
   }
