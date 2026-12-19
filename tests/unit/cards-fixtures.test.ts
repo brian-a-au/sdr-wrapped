@@ -386,14 +386,16 @@ describe("the cards for another year", () => {
   });
 });
 
-describe("the cards of each sample in America/Los_Angeles", () => {
+describe("the cards of each sample in the zone planted under zoned", () => {
   for (const [name, folders, counts] of [
     ["CJA", ["cja", "grader"], cja],
     ["AA", ["aa"], aa],
   ] as const) {
-    it(`give the busiest day, the favorite weekday and the busiest month planted for that zone, on the ${name} year`, () => {
+    it(`give the busiest day, the favorite weekday and the busiest month planted for the zone, on the ${name} year`, () => {
       const { zoned } = counts;
-      expect(zoned.zone).toBe("America/Los_Angeles");
+      // The zone moves days, so these differ from the UTC values, and a page that cut in UTC would fail.
+      expect([zoned.busiestDay.day, zoned.busiestDay.count]).not.toEqual([counts.busiestDay.date, counts.busiestDay.count]);
+      expect(zoned.favoriteWeekday.count).not.toBe(counts.favoriteWeekday.count);
       const cards = buildCards(modelOf(loadFixtures(...folders)), YEAR, zoned.zone);
       expect(cards.busiestDay).toMatchObject({
         day: zoned.busiestDay.day,

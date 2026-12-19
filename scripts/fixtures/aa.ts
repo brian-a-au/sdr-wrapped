@@ -276,7 +276,7 @@ export function aaYear(): { files: Array<[path: string, content: string]>; expec
      * The architect rule is for CJA only.
      */
     archetype: { label: "The collaborator", ownersWhoCreated: OWNERS.length },
-    /** The busiest day, the favorite weekday and the busiest month, cut in a zone west of UTC. */
+    /** The busiest day, the favorite weekday and the busiest month, cut in a zone ahead of UTC where the days move. */
     zoned: zonedDays(items, AA_YEAR, OTHER_ZONE),
   };
   return { files, expected };

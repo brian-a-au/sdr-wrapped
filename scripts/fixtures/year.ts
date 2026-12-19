@@ -195,8 +195,8 @@ export function plantedDays(days: DaysSpec, families: readonly Family[], monthNa
   };
 }
 
-/** The zone the samples are also cut in, for the tests of a zone west of UTC. */
-export const OTHER_ZONE = "America/Los_Angeles";
+/** The zone the samples are also cut in. It is nine hours ahead of UTC, so every change from 15:00 UTC on falls on the next day there. */
+export const OTHER_ZONE = "Asia/Tokyo";
 
 /** The key with the highest count. A level count goes to the first key in the order given. */
 function leader<K>(order: readonly K[], counts: ReadonlyMap<K, number>): [K, number] {

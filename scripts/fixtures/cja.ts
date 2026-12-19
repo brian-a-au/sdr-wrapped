@@ -371,7 +371,7 @@ export function cjaYear(): CjaYear {
       functionsInUse: functions.length,
       highestComplexityScore: dated.complexity?.untouchedScore,
     },
-    /** The busiest day, the favorite weekday and the busiest month, cut in a zone west of UTC. */
+    /** The busiest day, the favorite weekday and the busiest month, cut in a zone ahead of UTC where the days move. */
     zoned: zonedDays(items, CJA_YEAR, OTHER_ZONE),
   };
   return { files, expected, componentsByMonth };
