@@ -41,13 +41,13 @@ test("builders are shown by name only after the person turns names on, and the i
   const names = page.locator("#names-switch");
   await expect(names).toBeVisible();
   await expect(names).toHaveAttribute("aria-pressed", "false");
-  await expect(names).toHaveText("Names hidden");
+  await expect(names).toHaveText("Show names");
   for (const builder of cja.builders) await expect(page.locator("body")).not.toContainText(builder.name);
   const hiddenPicture = await png(page, "Top builders");
 
   await names.click();
   await expect(names).toHaveAttribute("aria-pressed", "true");
-  await expect(names).toHaveText("Names shown");
+  await expect(names).toHaveText("Show names");
   const builders = await drawn(page, "Top builders");
   for (const name of BUILDERS) expect(builders).toContain(name);
   expect(builders).not.toContain("Builder 1");
@@ -62,7 +62,7 @@ test("builders are shown by name only after the person turns names on, and the i
   expect((await png(page, "Top builders")).equals(hiddenPicture)).toBe(false);
 
   await names.click();
-  await expect(names).toHaveText("Names hidden");
+  await expect(names).toHaveText("Show names");
   for (const builder of cja.builders) await expect(page.locator("body")).not.toContainText(builder.name);
   expect((await png(page, "Top builders")).equals(hiddenPicture)).toBe(true);
 });
@@ -86,8 +86,9 @@ test("each card that shows a component's name has a switch that hides it", async
     expect(await drawn(page, card)).toContain(String(name).split(" ")[0]);
     await expect(article.locator(".visually-hidden")).toContainText(name);
 
-    await article.getByRole("button", { name: "Hide name" }).click();
-    const hidden = article.getByRole("button", { name: "Name hidden" });
+    await article.getByRole("button", { name: "Hide name", pressed: false }).click();
+    // The words stay the same, and only the state says the switch is on.
+    const hidden = article.getByRole("button", { name: "Hide name", pressed: true });
     await expect(hidden).toHaveAttribute("aria-pressed", "true");
     // The cards were drawn again, and the keyboard is still on the switch.
     await expect(hidden).toBeFocused();
@@ -95,7 +96,7 @@ test("each card that shows a component's name has a switch that hides it", async
     expect(await drawn(page, card)).not.toContain(String(name).split(" ")[0]);
   }
   // Every switch is on: no component name is left on the page.
-  await expect(page.getByRole("button", { name: "Hide name" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Hide name", pressed: false })).toHaveCount(0);
   for (const name of [cja.oldest.name, cja.mostComplex.name, ...cja.fields.newest])
     await expect(page.locator("#cards")).not.toContainText(name);
   expect(await drawn(page, "The family grew")).toContain("added during the year");
@@ -103,7 +104,7 @@ test("each card that shows a component's name has a switch that hides it", async
   expect(await drawn(page, "Vintage award")).toContain("SEGMENT");
 
   // One switch back off shows that card's name again, and no other.
-  await page.getByRole("article", { name: "Vintage award" }).getByRole("button", { name: "Name hidden" }).click();
+  await page.getByRole("article", { name: "Vintage award" }).getByRole("button", { name: "Hide name", pressed: true }).click();
   await expect(page.getByRole("article", { name: "Vintage award" }).locator(".visually-hidden")).toContainText(cja.oldest.name);
   await expect(page.locator("#cards")).not.toContainText(cja.mostComplex.name);
 });
@@ -188,7 +189,7 @@ test("what the person chose stays while they add files, and is gone with another
   await expect(page.locator("#names-switch")).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByLabel("Name on the cards")).toHaveValue("Our CJA");
   expect(await drawn(page, "Top builders")).toContain(BUILDERS[0]);
-  await expect(page.getByRole("button", { name: "Name hidden" })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Hide name", pressed: true })).toHaveCount(1);
 
   // A year the person picked stays too, when a file is added.
   await page.getByLabel("Year", { exact: true }).selectOption(String(cja.year - 1));
@@ -196,6 +197,8 @@ test("what the person chose stays while they add files, and is gone with another
   await expect(page.locator("#files .file")).toHaveCount(cja.snapshots + cja.grades.files + 2);
   await expect(page.getByLabel("Year", { exact: true })).toHaveValue(String(cja.year - 1));
   expect(await drawn(page, "Your year in numbers")).toContain(`SDR WRAPPED ${cja.year - 1}`);
+  // The heading keeps the picked year too.
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(`Your ${cja.year - 1} implementation`);
 
   // Start over forgets every choice: names are off again.
   await page.getByRole("button", { name: "Start over" }).click();
@@ -203,7 +206,7 @@ test("what the person chose stays while they add files, and is gone with another
   await expect(page.locator("#card-list article")).toHaveCount(9);
   await expect(page.locator("#names-switch")).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByLabel("Name on the cards")).toHaveValue(cja.implementation.name);
-  await expect(page.getByRole("button", { name: "Name hidden" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Hide name", pressed: true })).toHaveCount(0);
   for (const builder of cja.builders) await expect(page.locator("body")).not.toContainText(builder.name);
 
   // So does another implementation, loaded straight over this one.
@@ -215,13 +218,13 @@ test("what the person chose stays while they add files, and is gone with another
   await expect(page.locator("#card-list article")).toHaveCount(7);
   await expect(page.getByLabel("Name on the cards")).toHaveValue(aa.implementation.name);
   await expect(page.getByLabel("Year", { exact: true })).toHaveValue(String(aa.year));
-  await expect(page.getByRole("button", { name: "Name hidden" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Hide name", pressed: true })).toHaveCount(0);
   expect(await everyImage(page)).not.toContain("OUR CJA");
   // Back on the first one, names are off again.
   await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
   await expect(page.locator("#card-list article")).toHaveCount(9);
   await expect(page.locator("#names-switch")).toHaveAttribute("aria-pressed", "false");
-  await expect(page.getByRole("button", { name: "Name hidden" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Hide name", pressed: true })).toHaveCount(0);
   for (const builder of cja.builders) await expect(page.locator("body")).not.toContainText(builder.name);
 });
 
@@ -257,6 +260,6 @@ test("the controls can be used with the keyboard and fit a narrow screen", async
   await expect(page.locator("#names-switch")).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("article", { name: "Most complex" }).getByRole("button", { name: "Hide name" }).focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("article", { name: "Most complex" }).getByRole("button", { name: "Name hidden" })).toBeFocused();
+  await expect(page.getByRole("article", { name: "Most complex" }).getByRole("button", { name: "Hide name", pressed: true })).toBeFocused();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });

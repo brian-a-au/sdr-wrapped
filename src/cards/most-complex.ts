@@ -53,5 +53,11 @@ export function mostComplex(view: YearView): MostComplexCard | null {
   }
 
   // Level scores come in the order of their names, so the same files always give the same card.
-  return candidates.toSorted((a, b) => b.score - a.score || ((a.name ?? "") < (b.name ?? "") ? -1 : 1))[0] ?? null;
+  return candidates.toSorted((a, b) => b.score - a.score || compareNames(a.name ?? "", b.name ?? ""))[0] ?? null;
+}
+
+/** Orders two names the same way in every browser and language, and gives 0 when they are equal. */
+function compareNames(a: string, b: string): number {
+  if (a < b) return -1;
+  return a > b ? 1 : 0;
 }

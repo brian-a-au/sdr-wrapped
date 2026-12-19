@@ -98,7 +98,7 @@ function hasName(cards: Cards, key: CardKey | "summary"): key is CardKey {
 /** A switch on a card that hides the name of its component. */
 function hideButton(key: CardKey, describedBy: string): HTMLElement {
   const isHidden = choices.hideNames.has(key);
-  const button = make("button", "button button-small", isHidden ? "Name hidden" : "Hide name");
+  const button = make("button", "button button-small", "Hide name");
   button.id = `hide-${key}`;
   button.setAttribute("type", "button");
   button.setAttribute("aria-pressed", String(isHidden));
@@ -172,7 +172,6 @@ function render(): void {
     const names = element("names-switch");
     names.hidden = !(cards.topBuilders?.ownersAreNames ?? false);
     names.setAttribute("aria-pressed", String(choices.showNames));
-    element("names-label").textContent = choices.showNames ? "Names shown" : "Names hidden";
     element("year").textContent = String(year);
     element("cards-note").textContent = count > 0 ? cardsNote(count, year) : "";
   } else {
@@ -197,9 +196,10 @@ export function showCards(model: Model | null, sample: boolean, onError: () => v
   shown = model ? { model, sample, onError } : null;
   if (!same) choices = noChoices(model?.year ?? 0);
 
-  // A year the person picked stays while it still has cards. Else the year is the one of the newest snapshot.
+  // A year the person picked stays while it still has cards. Else the year is the newest one with cards.
   const years = model ? yearsWithCards(model) : [];
-  if (model && !(choices.yearPicked && years.includes(choices.year))) choices = { ...choices, year: model.year, yearPicked: false };
+  if (model && !(choices.yearPicked && years.includes(choices.year)))
+    choices = { ...choices, year: years[0] ?? model.year, yearPicked: false };
   const select = element("year-select");
   select.replaceChildren(
     ...years.map((year) => {

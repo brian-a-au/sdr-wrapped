@@ -228,3 +228,21 @@ test("the cards fit a narrow screen with no sideways scroll", async ({ page }) =
   await expect(page.locator("#card-list article")).toHaveCount(9);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
+
+test("once there are cards, they come before the drop zone for the keyboard too, and the status is above them", async ({ page }) => {
+  await page.goto("./");
+  await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
+  await expect(page.locator("#card-list article")).toHaveCount(9);
+  // The page order is the order that is seen, so Tab reaches the year before the drop zone's buttons.
+  const before = await page.evaluate(() => {
+    const year = document.querySelector("#year-select");
+    const choose = document.querySelector("#choose-files");
+    return year !== null && choose !== null && (year.compareDocumentPosition(choose) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+  });
+  expect(before).toBe(true);
+  const status = await page.locator("#status").boundingBox();
+  const cards = await page.locator("#card-list").boundingBox();
+  const drop = await page.locator("#drop-zone").boundingBox();
+  expect(status && cards && status.y < cards.y).toBe(true);
+  expect(cards && drop && cards.y < drop.y).toBe(true);
+});

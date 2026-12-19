@@ -29,5 +29,5 @@ export function topBuilders(view: YearView): TopBuildersCard | null {
     .map(([owner, created]) => ({ owner, created }))
     .toSorted((a, b) => b.created - a.created || (a.owner < b.owner ? -1 : 1))
     .slice(0, HOW_MANY);
-  return { builders, ownersAreNames: view.reference.platform === "cja", counted: view.counted };
+  return { builders, ownersAreNames: view.reference.platform === "cja", counted: view.withCreated };
 }

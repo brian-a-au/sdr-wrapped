@@ -173,9 +173,25 @@ describe("files with modified dates and no created dates, as aa_auto_sdr writes 
     });
   });
 
-  it("still find the busiest month and the vintage award", () => {
+  it("still find the busiest month", () => {
     expect(cards.busiestMonth?.months.slice(0, 5)).toEqual([1, 1, 0, 1, 1]);
+  });
+
+  it("have no vintage award when every component was edited this year", () => {
     expect(cards.vintage).toBeNull();
+  });
+
+  it("still find the vintage award, from the modified date alone", () => {
+    const withOld = buildCards(
+      modelOf(
+        snapshot("2026-05-31", {
+          platform: "aa",
+          segments: [built("s1", { modified: at("2026-04-02") }), built("old", { name: "Old one", modified: at("2023-06-01") })],
+        }),
+      ),
+      YEAR,
+    );
+    expect(withOld.vintage).toMatchObject({ name: "Old one", neverEdited: false });
   });
 
   it("have no top builders, since nobody is known to have created anything", () => {
@@ -188,15 +204,17 @@ describe("files with modified dates and no created dates, as aa_auto_sdr writes 
         snapshot("2026-05-31", {
           platform: "aa",
           segments: [
-            built("s1", { created: at("2026-03-01"), modified: at("2026-03-01") }),
+            built("s1", { owner: "7001", created: at("2026-03-01"), modified: at("2026-03-01") }),
             built("s2", { created: at("2024-01-01"), modified: at("2026-04-01") }),
           ],
-          calculatedMetrics: [built("c1", { modified: at("2026-02-01") }), built("c2", { modified: at("2026-02-02") })],
+          calculatedMetrics: [built("c1", { owner: "7001", modified: at("2026-02-01") }), built("c2", { modified: at("2026-02-02") })],
         }),
       ),
       YEAR,
     );
     expect(mixed.yearInNumbers).toMatchObject({ created: 1, edited: 1, counted: ["segment"] });
+    // Top builders counts creations, so it names only the families with created dates too.
+    expect(mixed.topBuilders?.counted).toEqual(["segment"]);
     // The busiest month counts every change it knows of.
     expect(mixed.busiestMonth?.months.slice(0, 4)).toEqual([0, 2, 1, 1]);
   });

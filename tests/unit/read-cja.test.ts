@@ -113,6 +113,14 @@ describe("cja_auto_sdr JSON output", () => {
     expect(flat.segments[0]).toMatchObject({ functionsUsed: [], metricReferences: null });
   });
 
+  it('reads "-" and an empty text as metric references the file does not give, not as none', () => {
+    for (const empty of ["-", "", " - "]) {
+      const flat = cjaFlatOutput();
+      firstRecord(flat, "calculated_metrics", "metrics").metric_references = empty;
+      expect(readSnapshot(flat).snapshot.calculatedMetrics[0]?.metricReferences).toBeNull();
+    }
+  });
+
   it("counts every metric reference, also when there are more than the most tags it keeps", () => {
     const many = cjaOutput();
     ((many.calculated_metrics as Json).metrics as Json[])[0]!.metric_references = Array.from(

@@ -163,7 +163,7 @@ h1 {
   gap: 20px;
 }
 
-/* Once there are cards, they come straight after the heading, and the drop zone moves below them. */
+/* Once there are cards, the heading gets smaller. The cards come before the drop zone in the page itself, so the reading order and the tab order match what is seen. */
 .page.is-loaded {
   padding-top: 48px;
 }
@@ -174,18 +174,6 @@ h1 {
 
 .page.is-loaded .lede {
   display: none;
-}
-
-.page.is-loaded .loaded {
-  order: 1;
-}
-
-.page.is-loaded .start {
-  order: 2;
-}
-
-.page.is-loaded .footnote {
-  order: 3;
 }
 
 .drop-zone {
