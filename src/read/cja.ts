@@ -1,5 +1,5 @@
 /**
- * Reads cja_auto_sdr JSON output.
+ * Reads cja_auto_sdr JSON output, and the snapshots cja_auto_sdr saves with `--snapshot`.
  *
  * cja_auto_sdr writes segments, calculated metrics and derived fields in two shapes, and this
  * reader takes both, as sdr-visualizer's adapter does:
@@ -10,6 +10,11 @@
  *
  * The snapshot time is metadata."Generated Date & timestamp and timezone", local time with a
  * zone name, e.g., "2026-03-28 06:00:00 PDT". Other spellings of the key are read too.
+ *
+ * A snapshot keeps the data view at the top level, with its time in created_at. Its segments and
+ * calculated metrics are in segments_inventory and calculated_metrics_inventory, in the inventory
+ * shape above, when it was saved with --include-segments and --include-calculated. It has no
+ * derived fields list.
  */
 import {
   HAS_NO_TIME,
@@ -64,6 +69,9 @@ const DERIVED_FIELDS: Section = {
   nameKeys: ["component_name", "name"],
 };
 
+const SNAPSHOT_SEGMENTS: Section = { ...SEGMENTS, key: "segments_inventory" };
+const SNAPSHOT_CALCULATED_METRICS: Section = { ...CALCULATED_METRICS, key: "calculated_metrics_inventory" };
+
 export type Read<T> = { ok: true; value: T; notes: string[] } | { ok: false; message: string };
 
 export function readCjaOutput(data: Json): Read<Snapshot> {
@@ -90,6 +98,30 @@ export function readCjaOutput(data: Json): Read<Snapshot> {
     segments: built(problems, data, SEGMENTS),
     calculatedMetrics: built(problems, data, CALCULATED_METRICS),
     derivedFields: derived(problems, data),
+  };
+  if (problems.message !== null) return { ok: false, message: problems.message };
+  return { ok: true, value: snapshot, notes: notesOf(problems, time?.zoneGuessed ?? null) };
+}
+
+export function readCjaSnapshot(data: Json): Read<Snapshot> {
+  const problems = new Problems("This looks like a cja_auto_sdr snapshot, but ");
+  const implementationId = requiredText(problems, own(data, "data_view_id"), "data_view_id", ID);
+  const implementationName = optionalText(problems, own(data, "data_view_name"), "data_view_name", NAME) ?? "Data view";
+  const createdAt = own(data, "created_at");
+  const time = typeof createdAt === "string" ? parseTimestamp(createdAt) : null;
+  if (!time) problems.fail("it", HAS_NO_TIME);
+
+  const snapshot: Snapshot = {
+    kind: "snapshot",
+    platform: "cja",
+    implementationId,
+    implementationName,
+    takenAt: time?.iso ?? "",
+    dimensions: components(problems, own(data, "dimensions"), "dimensions"),
+    metrics: components(problems, own(data, "metrics"), "metrics"),
+    segments: built(problems, data, SNAPSHOT_SEGMENTS),
+    calculatedMetrics: built(problems, data, SNAPSHOT_CALCULATED_METRICS),
+    derivedFields: [],
   };
   if (problems.message !== null) return { ok: false, message: problems.message };
   return { ok: true, value: snapshot, notes: notesOf(problems, time?.zoneGuessed ?? null) };

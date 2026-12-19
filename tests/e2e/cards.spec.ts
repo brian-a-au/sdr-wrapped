@@ -1,4 +1,5 @@
 /** The words of the cards on the page, as a screen reader gets them. Every count comes from fixtures/expected.json. */
+import { readdirSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { chooseFiles, expected, fixture, fixtureText } from "./helpers/files.ts";
 import { expect, test } from "./helpers/test.ts";
@@ -245,4 +246,52 @@ test("once there are cards, they come before the drop zone for the keyboard too,
   const drop = await page.locator("#drop-zone").boundingBox();
   expect(status && cards && status.y < cards.y).toBe(true);
   expect(cards && drop && cards.y < drop.y).toBe(true);
+});
+
+/** A cja_auto_sdr JSON output file of the sample, saved again in the shape of a cja_auto_sdr snapshot. */
+function asCjaSnapshot(file: string): { name: string; text: string } {
+  const output = JSON.parse(fixtureText("cja", file)) as Record<string, Record<string, unknown>>;
+  const metadata = output.metadata as Record<string, string>;
+  return {
+    name: file.replace(".json", "-snapshot.json"),
+    text: JSON.stringify({
+      snapshot_version: "2.0",
+      created_at: metadata["Generated Date & timestamp and timezone"],
+      data_view_id: metadata["Data View ID"],
+      data_view_name: metadata["Data View Name"],
+      metrics: output.metrics,
+      dimensions: output.dimensions,
+      metadata: { tool_version: "1.0.0" },
+      segments_inventory: output.segments?.segments,
+      calculated_metrics_inventory: output.calculated_metrics?.metrics,
+    }),
+  };
+}
+
+test("a year of cja_auto_sdr snapshots gives the same counts as a year of its JSON output", async ({ page }) => {
+  await page.goto("./");
+  const files = readdirSync(fixture("cja")).filter((file) => file.startsWith("cja-sdr-"));
+  expect(files).toHaveLength(cja.snapshots);
+  await chooseFiles(page, files.map(asCjaSnapshot));
+  await expect(page.locator("#files .file")).toHaveCount(cja.snapshots);
+  await expect(page.locator("#chips")).toContainText(`${cja.snapshots} snapshots`);
+  expect(await linesOf(page, "Your year in numbers")).toEqual([
+    `${cja.built.created} segments and calculated metrics created`,
+    `${cja.built.edited} edits to the ones you already had`,
+    `+${cja.built.change} more segments and calculated metrics than in January`,
+    `Segments and calculated metrics, ${cja.snapshots} snapshots.`,
+  ]);
+  expect(await cardNames(page)).toContain("The family grew");
+});
+
+test("JSON output and snapshots of one data view can be loaded together", async ({ page }) => {
+  await page.goto("./");
+  await chooseFiles(page, [
+    { name: "cja-sdr-2026-01.json", text: fixtureText("cja", "cja-sdr-2026-01.json") },
+    asCjaSnapshot("cja-sdr-2026-12.json"),
+  ]);
+  await expect(page.locator("#files .file")).toHaveCount(2);
+  await expect(page.locator("#problem")).toBeHidden();
+  await expect(page.locator("#chips")).toContainText("2 snapshots");
+  expect(await cardNames(page)).toContain("The family grew");
 });

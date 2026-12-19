@@ -3,7 +3,7 @@
  * not. It never throws: a file is untrusted, and a bad one must not break the page.
  */
 import { readAaOutput, readAaSnapshot } from "./aa.ts";
-import { readCjaOutput } from "./cja.ts";
+import { readCjaOutput, readCjaSnapshot } from "./cja.ts";
 import { detectKind } from "./detect.ts";
 import { isRecord } from "./fields.ts";
 import { readGraderOutput } from "./grader.ts";
@@ -12,7 +12,7 @@ import type { FileReading } from "./model.ts";
 
 export const TOO_LARGE = "This file is larger than 100 MB, which is more than this page reads.";
 const UNKNOWN =
-  "This is not a file this page knows. It reads cja_auto_sdr JSON output, aa_auto_sdr snapshots or JSON output, and sdr-grader JSON output.";
+  "This is not a file this page knows. It reads cja_auto_sdr or aa_auto_sdr JSON output or snapshots, and sdr-grader JSON output.";
 
 /** A file's name, cut to a length that is safe to show. */
 export function shownName(name: string): string {
@@ -29,6 +29,9 @@ export function readFile(name: string, text: string): FileReading {
   }
 }
 
+/** The reader of each kind of snapshot. */
+const READERS = { cja: readCjaOutput, "cja-snapshot": readCjaSnapshot, aa: readAaSnapshot, "aa-output": readAaOutput } as const;
+
 function readText(name: string, text: string): FileReading {
   const bad = (message: string): FileReading => ({ name, status: "bad", message });
   // A text never has more characters than its file has bytes, so this limit is never the stricter one.
@@ -44,16 +47,13 @@ function readText(name: string, text: string): FileReading {
   if (!isRecord(data)) return bad(UNKNOWN);
 
   const kind = detectKind(data);
-  if (kind === "cja" || kind === "aa" || kind === "aa-output") {
-    const read = kind === "cja" ? readCjaOutput(data) : kind === "aa" ? readAaSnapshot(data) : readAaOutput(data);
+  if (kind === "cja" || kind === "cja-snapshot" || kind === "aa" || kind === "aa-output") {
+    const read = READERS[kind](data);
     return read.ok ? { name, status: "read", item: read.value, notes: read.notes } : bad(read.message);
   }
   if (kind === "grader") {
     const read = readGraderOutput(data);
     return read.status === "read" ? { name, status: "read", item: read.value, notes: read.notes } : { name, ...read };
-  }
-  if (kind === "cja-diff-snapshot") {
-    return bad("This is a cja_auto_sdr diff snapshot. This page reads the JSON output of cja_auto_sdr, which has a metadata section.");
   }
   return bad(UNKNOWN);
 }

@@ -26,23 +26,20 @@ sdr-wrapped makes shareable "year in review" cards from the SDR snapshots you sa
 
 ## Make your files
 
-For CJA and for AA, use the JSON output of the tool. You get it by running the tool with `--format json`, and the flag is the same for both tools.
+For CJA and for AA, the page reads the JSON output of the tool and its snapshots. Use whichever you already save. You can mix the two for one data view or report suite.
 
-| Platform | Tool | Command | Docs |
-|---|---|---|---|
-| CJA | [cja_auto_sdr](https://github.com/brian-a-au/cja_auto_sdr) | `cja_auto_sdr <data view ID> --include-all-inventory --format json` | [JSON format](https://github.com/brian-a-au/cja_auto_sdr/blob/main/docs/OUTPUT_FORMATS.md#3-json-format) |
-| AA | [aa_auto_sdr](https://github.com/brian-a-au/aa_auto_sdr) | `aa_auto_sdr <report suite ID> --format json` | [Output formats](https://github.com/brian-a-au/aa_auto_sdr/blob/main/docs/OUTPUT_FORMATS.md) |
-| Grades, for CJA or AA | [sdr-grader](https://github.com/brian-a-au/sdr-grader) | `sdr-grader snapshot.json --json grade.json` | [Using sdr-grader](https://github.com/brian-a-au/sdr-grader#using-sdr-grader) |
+| Platform | Tool | JSON output | Snapshot | Docs |
+|---|---|---|---|---|
+| CJA | [cja_auto_sdr](https://github.com/brian-a-au/cja_auto_sdr) | `cja_auto_sdr <data view ID> --include-all-inventory --format json` | `cja_auto_sdr <data view ID> --include-segments --include-calculated --snapshot <file>` | [JSON format](https://github.com/brian-a-au/cja_auto_sdr/blob/main/docs/OUTPUT_FORMATS.md#3-json-format), [snapshots](https://github.com/brian-a-au/cja_auto_sdr/blob/main/docs/DIFF_COMPARISON.md) |
+| AA | [aa_auto_sdr](https://github.com/brian-a-au/aa_auto_sdr) | `aa_auto_sdr <report suite ID> --format json` | `aa_auto_sdr <report suite ID> --snapshot` | [Output formats](https://github.com/brian-a-au/aa_auto_sdr/blob/main/docs/OUTPUT_FORMATS.md), [snapshots](https://github.com/brian-a-au/aa_auto_sdr/blob/main/docs/SNAPSHOT_DIFF.md#capturing-snapshots) |
+| Grades, for CJA or AA | [sdr-grader](https://github.com/brian-a-au/sdr-grader) | `sdr-grader output.json --json grade.json` | | [Using sdr-grader](https://github.com/brian-a-au/sdr-grader#using-sdr-grader) |
 
 Notes on the commands:
 
-- For CJA, `--include-all-inventory` adds the segments and calculated metrics. Most cards count them. For AA, they are in the output by default.
-- For sdr-grader, `snapshot.json` is the JSON output of cja_auto_sdr or aa_auto_sdr. Grades are optional. They give the glow-up card.
-
-Both tools can also save a snapshot with `--snapshot`. The two snapshots are not the same:
-
-- An aa_auto_sdr snapshot works too. aa_auto_sdr saves it in `~/.aa/orgs/<profile>/snapshots/<report suite ID>/`. See [capturing snapshots](https://github.com/brian-a-au/aa_auto_sdr/blob/main/docs/SNAPSHOT_DIFF.md#capturing-snapshots).
-- A cja_auto_sdr snapshot does not work. It is a different file, made for comparing two versions of a data view. If you load one, the page says so and asks for the JSON output.
+- For CJA, the inventory flags add the segments and calculated metrics. Most cards count them. Without the flags, the file has only dimensions and metrics. For AA, segments and calculated metrics are in every file.
+- A CJA snapshot has no derived fields, so the most complex card looks only at segments and calculated metrics.
+- aa_auto_sdr saves each snapshot in `~/.aa/orgs/<profile>/snapshots/<report suite ID>/`.
+- For sdr-grader, `output.json` is the JSON output of cja_auto_sdr or aa_auto_sdr. Grades are optional. They give the glow-up card.
 
 ### One file or a whole year
 

@@ -14,7 +14,7 @@ Everything committed here is public at once, and so is the whole history. A file
 
 sdr-wrapped is a static web page. It turns SDR snapshots into shareable "year in review" cards about a team's year in Adobe Analytics (AA) or Customer Journey Analytics (CJA). There is no backend. Files are read in the browser tab and are gone on reload.
 
-It reads cja_auto_sdr JSON output, aa_auto_sdr snapshots and aa_auto_sdr JSON output (the same components in another shape), and sdr-grader JSON output.
+It reads the JSON output and the snapshots of cja_auto_sdr and of aa_auto_sdr, and sdr-grader JSON output. For each tool, the JSON output and the snapshot hold the same components in two shapes.
 
 The work is done in phases, one branch and one pull request each. The owner reviews and merges. Phase 1 was the skeleton, the readers and the fixtures. Phase 2 added cards 1 to 6. Phase 3 draws each card as a 1080 by 1080 image, adds the summary card, and lets the person download the images as PNG files. Phase 4 adds the two cards that compare files, the family grew and the glow-up, and what the person chooses before sharing: the year, the name on the cards, builders by name, and a switch on a card that hides a component's name. Phase 5 tried the page on real files on the owner's computer, kept outside the repository, and fixed what they showed. Phase 7 gave the page and the cards the look of design direction 2.
 
@@ -51,7 +51,7 @@ Run `npm run check:all` before each push. The pre-push hook (`.githooks/pre-push
 
 ## Layout
 
-- `src/read/`: the readers. `read-file.ts` turns the text of one file into a snapshot, a grade or a plain message. `detect.ts` tells the kind from the shape. `cja.ts`, `aa.ts` and `grader.ts` read one tool each. `aa.ts` reads both shapes that aa_auto_sdr writes. `fields.ts` checks one field at a time. `build-model.ts` puts the readings into one model and stops a mixed set. `model.ts` has the types. `limits.ts` has every limit.
+- `src/read/`: the readers. `read-file.ts` turns the text of one file into a snapshot, a grade or a plain message. `detect.ts` tells the kind from the shape. `cja.ts`, `aa.ts` and `grader.ts` read one tool each. `cja.ts` and `aa.ts` each read the JSON output and the snapshot of their tool. `fields.ts` checks one field at a time. `build-model.ts` puts the readings into one model and stops a mixed set. `model.ts` has the types. `limits.ts` has every limit.
 - `src/page/`: the page. `describe.ts` makes the words (no DOM, unit-tested). `view.ts` draws them. `cards-view.ts` draws the card images, holds what the person chose for them, and saves them as PNG files. `dropped.ts` walks dropped folders. `sample.ts` fetches the CJA sample or the AA sample.
 - `src/cards/`: the cards, one file each, as pure functions with no DOM. `year-view.ts` works out what the model says about one year: which snapshot the cards read, and what was created and edited. `index.ts` builds every card, and a card whose input is missing is null. `naming-rules.ts` has the rules and thresholds of the naming style card in one table. `text.ts` makes the words of each card and of the summary, in the parts an image is drawn from.
 - `src/render/`: the card images. `scenes.ts` lays out each card as a scene: a list of shapes and lines of text, each at its place. `layout.ts` wraps text and stacks blocks. `svg.ts` draws a scene as SVG for the page, and `canvas.ts` draws the same scene on a canvas for the PNG. `zip.ts` puts the PNG files in one archive. `scene.ts` has the types, the colors and the fonts.

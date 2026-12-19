@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { detectKind } from "../../src/read/detect.ts";
-import { aaOutput, aaSnapshot, cjaFlatOutput, cjaOutput, graderOutput } from "./helpers/samples.ts";
+import { aaOutput, aaSnapshot, cjaFlatOutput, cjaOutput, graderOutput, cjaSnapshot } from "./helpers/samples.ts";
 
 describe("detectKind", () => {
   it("knows each of the three kinds by its shape", () => {
@@ -17,8 +17,9 @@ describe("detectKind", () => {
     expect(detectKind({ schema_version: 1, ...cjaOutput() })).toBe("cja");
   });
 
-  it("knows a kind the page does not read, so it can say what it is", () => {
-    expect(detectKind({ snapshot_version: "2.0", data_view_id: "dv_test_one", metrics: [], dimensions: [] })).toBe("cja-diff-snapshot");
+  it("knows a cja_auto_sdr snapshot, which also has metadata, metrics and dimensions", () => {
+    expect(detectKind(cjaSnapshot())).toBe("cja-snapshot");
+    expect(detectKind({ snapshot_version: "1.0", data_view_id: "dv_test_one", metrics: [], dimensions: [] })).toBe("cja-snapshot");
   });
 
   it("gives null for anything else", () => {

@@ -23,6 +23,8 @@ All notable changes to sdr-wrapped are listed here. The project follows [semanti
 - The page is published at https://brian-a-au.github.io/sdr-wrapped/, and the README shows the cards and the page.
 - CI runs every check on each pull request and on `main`, and dependency review checks new dependencies.
 
+- The page reads cja_auto_sdr snapshots too, as it already read aa_auto_sdr snapshots. Before, it turned them away.
+
 ### Changed
 
 - The page and the cards have a calmer, data-first look. Once files are loaded, the cards come first, the summary is shown large, and the list of files read folds away.

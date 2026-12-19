@@ -3,7 +3,7 @@ import { MAX_FILE_BYTES } from "../../src/read/limits.ts";
 import { readFile } from "../../src/read/read-file.ts";
 import { aaOutput, aaSnapshot, cjaOutput, graderOutput, text } from "./helpers/samples.ts";
 
-const KINDS = "It reads cja_auto_sdr JSON output, aa_auto_sdr snapshots or JSON output, and sdr-grader JSON output.";
+const KINDS = "It reads cja_auto_sdr or aa_auto_sdr JSON output or snapshots, and sdr-grader JSON output.";
 
 describe("readFile", () => {
   it("never looks at the file name to decide the kind", () => {
@@ -24,15 +24,6 @@ describe("readFile", () => {
     for (const other of ["[]", "null", "12", '"text"', "{}", '{"metadata": {}}', '{"schema": "other/v1"}']) {
       expect(readFile("a.json", other)).toEqual({ name: "a.json", status: "bad", message: `This is not a file this page knows. ${KINDS}` });
     }
-  });
-
-  it("names the kind of file that the tools write and the page does not read", () => {
-    expect(
-      readFile("a.json", text({ snapshot_version: "2.0", data_view_id: "dv_test_one", metrics: [], dimensions: [] })).status === "bad",
-    ).toBe(true);
-    expect(readFile("a.json", text({ snapshot_version: "2.0", data_view_id: "dv_test_one", metrics: [], dimensions: [] }))).toMatchObject({
-      message: "This is a cja_auto_sdr diff snapshot. This page reads the JSON output of cja_auto_sdr, which has a metadata section.",
-    });
   });
 
   it("refuses a file that is too large before it reads it", () => {
