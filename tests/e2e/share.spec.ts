@@ -2,6 +2,7 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
+import { cardsInPageFonts } from "./helpers/fonts.ts";
 import { holdPng, pngsRead, releasePng } from "./helpers/hold-png.ts";
 import { expect, test } from "./helpers/test.ts";
 
@@ -76,6 +77,8 @@ const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 test("Share hands the share sheet the card's PNG alone, named and made as the download is", async ({ page }) => {
   await recordShare(page, "share");
   await loadSample(page);
+  // No late redraw with the page's fonts may drop the kept PNG between the steps below.
+  await cardsInPageFonts(page);
   const card = page.getByRole("article", { name: "Busiest month", exact: true });
   const share = card.getByRole("button", { name: "Share Busiest month" });
   await expect(share).toHaveText("Share");
@@ -117,6 +120,8 @@ test("Share hands the share sheet the card's PNG alone, named and made as the do
 test("with the card's PNG already made, the share starts while the click's permission holds", async ({ page }) => {
   await recordShare(page, "share");
   await loadSample(page);
+  // No late redraw with the page's fonts may drop the kept PNG between the steps below.
+  await cardsInPageFonts(page);
   const card = page.getByRole("article", { name: "Approved", exact: true });
   // The download makes the PNG, and the page keeps it while the card is shown.
   await Promise.all([page.waitForEvent("download"), card.getByRole("button", { name: "Download Approved as PNG" }).click()]);

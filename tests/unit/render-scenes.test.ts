@@ -9,6 +9,7 @@ import { textWidth } from "../../src/render/layout.ts";
 import { COLORS, type Scene, type ShapeItem, SIZE, type TextItem } from "../../src/render/scene.ts";
 import { cardScene } from "../../src/render/scenes.ts";
 import { expectedCounts, loadFixtures, modelOf } from "./helpers/fixtures.ts";
+import { built, modelOf as modelOfSnapshots, snapshot } from "./helpers/model.ts";
 import { measure } from "./helpers/measure.ts";
 
 const { cja, aa } = expectedCounts();
@@ -420,15 +421,56 @@ describe("the year in numbers", () => {
   });
 });
 
+/** A time as the file writes it, with no zone, on a day of the year. */
+function asWritten(day: string): string {
+  return `${day}T03:00:00.000`;
+}
+
+/** Two segments and two calculated metrics changed on one day, each at a time as written. */
+function busiestDayAsWritten(createdKnown: boolean) {
+  const change = createdKnown ? { created: asWritten("2026-09-14") } : { modified: asWritten("2026-09-14") };
+  const family = (prefix: string) => [built(`${prefix}1`, change), built(`${prefix}2`, change)];
+  return modelOfSnapshots(snapshot("2026-09-30", { segments: family("s"), calculatedMetrics: family("c") }));
+}
+
+/** The sample's two grades by sdr-grader's sample pack, on two days of September, each at a time as written. */
+function glowUpAsWritten() {
+  const sample = modelOf(loadFixtures("cja", "grader"));
+  const days = ["2026-09-13", "2026-09-28"];
+  return { ...sample, grades: sample.grades.map((grade, index) => ({ ...grade, generatedAt: asWritten(days[index] ?? "2026-09-28") })) };
+}
+
+describe("the longest footnotes that name a zone", () => {
+  const cases = [
+    { key: "busiest-day", model: busiestDayAsWritten(true) },
+    { key: "busiest-day", model: busiestDayAsWritten(false) },
+    { key: "glow-up", model: glowUpAsWritten() },
+  ];
+
+  it("are drawn whole, to the end of the sentence, in the longest zones", () => {
+    for (const zone of ["America/Los_Angeles", "America/Argentina/Buenos_Aires"]) {
+      for (const { key, model } of cases) {
+        const card = cardWords(buildCards(model, YEAR, zone)).find((one) => one.key === key);
+        if (!card) throw new Error(`There is no ${key} card in ${zone}.`);
+        expect(card.footnote, key).toMatch(new RegExp(` Days in ${zone.replaceAll("/", "\\/")} or as written\\.$`));
+        const scene = cardScene(card, { year: YEAR, implementation: "Ours" }, measure);
+        checkScene(scene);
+        // The footnote is drawn last before the credit. Joined, its lines give the whole footnote, cut nowhere.
+        expect(`${words(scene)} `, `${key} in ${zone}`).toContain(` ${card.footnote} Made with sdr-wrapped`);
+      }
+    }
+  });
+});
+
 describe("scenes with words that are hard to fit", () => {
   const long = "Supercalifragilistic".repeat(15);
   const sentence = "A very long name of a component that somebody wrote with care and many words, and then some more words to be sure. "
     .repeat(3)
     .trim();
   const footnote = "Segments and calculated metrics, by created and modified dates.";
-  // "America/Argentina/Rio_Gallegos" is the longest zone the browser lists. This made-up one is longer on purpose.
+  // A longest zone a browser lists has 30 characters, e.g., "America/Argentina/Rio_Gallegos". This made-up one is longer on purpose.
   const days = " Days in America/Argentina/ComodRivadavia.";
-  const daysOrAsWritten = " Days in America/Argentina/ComodRivadavia, or as the file writes them.";
+  const daysOrAsWritten = " Days in America/Argentina/ComodRivadavia or as written.";
   const oldest = `Oldest segment or calculated metric nobody changed this year.${days}`;
   const hard: Array<CardWords | SummaryWords> = [
     {
@@ -787,6 +829,21 @@ describe("scenes with words that are hard to fit", () => {
   it("still keep every text inside the image and apart from the others", () => {
     for (const implementation of ["Ours", long, sentence]) {
       for (const one of hard) checkScene(cardScene(one, { year: YEAR, implementation }, measure));
+    }
+  });
+
+  it("keep every text inside the image when the footnote takes all four of its lines", () => {
+    // Every card kind whose footnote can name a zone, and the summary, which draws its footnote the same way.
+    const kinds = ["busiest-day", "vintage", "family-grew", "glow-up", "summary"];
+    const fourLines = hard.filter((one) => kinds.includes(one.key)).map((one) => ({ ...one, footnote: sentence }));
+    expect(new Set(fourLines.map((one) => one.key))).toEqual(new Set(kinds));
+    for (const one of fourLines) {
+      const scene = cardScene(one, { year: YEAR, implementation: long }, measure);
+      checkScene(scene);
+      const size = Math.min(...texts(scene).map((item) => item.font.size));
+      expect(texts(scene).filter((item) => item.font.size === size && sentence.includes(item.text.replace("…", ""))).length, one.key).toBe(
+        4,
+      );
     }
   });
 

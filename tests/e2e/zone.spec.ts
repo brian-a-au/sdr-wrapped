@@ -2,7 +2,9 @@
 import { readFile } from "node:fs/promises";
 import type { Download, Page } from "@playwright/test";
 import { chooseFiles, expected } from "./helpers/files.ts";
+import { cardsInPageFonts } from "./helpers/fonts.ts";
 import { holdPng, releasePng } from "./helpers/hold-png.ts";
+import { layoutProblems } from "./helpers/layout.ts";
 import { readZip } from "./helpers/png.ts";
 import { expect, test } from "./helpers/test.ts";
 
@@ -56,20 +58,26 @@ async function saved(download: Download): Promise<Buffer> {
 test.describe("on a computer in the planted zone", () => {
   test.use({ timezoneId: ZONED });
 
-  test("the select starts on the computer's zone, and the busiest day is cut there, then in UTC", async ({ page }) => {
+  test("the select starts on UTC with the computer's zone second, and the busiest day is cut in UTC, then there", async ({ page }) => {
     await page.goto("./");
     for (const { button, counts, cards, families } of SAMPLES) {
       await loadSample(page, button, cards);
       const select = zoneSelect(page);
-      await expect(select).toHaveValue(ZONED);
-      expect(await busiestDay(page)).toEqual(busiestDayLines(counts.zoned.busiestDay, counts.zoned.favoriteWeekday, families, ZONED));
+      await expect(select).toHaveValue("UTC");
+      expect(await select.locator("option").evaluateAll((options) => options.slice(0, 2).map((option) => option.textContent))).toEqual([
+        "UTC",
+        ZONED,
+      ]);
+      const utcDay = { day: counts.busiestDay.date, weekday: counts.busiestDay.weekday, count: counts.busiestDay.count };
+      expect(await busiestDay(page)).toEqual(busiestDayLines(utcDay, counts.favoriteWeekday, families, "UTC"));
 
       await select.focus();
-      await select.selectOption("UTC");
-      const utcDay = { day: counts.busiestDay.date, weekday: counts.busiestDay.weekday, count: counts.busiestDay.count };
-      await expect.poll(() => busiestDay(page)).toEqual(busiestDayLines(utcDay, counts.favoriteWeekday, families, "UTC"));
+      await select.selectOption(ZONED);
+      await expect
+        .poll(() => busiestDay(page))
+        .toEqual(busiestDayLines(counts.zoned.busiestDay, counts.zoned.favoriteWeekday, families, ZONED));
       await expect(select).toBeFocused();
-      await expect(select).toHaveValue("UTC");
+      await expect(select).toHaveValue(ZONED);
     }
   });
 
@@ -82,6 +90,8 @@ test.describe("on a computer in the planted zone", () => {
     });
     await page.goto("./");
     await loadSample(page, "CJA", 15);
+    // No late redraw with the page's fonts may drop the kept PNG between the steps below.
+    await cardsInPageFonts(page);
     const card = page.getByRole("article", { name: "Busiest day", exact: true });
     const download = async () => {
       const [file] = await Promise.all([
@@ -90,36 +100,37 @@ test.describe("on a computer in the planted zone", () => {
       ]);
       return saved(file);
     };
-    const zoned = await download();
-
-    await zoneSelect(page).selectOption("UTC");
-    await expect(card.locator("p").nth(1)).toHaveText(cja.busiestDay.name);
     const utc = await download();
-    expect(utc.equals(zoned)).toBe(false);
+
+    await zoneSelect(page).selectOption(ZONED);
+    const { zoned } = cja;
+    await expect(card.locator("p").nth(1)).toHaveText(dayName(zoned.busiestDay.day));
+    const inZone = await download();
+    expect(inZone.equals(utc)).toBe(false);
 
     await card.getByRole("button", { name: "Copy alt text for Busiest day" }).click();
     await expect
       .poll(() => page.evaluate(() => (globalThis as unknown as { copiedTexts: string[] }).copiedTexts))
       .toEqual([
-        `Your busiest day was ${cja.busiestDay.name}. A ${cja.busiestDay.weekday}, with ${cja.busiestDay.count} creates and edits. ` +
-          `Your favorite weekday. ${cja.favoriteWeekday.weekday}s: ${cja.favoriteWeekday.count} creates and edits.`,
+        `Your busiest day was ${dayName(zoned.busiestDay.day)}. A ${zoned.busiestDay.weekday}, with ${zoned.busiestDay.count} creates and edits. ` +
+          `Your favorite weekday. ${zoned.favoriteWeekday.weekday}s: ${zoned.favoriteWeekday.count} creates and edits.`,
       ]);
 
     const [archive] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download all as PNG" }).click()]);
     const files = readZip(await saved(archive));
-    expect(files.get(`sdr-wrapped-${cja.year}-3-busiest-day.png`)?.equals(utc)).toBe(true);
+    expect(files.get(`sdr-wrapped-${cja.year}-3-busiest-day.png`)?.equals(inZone)).toBe(true);
   });
 
-  test("Start over forgets the zone, and the sample starts on the computer's zone again", async ({ page }) => {
+  test("Start over forgets the zone, and the sample starts on UTC again", async ({ page }) => {
     await page.goto("./");
     await loadSample(page, "CJA", 15);
-    await zoneSelect(page).selectOption("UTC");
-    await expect(zoneSelect(page)).toHaveValue("UTC");
+    await zoneSelect(page).selectOption(ZONED);
+    await expect(zoneSelect(page)).toHaveValue(ZONED);
     await page.getByRole("button", { name: "Start over" }).click();
     await expect(page.locator("#cards")).toBeHidden();
     await loadSample(page, "CJA", 15);
-    await expect(zoneSelect(page)).toHaveValue(ZONED);
-    expect((await busiestDay(page))[1]).toBe(dayName(cja.zoned.busiestDay.day));
+    await expect(zoneSelect(page)).toHaveValue("UTC");
+    expect((await busiestDay(page))[1]).toBe(cja.busiestDay.name);
   });
 
   test("a browser with no list of zones offers UTC and the computer's zone, and the cards draw", async ({ page }) => {
@@ -129,8 +140,9 @@ test.describe("on a computer in the planted zone", () => {
     await page.goto("./");
     await loadSample(page, "CJA", 15);
     await expect(zoneSelect(page).locator("option")).toHaveText(["UTC", ZONED]);
-    await expect(zoneSelect(page)).toHaveValue(ZONED);
-    expect((await busiestDay(page)).at(-1)).toMatch(new RegExp(` Days in ${ZONED}\\.$`));
+    await expect(zoneSelect(page)).toHaveValue("UTC");
+    await zoneSelect(page).selectOption(ZONED);
+    await expect.poll(async () => (await busiestDay(page)).at(-1)).toMatch(new RegExp(` Days in ${ZONED}\\.$`));
   });
 });
 
@@ -154,19 +166,19 @@ test.describe("on a computer in Los Angeles", () => {
     await page.goto("./");
     await chooseFiles(page, [madeUp]);
     const year = page.getByLabel("Year", { exact: true });
-    await expect(zoneSelect(page)).toHaveValue("America/Los_Angeles");
+    await expect(zoneSelect(page)).toHaveValue("UTC");
+    await expect(year).toHaveValue("2026");
+    await expect(page.locator("#year")).toHaveText("2026");
+    await expect(page.locator("#chips")).toContainText("1 snapshot, Jan 2026");
+    await expect(page.locator("#files .file-detail")).toHaveText(/^Data view snapshot, Jan 1, 2026\./);
+
+    await zoneSelect(page).selectOption("America/Los_Angeles");
     await expect(year).toHaveValue("2025");
     await expect(year.locator("option")).not.toContainText(["2026"]);
     await expect(page.locator("#year")).toHaveText("2025");
     await expect(page.locator("#card-list article").first()).toBeVisible();
     await expect(page.locator("#chips")).toContainText("1 snapshot, Dec 2025");
     await expect(page.locator("#files .file-detail")).toHaveText(/^Data view snapshot, Dec 31, 2025\./);
-
-    await zoneSelect(page).selectOption("UTC");
-    await expect(year).toHaveValue("2026");
-    await expect(page.locator("#year")).toHaveText("2026");
-    await expect(page.locator("#chips")).toContainText("1 snapshot, Jan 2026");
-    await expect(page.locator("#files .file-detail")).toHaveText(/^Data view snapshot, Jan 1, 2026\./);
   });
 });
 
@@ -182,4 +194,71 @@ test("the select is off while Download all runs, and on again after", async ({ p
   await releasePng(page);
   await arrived;
   await expect(select).toBeEnabled();
+});
+
+/** A made-up data view of one snapshot taken at 20:00 UTC on March 31, which is April 1 east of UTC. */
+function lateInMarch(id: string): { name: string; text: string } {
+  return {
+    name: `${id}.json`,
+    text: JSON.stringify({
+      metadata: {
+        "Generated Date & timestamp and timezone": "2026-03-31T20:00:00Z",
+        "Data View ID": id,
+        "Data View Name": "Made-up data view",
+      },
+      metrics: [{ id: "metrics/made_up_orders", name: "Orders" }],
+      dimensions: [{ id: "variables/made_up_page", name: "Page" }],
+    }),
+  };
+}
+
+test.describe("a mixed set on a computer east of UTC", () => {
+  test.use({ timezoneId: ZONED });
+
+  test("writes the days of its file list in UTC, where the select starts", async ({ page }) => {
+    await page.goto("./");
+    await chooseFiles(page, [lateInMarch("dv_made_up_one"), lateInMarch("dv_made_up_two")]);
+    await expect(page.locator("#problem")).toBeVisible();
+    await expect(page.locator("#files .file-detail")).toHaveText([
+      /^Data view snapshot, Mar 31, 2026\./,
+      /^Data view snapshot, Mar 31, 2026\./,
+    ]);
+  });
+});
+
+test("with the real fonts, the busiest day names the longest zone whole, with days as written, inside its margin", async ({ page }) => {
+  // Both have 30 characters. Chromium lists the first as "America/Buenos_Aires", so it gets the second.
+  const LONGEST = ["America/Argentina/Buenos_Aires", "America/Argentina/Rio_Gallegos"];
+  // Two segments and two calculated metrics made on one day, each at a time the file gives no zone for.
+  const AT = "2026-09-14 03:00:00";
+  const segment = (id: string) => ({ segment_id: id, segment_name: `Made-up segment ${id}`, created: AT, modified: AT });
+  const metric = (id: string) => ({ metric_id: id, metric_name: `Made-up metric ${id}`, created: AT, modified: AT });
+  const madeUp = {
+    name: "made-up.json",
+    text: JSON.stringify({
+      metadata: {
+        "Generated Date & timestamp and timezone": "2026-09-30 12:00:00",
+        "Data View ID": "dv_made_up",
+        "Data View Name": "Made-up data view",
+      },
+      metrics: [{ id: "metrics/made_up_orders", name: "Orders" }],
+      dimensions: [{ id: "variables/made_up_page", name: "Page" }],
+      segments: { segments: [segment("s_made_up_1"), segment("s_made_up_2")] },
+      calculated_metrics: { metrics: [metric("cm_made_up_1"), metric("cm_made_up_2")] },
+    }),
+  };
+  await page.goto("./");
+  await chooseFiles(page, [madeUp]);
+  const options = await zoneSelect(page).locator("option").allTextContents();
+  const ZONE = LONGEST.find((zone) => options.includes(zone)) ?? "";
+  test.skip(ZONE === "", `This browser lists neither ${LONGEST.join(" nor ")}.`);
+  await zoneSelect(page).selectOption(ZONE);
+  await cardsInPageFonts(page);
+  const card = page.getByRole("article", { name: "Busiest day", exact: true });
+  const sentence = `Days in ${ZONE} or as written.`;
+  await expect(card.locator("p").last()).toHaveText(`Segments and calculated metrics, by created and modified dates. ${sentence}`);
+  // The footnote's lines as the page draws them, joined, end with the whole sentence, just before the credit.
+  const drawn = (await card.locator("svg text").allTextContents()).join(" ");
+  expect(drawn).toContain(`${sentence} Made with sdr-wrapped`);
+  expect(await layoutProblems(page)).toEqual([]);
 });

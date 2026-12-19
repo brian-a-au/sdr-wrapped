@@ -245,7 +245,7 @@ function glow(first: string): Model {
 
 describe("the footnotes of days the file writes with no zone", () => {
   const DAYS = " Days in Asia/Tokyo.";
-  const OR_AS_WRITTEN = " Days in Asia/Tokyo, or as the file writes them.";
+  const OR_AS_WRITTEN = " Days in Asia/Tokyo or as written.";
 
   it("say so on the busiest day when any change it counts is as written", () => {
     const changes = (second: string) =>

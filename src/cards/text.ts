@@ -294,7 +294,7 @@ function dayOf(date: LocalDate): string {
  * day behind the card is as the file writes it, no zone moved that day, and the sentence says so.
  */
 function daysIn(zone: string, asWritten: boolean): string {
-  return asWritten ? ` Days in ${zone}, or as the file writes them.` : ` Days in ${zone}.`;
+  return asWritten ? ` Days in ${zone} or as written.` : ` Days in ${zone}.`;
 }
 
 /** How a card names two times of one year. */

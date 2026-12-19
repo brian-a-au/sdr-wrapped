@@ -53,7 +53,7 @@ function gradeChip(grades: readonly Grade[]): string | null {
 }
 
 /** The short labels after "Loaded:". The months are in the zone the cards use. */
-export function chipsFor(model: Model, zone = "UTC"): string[] {
+export function chipsFor(model: Model, zone: string): string[] {
   return [model.implementation.name, snapshotChip(model.snapshots, zone), gradeChip(model.grades)].filter((chip) => chip !== null);
 }
 
@@ -91,7 +91,7 @@ function timeOf(file: FileReading): string {
 const ORDER = { read: 0, skipped: 1, bad: 2 } as const;
 
 /** One row for each file: the files that were read first, in order of time, then the rest. Each day is in the zone the cards use. */
-export function fileRows(files: readonly FileReading[], zone = "UTC"): FileRow[] {
+export function fileRows(files: readonly FileReading[], zone: string): FileRow[] {
   const sorted = files.toSorted((a, b) => ORDER[a.status] - ORDER[b.status] || timeOf(a).localeCompare(timeOf(b)));
   return sorted.map((file): FileRow => {
     if (file.status === "read") {

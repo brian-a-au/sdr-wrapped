@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
 import { expected } from "./helpers/files.ts";
+import { cardsInPageFonts } from "./helpers/fonts.ts";
 import { holdPng, releasePng } from "./helpers/hold-png.ts";
 import { expect, test } from "./helpers/test.ts";
 
@@ -90,6 +91,8 @@ const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 test("Copy hands the clipboard the card's PNG, the same file the PNG button saves", async ({ page }) => {
   await recordClipboard(page);
   await loadSample(page);
+  // No late redraw with the page's fonts may drop the kept PNG between the steps below.
+  await cardsInPageFonts(page);
   const card = page.getByRole("article", { name: "Busiest month", exact: true });
   const copy = card.getByRole("button", { name: "Copy Busiest month as an image" });
   await expect(copy).toHaveText("Copy");

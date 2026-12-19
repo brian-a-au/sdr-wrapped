@@ -26,7 +26,7 @@ sdr-wrapped makes shareable "year in review" cards from the SDR snapshots you sa
 - A PNG file of each card, or all of the cards in one zip file.
 - Under each card, "Copy" puts its image on the clipboard, the same PNG that "PNG" saves, and "Alt text" copies its words as one paragraph to paste as the image's alt text in a post. A browser that cannot copy an image or text does not show the button. Where the browser can hand a PNG file to the system's share sheet, "Share" hands it the same PNG, with no words of its own.
 - Next to "Download all as PNG", "Post a link on LinkedIn" and "Post a link on X" open each site with a link to this page. Add your card there yourself.
-- Choices before you share. You pick the year, the time zone and the name on the cards, and you decide whether builders are shown by name. The time zone starts on your computer's zone.
+- Choices before you share. You pick the year, the time zone and the name on the cards, and you decide whether builders are shown by name. The time zone starts on UTC, and your computer's zone is second in the list.
 
 ![The page with the CJA sample loaded, with the year, the name on the cards, the names switch, and the cards](docs/images/page.png)
 
@@ -73,6 +73,7 @@ When you load files:
 - Each card shows the name of your report suite or data view. You can change it in "Name on the cards".
 - Four cards show the name of a component: the vintage award, the most complex build, the most shared and the family grew. Each of them has a "Hide name" switch.
 - The top tags card shows your tags. It has a "Hide tags" switch.
+- A card that shows a day names the time zone you chose in its footnote. It starts on UTC, so a card does not name your computer's zone unless you choose it.
 - None of your choices are saved or sent anywhere, the time zone included. Check each image before you share it.
 - The copy buttons only put a card on the clipboard. The page never reads the clipboard.
 - "Share" hands the card's PNG to your system's share sheet, and you choose where it goes. The page sends nothing itself.

@@ -4,8 +4,9 @@
  *
  * The person chooses the year, the time zone, the name on the cards, whether builders are shown
  * by name, and whether a card shows the name of a component, or its tags. Names are off until the
- * person turns them on, and the zone starts on the computer's own. The image on the page is the
- * image that is downloaded. None of these choices is stored or sent anywhere.
+ * person turns them on, and the zone starts on UTC, so a card names the computer's zone only
+ * when the person chooses it. The image on the page is the image that is downloaded. None of
+ * these choices is stored or sent anywhere.
  */
 import { buildCards, type Cards } from "../cards/index.ts";
 import { type CardKey, CARDS_WITH_NAMES, cardWords, type CardWords, linesOf, summaryWords, type SummaryWords } from "../cards/text.ts";
@@ -47,13 +48,13 @@ interface Choices {
 }
 
 /**
- * The computer's zone, read once, as the page opens. The select starts on it. A card never reads
- * it: the cards get the zone from the select.
+ * The computer's zone, read once, as the page opens, only to put it second in the select's list.
+ * A card never reads it: the cards get the zone from the select, which starts on UTC.
  */
 const HOME = homeZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
 
 function noChoices(): Choices {
-  return { year: 0, yearPicked: false, name: "", nameTyped: false, showNames: false, hideNames: new Set(), zone: HOME };
+  return { year: 0, yearPicked: false, name: "", nameTyped: false, showNames: false, hideNames: new Set(), zone: "UTC" };
 }
 
 /** The images on the page now. */
@@ -346,7 +347,7 @@ function chooseYear(model: Model | null): void {
  * Returns the zone the cards use, for the days the page shows outside them.
  */
 export function showCards(model: Model | null, sample: boolean, onError: () => void, onZone: (zone: string) => void): string {
-  // What the person chose stays while they add files of the same implementation. Another one starts with people's names off again, and the zone on the computer's.
+  // What the person chose stays while they add files of the same implementation. Another one starts with people's names off again, and the zone on UTC.
   const same = shown !== null && model !== null && shown.model.implementation.id === model.implementation.id;
   shown = model ? { model, sample, onError, onZone } : null;
   if (!same) choices = noChoices();

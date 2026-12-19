@@ -6,12 +6,12 @@ All notable changes to sdr-wrapped are listed here. The project follows [semanti
 
 ### Added
 
-- A "Time zone" select next to the year. It starts on the computer's own zone. The cards, the years offered, the file list and the snapshot chip cut days, months and years in the zone chosen. A time the file gives no zone for stays as written. The zone is not stored or sent anywhere, and it is forgotten with the other choices.
+- A "Time zone" select next to the year. It starts on UTC, and the computer's own zone is second in its list. The cards, the years offered, the file list and the snapshot chip cut days, months and years in the zone chosen. A time the file gives no zone for stays as written. The zone is not stored or sent anywhere, and it is forgotten with the other choices.
 
 ### Changed
 
 - A time the file gives no zone for is now kept as the file writes it, not read as UTC. This is a time with no zone, a date alone, or a time with a zone name the page does not know. The note on a zone name the page does not know now says the time "is used as the file writes it" in place of "was read as UTC".
-- The vintage award's footnote now names the zone of its day, as the busiest day's does, e.g., "Days in UTC.". So does the family grew's when both its snapshots are in one month, and the glow-up's when its two grades are on two days of one month. When a day behind one of these cards is as the file writes it, the sentence reads "Days in UTC, or as the file writes them."
+- The vintage award's footnote now names the zone of its day, as the busiest day's does, e.g., "Days in UTC.". So does the family grew's when both its snapshots are in one month, and the glow-up's when its two grades are on two days of one month. When a day behind one of these cards is as the file writes it, the sentence reads "Days in UTC or as written." A footnote can now take four lines, so this sentence is whole with the longest zone names.
 
 ## 0.2.0 (2026-12-19)
 

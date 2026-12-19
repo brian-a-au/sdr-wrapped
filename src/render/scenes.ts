@@ -82,7 +82,8 @@ function footer(measure: Measure, theme: Theme, footnote: string, credit: string
     font: body(22),
     fill: theme.sub,
     maxWidth: Math.max(120, width - right.width - FOOT_GAP),
-    maxLines: 3,
+    // Four lines, so a footnote that names a long zone, e.g., "Days in America/Argentina/Buenos_Aires or as written.", is whole.
+    maxLines: 4,
   });
   const height = Math.max(left.height, right.height);
   return {

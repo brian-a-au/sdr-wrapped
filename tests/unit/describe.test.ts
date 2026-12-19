@@ -42,7 +42,7 @@ function load(files: Array<[string, string]>): Loaded {
 
 /** The names of the files, in the order of the file list. */
 function rowNames(files: Array<[string, string]>): string[] {
-  return fileRows(load(files).files).map((row) => row.name);
+  return fileRows(load(files).files, "UTC").map((row) => row.name);
 }
 
 function model(files: string[]): Model {
@@ -75,12 +75,13 @@ describe("chipsFor", () => {
         gradeAt("2026-01-28T06:00:00Z"),
         gradeAt("2026-12-28T06:00:00Z"),
       ]),
+      "UTC",
     );
     expect(chips).toEqual(["Test data view", "2 snapshots, Jan to Dec", "2 grades, pack 2.0"]);
   });
 
   it("writes one snapshot and one grade in the singular", () => {
-    expect(chipsFor(model([cjaAt("2026-03-28 06:00:00 UTC"), gradeAt("2026-03-28T06:00:00Z")]))).toEqual([
+    expect(chipsFor(model([cjaAt("2026-03-28 06:00:00 UTC"), gradeAt("2026-03-28T06:00:00Z")]), "UTC")).toEqual([
       "Test data view",
       "1 snapshot, Mar 2026",
       "1 grade, pack 2.0",
@@ -88,21 +89,21 @@ describe("chipsFor", () => {
   });
 
   it("adds the years when the snapshots span more than one", () => {
-    expect(chipsFor(model([cjaAt("2025-11-28 06:00:00 UTC"), cjaAt("2026-12-28 06:00:00 UTC")]))).toEqual([
+    expect(chipsFor(model([cjaAt("2025-11-28 06:00:00 UTC"), cjaAt("2026-12-28 06:00:00 UTC")]), "UTC")).toEqual([
       "Test data view",
       "2 snapshots, Nov 2025 to Dec 2026",
     ]);
   });
 
   it("names the month once when all snapshots are from one month", () => {
-    expect(chipsFor(model([cjaAt("2026-03-02 06:00:00 UTC"), cjaAt("2026-03-28 06:00:00 UTC")]))).toEqual([
+    expect(chipsFor(model([cjaAt("2026-03-02 06:00:00 UTC"), cjaAt("2026-03-28 06:00:00 UTC")]), "UTC")).toEqual([
       "Test data view",
       "2 snapshots, Mar 2026",
     ]);
   });
 
   it("leaves out the snapshot chip for grades alone", () => {
-    expect(chipsFor(model([gradeAt("2026-03-28T06:00:00Z")]))).toEqual(["Test data view", "1 grade, pack 2.0"]);
+    expect(chipsFor(model([gradeAt("2026-03-28T06:00:00Z")]), "UTC")).toEqual(["Test data view", "1 grade, pack 2.0"]);
   });
 
   it("names the months of the snapshots in the zone, and a time with no zone as written", () => {
@@ -118,12 +119,12 @@ describe("chipsFor", () => {
 
   it("says when the grades are from more than one rubric, or name none", () => {
     expect(
-      chipsFor(model([gradeAt("2026-01-28T06:00:00Z"), gradeAt("2026-02-28T06:00:00Z", { pack: "default", version: "3.0" })]))[1],
+      chipsFor(model([gradeAt("2026-01-28T06:00:00Z"), gradeAt("2026-02-28T06:00:00Z", { pack: "default", version: "3.0" })]), "UTC")[1],
     ).toBe("2 grades, 2 packs");
-    expect(chipsFor(model([gradeAt("2026-01-28T06:00:00Z"), gradeAt("2026-02-28T06:00:00Z", { pack: "strict", version: "2.0" })]))[1]).toBe(
-      "2 grades, 2 packs",
-    );
-    expect(chipsFor(model([gradeAt("2026-01-28T06:00:00Z", null)]))[1]).toBe("1 grade");
+    expect(
+      chipsFor(model([gradeAt("2026-01-28T06:00:00Z"), gradeAt("2026-02-28T06:00:00Z", { pack: "strict", version: "2.0" })]), "UTC")[1],
+    ).toBe("2 grades, 2 packs");
+    expect(chipsFor(model([gradeAt("2026-01-28T06:00:00Z", null)]), "UTC")[1]).toBe("1 grade");
   });
 });
 
@@ -139,6 +140,7 @@ describe("fileRows", () => {
         ["grade.json", gradeAt("2026-01-28T06:00:00Z")],
         ["jan.json", cjaAt("2026-01-28 06:00:00 UTC")],
       ]).files,
+      "UTC",
     );
     expect(rows).toEqual([
       { name: "grade.json", status: "read", label: "Read", detail: "Grade, Jan 28, 2026. B-, 81%, pack 2.0.", notes: [] },
@@ -204,12 +206,12 @@ describe("fileRows", () => {
   });
 
   it("describes a report suite snapshot, with no derived fields", () => {
-    const rows = fileRows(load([["aa.json", text(aaSnapshot())]]).files);
+    const rows = fileRows(load([["aa.json", text(aaSnapshot())]]).files, "UTC");
     expect(rows[0]?.detail).toBe("Report suite snapshot, Mar 28, 2026. 2 dimensions, 1 metric, 1 segment, 1 calculated metric.");
   });
 
   it("keeps the notes of a file", () => {
-    const rows = fileRows(load([["a.json", cjaAt("2026-01-28 06:00:00 CST")]]).files);
+    const rows = fileRows(load([["a.json", cjaAt("2026-01-28 06:00:00 CST")]]).files, "UTC");
     expect(rows[0]?.notes).toEqual(['The time zone "CST" is not one this page knows, so the snapshot time is used as the file writes it.']);
   });
 
@@ -219,6 +221,7 @@ describe("fileRows", () => {
         ["a.json", cjaAt("2026-01-28 06:00:00 UTC")],
         ["g.json", gradeAt("2026-01-28T06:00:00Z")],
       ]).files,
+      "UTC",
     );
     expect(JSON.stringify(rows)).not.toMatch(/dv_test_one|s_test_1|cm_test_1|TEST-001/);
   });

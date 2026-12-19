@@ -2,15 +2,12 @@ import { describe, expect, it } from "vitest";
 import { homeZone, zoneList } from "../../src/page/zones.ts";
 
 describe("zoneList", () => {
-  it("puts UTC first, keeps the browser's order, and adds the computer's zone in its place by name", () => {
-    expect(zoneList(["Africa/Abidjan", "UTC", "Asia/Kolkata"], "Asia/Calcutta")).toEqual([
-      "UTC",
-      "Africa/Abidjan",
-      "Asia/Calcutta",
-      "Asia/Kolkata",
-    ]);
-    expect(zoneList(["Africa/Abidjan", "Asia/Kolkata"], "Asia/Kolkata")).toEqual(["UTC", "Africa/Abidjan", "Asia/Kolkata"]);
-    expect(zoneList(["Africa/Abidjan"], "Pacific/Kiritimati")).toEqual(["UTC", "Africa/Abidjan", "Pacific/Kiritimati"]);
+  it("puts UTC first, the computer's zone second, then the browser's zones in its order, with no repeat", () => {
+    const listed = ["Africa/Abidjan", "UTC", "Asia/Kolkata"];
+    expect(zoneList(listed, "Asia/Calcutta")).toEqual(["UTC", "Asia/Calcutta", "Africa/Abidjan", "Asia/Kolkata"]);
+    expect(zoneList(listed, "Asia/Kolkata")).toEqual(["UTC", "Asia/Kolkata", "Africa/Abidjan"]);
+    expect(zoneList(listed, "UTC")).toEqual(["UTC", "Africa/Abidjan", "Asia/Kolkata"]);
+    expect(zoneList(["Africa/Abidjan", "Africa/Abidjan"], "Pacific/Kiritimati")).toEqual(["UTC", "Pacific/Kiritimati", "Africa/Abidjan"]);
   });
 
   it("is UTC and the computer's zone for a browser with no list", () => {
@@ -28,5 +25,10 @@ describe("homeZone", () => {
     expect(homeZone(undefined)).toBe("UTC");
     expect(homeZone("")).toBe("UTC");
     expect(homeZone("Mars/Olympus")).toBe("UTC");
+  });
+
+  it("is UTC for another name of UTC, so the list does not hold UTC twice", () => {
+    for (const name of ["Etc/UTC", "Etc/GMT", "GMT", "Universal", "Zulu"]) expect(homeZone(name), name).toBe("UTC");
+    expect(zoneList(["Africa/Abidjan"], homeZone("Etc/UTC"))).toEqual(["UTC", "Africa/Abidjan"]);
   });
 });
