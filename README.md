@@ -22,7 +22,7 @@ sdr-wrapped makes shareable "year in review" cards from the SDR snapshots you sa
 
 ## What you get
 
-- Up to twelve cards about your year, and a summary card. Each card is a square image, 1080 by 1080 pixels.
+- Up to fourteen cards about your year, and a summary card. Each card is a square image, 1080 by 1080 pixels.
 - A PNG file of each card, or all of the cards in one zip file.
 - Choices before you share. You pick the year and the name on the cards, and you decide whether builders are shown by name.
 
@@ -45,6 +45,7 @@ Notes on the commands:
 - A CJA snapshot has no derived fields, so the most complex card looks only at segments and calculated metrics.
 - Only cja_auto_sdr files list the functions a component uses, so the favorite function card is for CJA only. The top tags card is for both.
 - Only cja_auto_sdr files say how many people or groups a component is shared with, and whether it is approved, so the most shared and approved cards are for CJA only.
+- The busiest day card takes days and weekdays in UTC. The archetype card gives the year one of five labels. The architect label is for CJA only, since it reads functions and complexity scores.
 - For sdr-grader, `output.json` is the JSON output of aa_auto_sdr or cja_auto_sdr. Grades are optional. They give the glow-up card.
 
 ### One file or a whole year
@@ -66,7 +67,7 @@ When you load files:
 - Your files are read in your browser tab. Nothing is uploaded, and nothing is kept after you reload.
 - The page has no server and no analytics, and it stores nothing. It makes no requests to other sites, and its fonts are local files.
 - Text from your files is only ever shown as text. It is never run as code.
-- No ID is shown on a card. Builders are shown as "Builder 1" until you turn names on.
+- No ID is shown on a card. Builders are shown as "Builder 1" until you turn names on. The archetype card counts the people who created something, and never names them.
 - Each card shows the name of your report suite or data view. You can change it in "Name on the cards".
 - Four cards show the name of a component: the vintage award, the most complex build, the most shared and the family grew. Each of them has a "Hide name" switch.
 - The top tags card shows your tags. It has a "Hide tags" switch.

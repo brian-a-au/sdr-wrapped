@@ -12,6 +12,7 @@ const CJA_CARDS = [
   "Summary",
   "Your year in numbers",
   "Busiest month",
+  "Busiest day",
   "Top builders",
   "Vintage award",
   "Most complex",
@@ -22,6 +23,7 @@ const CJA_CARDS = [
   "Approved",
   "The family grew",
   "Glow-up",
+  "Your archetype",
 ];
 
 async function loadSample(page: Page, sample: "CJA" | "AA", cards: number): Promise<void> {
@@ -41,19 +43,20 @@ async function drawn(page: Page, name: string): Promise<string> {
 }
 
 test("each card is drawn as a square image on its own ground", async ({ page }) => {
-  await loadSample(page, "CJA", 13);
+  await loadSample(page, "CJA", 15);
   await expect(page.locator("#card-list article h3")).toHaveText(CJA_CARDS);
-  await expect(page.locator("#cards-note")).toHaveText(`12 cards and a summary for ${cja.year}. Each is a 1080 by 1080 image.`);
+  await expect(page.locator("#cards-note")).toHaveText(`14 cards and a summary for ${cja.year}. Each is a 1080 by 1080 image.`);
 
   const images = page.locator("#card-list article svg");
   expect(await images.evaluateAll((list) => list.map((svg) => svg.getAttribute("viewBox")))).toEqual(
-    Array.from({ length: 13 }, () => "0 0 1080 1080"),
+    Array.from({ length: 15 }, () => "0 0 1080 1080"),
   );
   // The first shape of an image is its ground.
   expect(await images.evaluateAll((list) => list.map((svg) => svg.querySelector("rect")?.getAttribute("fill")))).toEqual([
     COLORS.coral,
     COLORS.ink,
     COLORS.paper,
+    COLORS.ink,
     COLORS.lime,
     COLORS.coral,
     COLORS.ink,
@@ -64,6 +67,7 @@ test("each card is drawn as a square image on its own ground", async ({ page }) 
     COLORS.ink,
     COLORS.lime,
     COLORS.ink,
+    COLORS.paper,
   ]);
   // An image is a square on the page too, and as wide as its card.
   for (const box of await images.evaluateAll((list) =>
@@ -75,7 +79,7 @@ test("each card is drawn as a square image on its own ground", async ({ page }) 
 });
 
 test("the images carry the words of the cards", async ({ page }) => {
-  await loadSample(page, "CJA", 13);
+  await loadSample(page, "CJA", 15);
   const header = `SDR WRAPPED ${cja.year}`;
   for (const text of [
     header,
@@ -98,8 +102,16 @@ test("the images carry the words of the cards", async ({ page }) => {
     expect(await drawn(page, "Your naming style")).toContain(text);
   for (const text of ["SEGMENT", cja.shared.top.name, `Shared with ${cja.shared.top.count} people or groups.`, String(cja.shared.shared)])
     expect(await drawn(page, "Most shared")).toContain(text);
-  for (const text of [String(cja.approved.approved), `${cja.approved.approved} of ${cja.approved.saying}`, "marked yes or no"])
+  for (const text of [
+    String(cja.approved.approved),
+    `${cja.approved.approved} of ${cja.approved.saying}`,
+    "segments and calculated metrics approved",
+  ])
     expect(await drawn(page, "Approved")).toContain(text);
+  for (const text of [cja.busiestDay.name, `A ${cja.busiestDay.weekday}, with ${cja.busiestDay.count}`, `${cja.favoriteWeekday.weekday}s`])
+    expect(await drawn(page, "Busiest day")).toContain(text);
+  for (const text of [cja.archetype.label, "different functions in use", String(cja.archetype.highestComplexityScore)])
+    expect(await drawn(page, "Your archetype")).toContain(text);
   for (const text of [
     "The family grew",
     String(cja.fields.january),
@@ -142,7 +154,7 @@ test("the images carry the words of the cards", async ({ page }) => {
 });
 
 test("the summary says it is sample data until a file of the person's own is read", async ({ page }) => {
-  await loadSample(page, "CJA", 13);
+  await loadSample(page, "CJA", 15);
   expect(await drawn(page, "Summary")).toContain("Sample data.");
 
   // A file the page cannot read changes nothing about where the data came from.
@@ -175,7 +187,7 @@ test("the cards still come when the font files never do, in the browser's own fo
   await page.route("**/*.woff2", (route) => route.abort());
   await page.goto("./");
   await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
-  await expect(page.locator("#card-list article svg")).toHaveCount(13, { timeout: 20_000 });
+  await expect(page.locator("#card-list article svg")).toHaveCount(15, { timeout: 20_000 });
   await expect(page.locator("#status")).toHaveText(/^Done\./);
   // The failed font downloads were asked for. Take them off the list, so the checks after the test see only what was not.
   outside.errors.splice(0, outside.errors.length, ...outside.errors.filter((error) => !blockedFont(error)));
@@ -190,7 +202,7 @@ test("the cards still come when the font requests are held and never answered", 
   // The load event waits for the held fonts, so the test waits only for the markup.
   await page.goto("./", { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
-  await expect(page.locator("#card-list article svg")).toHaveCount(13, { timeout: 20_000 });
+  await expect(page.locator("#card-list article svg")).toHaveCount(15, { timeout: 20_000 });
   await expect(page.locator("#status")).toHaveText(/^Done\./);
   // A held request fails nothing, so no error is taken off the list.
 });
@@ -212,7 +224,7 @@ async function cornersAtMargin(page: Page): Promise<boolean> {
       return Number(name?.getAttribute("x")) + pen.measureText(content).width + spacing;
     });
   });
-  return ends.length === 12 && ends.every((end) => Math.abs(end - (1080 - 88)) < 0.5);
+  return ends.length === 14 && ends.every((end) => Math.abs(end - (1080 - 88)) < 0.5);
 }
 
 test("the images are drawn with the page's own fonts", async ({ page }) => {
@@ -224,7 +236,7 @@ test("the images are drawn with the page's own fonts", async ({ page }) => {
   // The click comes before the fonts do: the page is not waited for beyond its markup.
   await page.goto("./", { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
-  await expect(page.locator("#card-list article svg")).toHaveCount(13);
+  await expect(page.locator("#card-list article svg")).toHaveCount(15);
   await page.evaluate(() => document.fonts.ready);
   // Both font files were fetched and are in use.
   const loaded = await page.evaluate(() => [
@@ -252,7 +264,7 @@ test("when the fonts come after the ten seconds, the cards are drawn again with 
   await page.goto("./", { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
   // The page gives up on its fonts after ten seconds and lays the cards out with the stand-in.
-  await expect(page.locator("#card-list article svg")).toHaveCount(13, { timeout: 20_000 });
+  await expect(page.locator("#card-list article svg")).toHaveCount(15, { timeout: 20_000 });
   await expect(page.locator("#status")).toHaveText(/^Done\./);
 
   // A choice made before the fonts come, and the focus on a control of a card.
@@ -305,8 +317,8 @@ async function layoutProblems(page: Page): Promise<string[]> {
 }
 
 for (const [sample, cards] of [
-  ["CJA", 13],
-  ["AA", 8],
+  ["CJA", 15],
+  ["AA", 10],
 ] as const) {
   test(`with the real fonts, every text of the ${sample} images stays inside its margin and clear of the others`, async ({ page }) => {
     await loadSample(page, sample, cards);
@@ -315,7 +327,7 @@ for (const [sample, cards] of [
 }
 
 test("a wide-set name full of letter pairs that a font tucks together stays inside the margin", async ({ page }) => {
-  await loadSample(page, "CJA", 13);
+  await loadSample(page, "CJA", 15);
   // Pairs such as "AV", "AW", "TA" and "YA" are set closer than their letters' widths.
   await page.getByLabel("Name on the cards").fill("Away Travel Avava Wavy Tower");
   await expect(page.locator("#card-list article svg").nth(1)).toContainText("AWAY TRAVEL AVAVA WAVY TOWER");
@@ -323,7 +335,7 @@ test("a wide-set name full of letter pairs that a font tucks together stays insi
 });
 
 test("a card downloads as a PNG of 1080 by 1080 with the card's colors", async ({ page }) => {
-  await loadSample(page, "CJA", 13);
+  await loadSample(page, "CJA", 15);
   const [download] = await Promise.all([
     page.waitForEvent("download"),
     page.getByRole("button", { name: "Download Your year in numbers as PNG" }).click(),
@@ -347,7 +359,7 @@ test("a card downloads as a PNG of 1080 by 1080 with the card's colors", async (
 });
 
 test("the busiest month downloads with its coral bar, and the summary with its tiles", async ({ page }) => {
-  await loadSample(page, "CJA", 13);
+  await loadSample(page, "CJA", 15);
   const [busiest] = await Promise.all([
     page.waitForEvent("download"),
     page.getByRole("button", { name: "Download Busiest month as PNG" }).click(),
@@ -370,7 +382,7 @@ test("the busiest month downloads with its coral bar, and the summary with its t
 });
 
 test("Download all as PNG gives one archive with every image", async ({ page }) => {
-  await loadSample(page, "AA", 8);
+  await loadSample(page, "AA", 10);
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download all as PNG" }).click()]);
   expect(download.suggestedFilename()).toBe(`sdr-wrapped-${aa.year}.zip`);
 
@@ -378,11 +390,13 @@ test("Download all as PNG gives one archive with every image", async ({ page }) 
   expect([...files.keys()]).toEqual([
     `sdr-wrapped-${aa.year}-1-year-in-numbers.png`,
     `sdr-wrapped-${aa.year}-2-busiest-month.png`,
-    `sdr-wrapped-${aa.year}-3-top-builders.png`,
-    `sdr-wrapped-${aa.year}-4-vintage.png`,
-    `sdr-wrapped-${aa.year}-5-naming-style.png`,
-    `sdr-wrapped-${aa.year}-6-top-tags.png`,
-    `sdr-wrapped-${aa.year}-7-family-grew.png`,
+    `sdr-wrapped-${aa.year}-3-busiest-day.png`,
+    `sdr-wrapped-${aa.year}-4-top-builders.png`,
+    `sdr-wrapped-${aa.year}-5-vintage.png`,
+    `sdr-wrapped-${aa.year}-6-naming-style.png`,
+    `sdr-wrapped-${aa.year}-7-top-tags.png`,
+    `sdr-wrapped-${aa.year}-8-family-grew.png`,
+    `sdr-wrapped-${aa.year}-9-archetype.png`,
     `sdr-wrapped-${aa.year}-summary.png`,
   ]);
   for (const [name, bytes] of files) {
@@ -390,11 +404,11 @@ test("Download all as PNG gives one archive with every image", async ({ page }) 
     const picture = readPng(bytes);
     expect([picture.width, picture.height], name).toEqual([1080, 1080]);
   }
-  await expect(page.locator("#status")).toHaveText("Done. 8 images saved in one file.");
+  await expect(page.locator("#status")).toHaveText("Done. 10 images saved in one file.");
 });
 
 test("no file name and no image holds an ID or an owner", async ({ page }) => {
-  await loadSample(page, "AA", 8);
+  await loadSample(page, "AA", 10);
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download all as PNG" }).click()]);
   expect(download.suggestedFilename()).not.toContain(aa.implementation.id);
   const words = (await page.locator("#card-list article svg text").allTextContents()).join(" ");

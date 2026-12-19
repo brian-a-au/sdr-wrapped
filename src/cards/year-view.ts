@@ -81,6 +81,14 @@ export function keyOf(family: DatedFamily, id: string): string {
   return `${family} ${id}`;
 }
 
+/**
+ * The time of every create and edit in the year: the created date of each component created in
+ * it, and each edit. The busiest month and the busiest day count these, so they never disagree.
+ */
+export function changeTimes(view: YearView): string[] {
+  return [...view.created.flatMap((item) => (item.created === null ? [] : [item.created])), ...view.edits.map((edit) => edit.time)];
+}
+
 export function viewYear(model: Model, year: number): YearView | null {
   const taken = model.snapshots.filter((snapshot) => inYear(snapshot.takenAt, year));
   const reference = taken.at(-1) ?? model.snapshots.find((snapshot) => snapshot.takenAt > `${year}-`);

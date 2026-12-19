@@ -131,6 +131,27 @@ describe("the cards on the CJA year", () => {
   it("approved", () => {
     expect(cards.approved).toEqual({ approved: cja.approved.approved, saying: cja.approved.saying, counted: cja.approved.families });
   });
+
+  it("busiest day, and the favorite weekday", () => {
+    expect(cards.busiestDay).toEqual({
+      day: cja.busiestDay.date,
+      weekday: cja.busiestDay.weekday,
+      count: cja.busiestDay.count,
+      favorite: cja.favoriteWeekday,
+      counted: cja.busiestDay.families,
+      createdKnown: true,
+    });
+  });
+
+  it("archetype: the architect, from the highest score in the snapshot, not the most complex card's", () => {
+    expect(cards.archetype).toMatchObject({
+      label: cja.archetype.label,
+      functionsInUse: cja.archetype.functionsInUse,
+      highestScore: cja.archetype.highestComplexityScore,
+    });
+    expect(cards.archetype).toHaveProperty("counted", expect.arrayContaining(cja.functions.families));
+    expect(cja.archetype.highestComplexityScore).not.toBe(cja.mostComplex.score);
+  });
 });
 
 describe("the history cards on the CJA year", () => {
@@ -176,9 +197,11 @@ describe("the cards on the two grader files alone", () => {
       namingStyle: null,
       favoriteFunction: null,
       topTags: null,
+      busiestDay: null,
       mostShared: null,
       approved: null,
       familyGrew: null,
+      archetype: null,
     });
   });
 
@@ -277,6 +300,26 @@ describe("the cards on the AA year", () => {
 
   it("top builders, by owner number", () => {
     expect(cards.topBuilders).toEqual({ builders: topThree(aa.builders), ownersAreNames: false, counted: ["segment"] });
+  });
+
+  it("busiest day, and the favorite weekday, from segments", () => {
+    expect(cards.busiestDay).toEqual({
+      day: aa.busiestDay.date,
+      weekday: aa.busiestDay.weekday,
+      count: aa.busiestDay.count,
+      favorite: aa.favoriteWeekday,
+      counted: aa.busiestDay.families,
+      createdKnown: true,
+    });
+  });
+
+  it("archetype: the collaborator, from the owners who created something, never named", () => {
+    expect(cards.archetype).toEqual({
+      label: aa.archetype.label,
+      owners: aa.archetype.ownersWhoCreated,
+      created: aa.segments.created,
+      counted: ["segment"],
+    });
   });
 
   it("vintage award", () => {

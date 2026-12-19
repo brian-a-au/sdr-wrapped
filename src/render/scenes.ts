@@ -9,6 +9,8 @@
 import type { NamingStyle } from "../cards/naming-rules.ts";
 import {
   type ApprovedWords,
+  type ArchetypeWords,
+  type BusiestDayWords,
   type BusiestMonthWords,
   type CardWords,
   CREDIT,
@@ -252,6 +254,51 @@ function busiestMonth(measure: Measure, words: BusiestMonthWords, context: Scene
   return card(measure, words.key, theme, context, words.footnote, [top, chart(measure, words)]);
 }
 
+function busiestDay(measure: Measure, words: BusiestDayWords, context: SceneContext): Scene {
+  const theme = INK;
+  const top = column(
+    [
+      text(measure, words.lead, { font: body(36), fill: theme.text, maxWidth: WIDTH }),
+      fit(measure, words.day, {
+        spacing: TIGHT,
+        font: heading(0),
+        sizes: [150, 120, 96],
+        fill: COLORS.lime,
+        maxWidth: WIDTH,
+        maxLines: 1,
+        lineHeight: 0.95,
+      }),
+      text(measure, words.detail, { font: body(34), fill: theme.text, maxWidth: WIDTH, maxLines: 3 }),
+    ],
+    20,
+  );
+  // The favorite weekday under a rule: a small lead, then the weekday beside its count.
+  const weekday = fit(measure, words.weekdays.big, {
+    spacing: TIGHT,
+    font: heading(0),
+    sizes: [96, 80, 64],
+    fill: theme.text,
+    maxWidth: WIDTH / 2,
+    maxLines: 1,
+    lineHeight: 1,
+  });
+  const count = text(measure, words.weekdays.label, {
+    font: body(32),
+    fill: theme.text,
+    maxWidth: WIDTH - weekday.width - 28,
+    maxLines: 3,
+  });
+  const favorite = column(
+    [
+      shape(WIDTH, 2, { fill: COLORS.ruleOnInk }),
+      text(measure, words.weekdayLead, { font: body(26, 600), fill: theme.sub, maxWidth: WIDTH, maxLines: 1, spacing: 0.06 }),
+      row([weekday, count], 28, "center"),
+    ],
+    18,
+  );
+  return card(measure, words.key, theme, context, words.footnote, [top, favorite]);
+}
+
 const DISC = 84;
 const DISC_GAP = 28;
 const TRACK = 20;
@@ -468,7 +515,7 @@ function approved(measure: Measure, words: ApprovedWords, context: SceneContext)
     ],
     24,
   );
-  // The approved ones as a part of those marked yes or no, and a bar as long as that part.
+  // The approved ones as a part of those whose file says yes or no, and a bar as long as that part.
   const part = fit(measure, words.share.big, {
     spacing: TIGHT,
     font: heading(0),
@@ -574,9 +621,15 @@ function namingStyle(measure: Measure, words: NamingStyleWords, context: SceneCo
     return boxed(label, { padX: 18, padY: 10, fill: ground, radii: 12 });
   });
 
+  const groups = [top, ...(examples.length === 0 ? [] : [flow(examples, WIDTH, 12, 12, 2)]), paperStats(measure, words.stats)];
+  return card(measure, words.key, theme, context, words.footnote, groups);
+}
+
+/** Numbers side by side on paper, each under an ink rule, with what it counts under it. */
+function paperStats(measure: Measure, rows: readonly Row[]): Block {
   const gap = 20;
-  const statWidth = (WIDTH - gap * Math.max(0, words.stats.length - 1)) / Math.max(1, words.stats.length);
-  const stats = words.stats.map((stat) =>
+  const statWidth = (WIDTH - gap * Math.max(0, rows.length - 1)) / Math.max(1, rows.length);
+  const stats = rows.map((stat) =>
     column(
       [
         shape(statWidth, 4, { fill: COLORS.ink }),
@@ -586,7 +639,7 @@ function namingStyle(measure: Measure, words: NamingStyleWords, context: SceneCo
               spacing: TIGHT,
               font: heading(0),
               sizes: [72, 60, 48],
-              fill: theme.text,
+              fill: PAPER.text,
               maxWidth: statWidth,
               maxLines: 1,
               lineHeight: 1,
@@ -599,8 +652,28 @@ function namingStyle(measure: Measure, words: NamingStyleWords, context: SceneCo
       14,
     ),
   );
-  const groups = [top, ...(examples.length === 0 ? [] : [flow(examples, WIDTH, 12, 12, 2)]), row(stats, gap, "start")];
-  return card(measure, words.key, theme, context, words.footnote, groups);
+  return row(stats, gap, "start");
+}
+
+function archetype(measure: Measure, words: ArchetypeWords, context: SceneContext): Scene {
+  const theme = PAPER;
+  const top = column(
+    [
+      text(measure, words.lead, { font: body(36), fill: theme.text, maxWidth: WIDTH }),
+      fit(measure, words.label, {
+        spacing: TIGHT,
+        font: heading(0),
+        sizes: [128, 104, 88],
+        fill: theme.text,
+        maxWidth: WIDTH,
+        maxLines: 2,
+        lineHeight: 0.95,
+      }),
+      text(measure, words.why, { font: body(32), fill: COLORS.softOnPaper, maxWidth: WIDTH, maxLines: 4 }),
+    ],
+    14,
+  );
+  return card(measure, words.key, theme, context, words.footnote, [top, paperStats(measure, words.stats)]);
 }
 
 interface TileColors {
@@ -834,6 +907,8 @@ export function cardScene(words: CardWords | SummaryWords, context: SceneContext
       return yearInNumbers(measure, words, context);
     case "busiest-month":
       return busiestMonth(measure, words, context);
+    case "busiest-day":
+      return busiestDay(measure, words, context);
     case "top-builders":
       return topBuilders(measure, words, context);
     case "vintage":
@@ -854,6 +929,8 @@ export function cardScene(words: CardWords | SummaryWords, context: SceneContext
       return familyGrew(measure, words, context);
     case "glow-up":
       return glowUp(measure, words, context);
+    case "archetype":
+      return archetype(measure, words, context);
     case "summary":
     default:
       return summary(measure, words);

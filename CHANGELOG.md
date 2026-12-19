@@ -9,7 +9,9 @@ All notable changes to sdr-wrapped are listed here. The project follows [semanti
 - A favorite function card: the three functions used by the most calculated metrics, segments and derived fields, with how many use each. It is for CJA, since only cja_auto_sdr files list functions.
 - A top tags card: the three tags on the most dimensions, metrics, segments and calculated metrics, with how many components carry each, and how many have a tag at all. A "Hide tags" switch shows them as "Tag 1" to "Tag 3".
 - A most shared card: the segment or calculated metric shared with the most people or groups, with that count, and how many are shared with others. It never says who. A "Hide name" switch hides the name. It is for CJA, since only cja_auto_sdr files give the count.
-- An approved card: how many segments and calculated metrics are approved, out of those marked yes or no, with a bar. A year with nothing approved has no card. It is for CJA, since only cja_auto_sdr files say.
+- An approved card: how many segments and calculated metrics are approved, out of those whose file says yes or no, with a bar. A year with nothing approved has no card. It is for CJA, since only cja_auto_sdr files say.
+- A busiest day card: the day with the most creates and edits of segments and calculated metrics, with its weekday and count, and the weekday with the most over the year. Days are taken in UTC. It comes right after the busiest month.
+- An archetype card, the last card: one label for the year, the architect, the collaborator, the builder, the refiner or the keeper, with one sentence that says why and the numbers its rule read. The architect is for CJA only.
 
 ## 0.1.2 (2026-12-19)
 

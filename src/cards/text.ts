@@ -6,6 +6,8 @@
  * unused. Show no ID, and no owner unless the person turns names on.
  */
 import type { ApprovedCard } from "./approved.ts";
+import type { ArchetypeCard } from "./archetype.ts";
+import type { BusiestDayCard } from "./busiest-day.ts";
 import type { BusiestMonthCard } from "./busiest-month.ts";
 import type { FamilyGrewCard, PlainFamily } from "./family-grew.ts";
 import type { FavoriteFunctionCard, FunctionFamily } from "./favorite-function.ts";
@@ -24,6 +26,7 @@ import type { DatedFamily } from "./year-view.ts";
 export type CardKey =
   | "year-in-numbers"
   | "busiest-month"
+  | "busiest-day"
   | "top-builders"
   | "vintage"
   | "most-complex"
@@ -33,7 +36,8 @@ export type CardKey =
   | "most-shared"
   | "approved"
   | "family-grew"
-  | "glow-up";
+  | "glow-up"
+  | "archetype";
 
 /** The cards that show the name of a component, or a tag. Each has a switch on the page to hide it. */
 export const CARDS_WITH_NAMES: readonly CardKey[] = ["vintage", "most-complex", "top-tags", "most-shared", "family-grew"];
@@ -65,6 +69,17 @@ export interface BusiestMonthWords extends Common<"busiest-month"> {
   chartLabel: string;
   /** One bar for each month. `top` marks the busiest month. */
   bars: Array<{ letter: string; short: string; value: number; top: boolean }>;
+}
+
+export interface BusiestDayWords extends Common<"busiest-day"> {
+  lead: string;
+  /** The day, e.g., "October 14". */
+  day: string;
+  /** Its weekday and what its count counts. */
+  detail: string;
+  weekdayLead: string;
+  /** The favorite weekday and its count, e.g., "Tuesdays" and "104 creates and edits". */
+  weekdays: Row;
 }
 
 export interface TopBuildersWords extends Common<"top-builders"> {
@@ -142,7 +157,7 @@ export interface ApprovedWords extends Common<"approved"> {
   /** How many are approved, and what that counts. */
   big: string;
   label: string;
-  /** The approved ones out of those marked yes or no, e.g., "187 of 618". */
+  /** The approved ones out of those whose file says yes or no, e.g., "187 of 618". */
   share: Row;
   /** The same share, from 0 to 1, for the bar. */
   part: number;
@@ -156,6 +171,15 @@ export interface FamilyGrewWords extends Common<"family-grew"> {
   after: Row;
   added: Row;
   removed: Row;
+}
+
+export interface ArchetypeWords extends Common<"archetype"> {
+  lead: string;
+  label: string;
+  /** One sentence that says why, with the numbers. */
+  why: string;
+  /** The numbers the label's rule read, and what each counts. A count of none is left out. */
+  stats: Row[];
 }
 
 export interface GlowUpWords extends Common<"glow-up"> {
@@ -173,6 +197,7 @@ export interface GlowUpWords extends Common<"glow-up"> {
 export type CardWords =
   | YearInNumbersWords
   | BusiestMonthWords
+  | BusiestDayWords
   | TopBuildersWords
   | VintageWords
   | MostComplexWords
@@ -182,7 +207,8 @@ export type CardWords =
   | MostSharedWords
   | ApprovedWords
   | FamilyGrewWords
-  | GlowUpWords;
+  | GlowUpWords
+  | ArchetypeWords;
 
 /** The summary: one tile for each of the first six cards that have their input, on one image. */
 export interface SummaryWords extends Common<"summary"> {
@@ -347,6 +373,26 @@ function busiestMonthWords(card: BusiestMonthCard): BusiestMonthWords {
       return { letter: name.charAt(0), short: name.slice(0, 3), value, top: month === card.busiest };
     }),
     footnote: `${capital(families(card.counted))}, by created and modified dates.`,
+  };
+}
+
+/** What a count of changes counts: creates and edits, or, with no created dates, the families created or edited. */
+function changes(count: number, createdKnown: boolean, counted: readonly DatedFamily[]): string {
+  return createdKnown ? createsAndEdits(count) : `${number(count)} ${families(counted, count)} created or edited`;
+}
+
+function busiestDayWords(card: BusiestDayCard): BusiestDayWords {
+  const { favorite } = card;
+  return {
+    key: "busiest-day",
+    name: "Busiest day",
+    lead: "Your busiest day was",
+    day: dayOf(card.day),
+    detail: `A ${card.weekday}, with ${changes(card.count, card.createdKnown, card.counted)}.`,
+    weekdayLead: "Your favorite weekday",
+    weekdays: { big: `${favorite.weekday}s`, label: changes(favorite.count, card.createdKnown, card.counted) },
+    // A day is taken in UTC, and the footnote says so. No time of day is shown: its zone is often a guess.
+    footnote: `${capital(families(card.counted))}, by created and modified dates. Days in UTC.`,
   };
 }
 
@@ -549,15 +595,16 @@ function mostSharedWords(card: MostSharedCard, options: TextOptions): MostShared
   };
 }
 
-/** The approved ones, and their share of those marked yes or no. No word here judges the rest. */
+/** The approved ones, and their share of those whose file says yes or no. No word here judges the rest. */
 function approvedWords(card: ApprovedCard): ApprovedWords {
   return {
     key: "approved",
     name: "Approved",
     big: number(card.approved),
-    label: `${families(card.counted, card.approved)} your team approved`,
-    share: { big: `${number(card.approved)} of ${number(card.saying)}`, label: "marked yes or no" },
-    part: card.saying === 0 ? 0 : card.approved / card.saying,
+    label: `${families(card.counted, card.approved)} approved`,
+    share: { big: `${number(card.approved)} of ${number(card.saying)}`, label: "approved" },
+    // The card is null with nothing approved, so `saying` is 1 or more.
+    part: card.approved / card.saying,
     footnote: `${capital(families(card.counted))}, by approval, from cja_auto_sdr.`,
   };
 }
@@ -627,11 +674,116 @@ function glowUpWords(card: GlowUpCard): GlowUpWords {
   };
 }
 
+function plural(count: number, one: string, many: string): string {
+  return `${number(count)} ${count === 1 ? one : many}`;
+}
+
+/** The edits row, as the year in numbers words it. */
+function editsRow(edited: number): Row {
+  return { big: number(edited), label: edited === 1 ? "edit to one you already had" : "edits to the ones you already had" };
+}
+
+function createdRow(created: number, counted: readonly DatedFamily[]): Row {
+  return { big: number(created), label: `${families(counted, created)} created` };
+}
+
+function byDates(counted: readonly DatedFamily[]): string {
+  return `${capital(families(counted))}, by created and modified dates.`;
+}
+
+/**
+ * The words of each archetype: the label, one sentence that says why, and the numbers its rule
+ * read. Each sentence celebrates. None compares the person with anyone, and a count of none is
+ * left out, so no card says what the person did not do.
+ */
+function archetypeWords(card: ArchetypeCard): ArchetypeWords {
+  const common = { key: "archetype", name: "Your archetype", lead: "Your archetype is", label: card.label } as const;
+  switch (card.label) {
+    case "The architect": {
+      const functions = number(card.functionsInUse);
+      const score = String(Math.round(card.highestScore));
+      // The most complex card shows the highest score touched this year. This one is over the
+      // whole data view, so the words say so, and the two numbers do not read as a mistake.
+      return {
+        ...common,
+        why: `${functions} different functions, and a build in the data view that scores ${score} of ${MAX_SCORE}. You take on the hard questions.`,
+        stats: [
+          { big: functions, label: "different functions in use" },
+          { big: score, label: `highest complexity score in the data view, of ${MAX_SCORE}` },
+        ],
+        footnote: `${capital(familyNames(card.counted))} in the data view, built in any year, from cja_auto_sdr.`,
+      };
+    }
+    case "The collaborator": {
+      const things = families(card.counted);
+      // The owners are counted, never named.
+      return {
+        ...common,
+        why: `${number(card.owners)} ${card.owners === 1 ? "person" : "people"} created ${things} this year. Good work is a team effort.`,
+        stats: [
+          { big: number(card.owners), label: `${card.owners === 1 ? "person" : "people"} who created ${things}` },
+          createdRow(card.created, card.counted),
+        ],
+        footnote: `${capital(things)}, by owner. No one is named.`,
+      };
+    }
+    case "The builder": {
+      const creations = plural(card.created, "creation", "creations");
+      const why = card.edited === 0 ? creations : `${creations} to ${plural(card.edited, "edit", "edits")}`;
+      return {
+        ...common,
+        why: `${why}. You spent the year making something new.`,
+        stats: [createdRow(card.created, card.counted), ...(card.edited === 0 ? [] : [editsRow(card.edited)])],
+        footnote: byDates(card.counted),
+      };
+    }
+    case "The refiner": {
+      // With no created dates, a creation cannot be told from an edit, so the two are one number.
+      if (card.created === null) {
+        const changed = `${number(card.edited)} ${families(card.counted, card.edited)} created or edited`;
+        return {
+          ...common,
+          why: `${changed}. You spent the year shaping what you have.`,
+          stats: [{ big: number(card.edited), label: `${families(card.counted, card.edited)} created or edited` }],
+          footnote: `${capital(families(card.counted))}, by modified dates. The files give no created dates.`,
+        };
+      }
+      const edits = plural(card.edited, "edit", "edits");
+      const why = card.created === 0 ? edits : `${edits} to ${plural(card.created, "creation", "creations")}`;
+      return {
+        ...common,
+        why: `${why}. You spent the year making what you have better.`,
+        stats: [editsRow(card.edited), ...(card.created === 0 ? [] : [createdRow(card.created, card.counted)])],
+        footnote: byDates(card.counted),
+      };
+    }
+    case "The keeper":
+    default: {
+      const where = card.platform === "cja" ? "data view" : "report suite";
+      const held = plural(card.components, "component", "components");
+      // A year read from a later snapshot has no snapshot of its own to count.
+      const snapshots = card.snapshots === 0 ? "" : `, in ${plural(card.snapshots, "snapshot", "snapshots")}`;
+      return {
+        ...common,
+        why: `${held} on record${snapshots}. You keep the ${where} well documented.`,
+        stats: [
+          { big: number(card.components), label: `${card.components === 1 ? "component" : "components"} in the ${where}` },
+          ...(card.snapshots === 0
+            ? []
+            : [{ big: number(card.snapshots), label: `${card.snapshots === 1 ? "snapshot" : "snapshots"} this year` }]),
+        ],
+        footnote: `Every component in the ${where}.`,
+      };
+    }
+  }
+}
+
 /** The words of every card that has its input, in the order of the cards, in the parts an image is drawn from. */
 export function cardWords(cards: Cards, options: TextOptions = {}): CardWords[] {
   return [
     cards.yearInNumbers && yearInNumbersWords(cards.yearInNumbers),
     cards.busiestMonth && busiestMonthWords(cards.busiestMonth),
+    cards.busiestDay && busiestDayWords(cards.busiestDay),
     cards.topBuilders && topBuildersWords(cards.topBuilders, options),
     cards.vintage && vintageWords(cards.vintage, options),
     cards.mostComplex && mostComplexWords(cards.mostComplex, options),
@@ -642,6 +794,7 @@ export function cardWords(cards: Cards, options: TextOptions = {}): CardWords[] 
     cards.approved && approvedWords(cards.approved),
     cards.familyGrew && familyGrewWords(cards.familyGrew, options),
     cards.glowUp && glowUpWords(cards.glowUp),
+    cards.archetype && archetypeWords(cards.archetype),
   ].filter((words) => words !== null);
 }
 
@@ -744,6 +897,8 @@ export function linesOf(words: CardWords | SummaryWords): string[] {
         words.chartLabel,
         words.bars.map((bar) => `${bar.short} ${number(bar.value)}`).join(", "),
       ];
+    case "busiest-day":
+      return [words.lead, words.day, words.detail, words.weekdayLead, `${words.weekdays.big}: ${words.weekdays.label}`];
     case "top-builders":
       return [words.lead, ...words.rows.map((row) => `${row.rank}. ${row.builder}, ${row.count}`)];
     case "vintage":
@@ -783,6 +938,8 @@ export function linesOf(words: CardWords | SummaryWords): string[] {
         ...words.categories.map((category) => `${category.line}, ${category.delta}`),
         ...(words.legend === "" ? [] : [words.legend]),
       ];
+    case "archetype":
+      return [words.lead, words.label, words.why, ...words.stats.map(rowLine)];
     case "summary":
     default:
       return [`${words.title}, ${words.year}`, ...words.tiles.map((tile) => `${tile.label}: ${tile.big}, ${tile.small}`)];

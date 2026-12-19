@@ -16,6 +16,7 @@ const none: Cards = {
   year: YEAR,
   yearInNumbers: null,
   busiestMonth: null,
+  busiestDay: null,
   topBuilders: null,
   vintage: null,
   mostComplex: null,
@@ -26,6 +27,7 @@ const none: Cards = {
   approved: null,
   familyGrew: null,
   glowUp: null,
+  archetype: null,
 };
 
 const withChange = (count: number) =>
@@ -54,6 +56,24 @@ const vintageLines = (parts: { neverEdited: boolean; fullYears: number; name?: s
 const functionsDetail = (counted: Array<"segment" | "calculatedMetric" | "derivedField">, components: number) =>
   byKey(cardTexts({ ...none, favoriteFunction: { functions: [{ name: "Trim", components }], counted } }))["favorite-function"]?.lines[2];
 
+/** The busiest day card of March 1, a Sunday with 2, and Monday as the favorite weekday. */
+const busiestDayText = (createdKnown: boolean, count: number) =>
+  byKey(
+    cardTexts({
+      ...none,
+      busiestDay: {
+        day: "2026-03-01",
+        weekday: "Sunday",
+        count: 2,
+        favorite: { weekday: "Monday", count },
+        counted: ["segment"],
+        createdKnown,
+      },
+    }),
+  )["busiest-day"];
+
+const archetypeText = (archetype: Cards["archetype"]) => byKey(cardTexts({ ...none, archetype })).archetype;
+
 const style = (label: Cards["namingStyle"] & object) => byKey(cardTexts({ ...none, namingStyle: label }))["naming-style"];
 
 describe("the words of the cards on the CJA year", () => {
@@ -61,10 +81,11 @@ describe("the words of the cards on the CJA year", () => {
   const texts = cardTexts(buildCards(model, YEAR));
   const cards = byKey(texts);
 
-  it("has the twelve cards, in order", () => {
+  it("has the fourteen cards, in order", () => {
     expect(texts.map((text) => [text.key, text.name])).toEqual([
       ["year-in-numbers", "Your year in numbers"],
       ["busiest-month", "Busiest month"],
+      ["busiest-day", "Busiest day"],
       ["top-builders", "Top builders"],
       ["vintage", "Vintage award"],
       ["most-complex", "Most complex"],
@@ -75,6 +96,7 @@ describe("the words of the cards on the CJA year", () => {
       ["approved", "Approved"],
       ["family-grew", "The family grew"],
       ["glow-up", "Glow-up"],
+      ["archetype", "Your archetype"],
     ]);
   });
 
@@ -248,10 +270,41 @@ describe("the words of the cards on the CJA year", () => {
       key: "approved",
       name: "Approved",
       lines: [
-        `${cja.approved.approved} segments and calculated metrics your team approved`,
-        `${cja.approved.approved} of ${cja.approved.saying} marked yes or no`,
+        `${cja.approved.approved} segments and calculated metrics approved`,
+        `${cja.approved.approved} of ${cja.approved.saying} approved`,
       ],
       footnote: "Segments and calculated metrics, by approval, from cja_auto_sdr.",
+    });
+  });
+
+  it("busiest day", () => {
+    expect(cards["busiest-day"]).toEqual({
+      key: "busiest-day",
+      name: "Busiest day",
+      lines: [
+        "Your busiest day was",
+        cja.busiestDay.name,
+        `A ${cja.busiestDay.weekday}, with ${cja.busiestDay.count} creates and edits.`,
+        "Your favorite weekday",
+        `${cja.favoriteWeekday.weekday}s: ${cja.favoriteWeekday.count} creates and edits`,
+      ],
+      footnote: "Segments and calculated metrics, by created and modified dates. Days in UTC.",
+    });
+  });
+
+  it("archetype, which says what its score counts", () => {
+    const { functionsInUse, highestComplexityScore } = cja.archetype;
+    expect(cards.archetype).toEqual({
+      key: "archetype",
+      name: "Your archetype",
+      lines: [
+        "Your archetype is",
+        "The architect",
+        `${functionsInUse} different functions, and a build in the data view that scores ${highestComplexityScore} of 100. You take on the hard questions.`,
+        `${functionsInUse} different functions in use`,
+        `${highestComplexityScore} highest complexity score in the data view, of 100`,
+      ],
+      footnote: "Segments, calculated metrics and derived fields in the data view, built in any year, from cja_auto_sdr.",
     });
   });
 
@@ -288,6 +341,33 @@ describe("the words of the cards on the AA year", () => {
   it("have no most shared and no approved, since AA files say neither", () => {
     expect(cards["most-shared"]).toBeUndefined();
     expect(cards.approved).toBeUndefined();
+  });
+
+  it("busiest day, of segments", () => {
+    expect(cards["busiest-day"]).toMatchObject({
+      lines: [
+        "Your busiest day was",
+        aa.busiestDay.name,
+        `A ${aa.busiestDay.weekday}, with ${aa.busiestDay.count} creates and edits.`,
+        "Your favorite weekday",
+        `${aa.favoriteWeekday.weekday}s: ${aa.favoriteWeekday.count} creates and edits`,
+      ],
+      footnote: "Segments, by created and modified dates. Days in UTC.",
+    });
+  });
+
+  it("archetype: the collaborator counts owners and names none", () => {
+    const owners = aa.archetype.ownersWhoCreated;
+    expect(cards.archetype).toMatchObject({
+      lines: [
+        "Your archetype is",
+        "The collaborator",
+        `${owners} people created segments this year. Good work is a team effort.`,
+        `${owners} people who created segments`,
+        `${aa.segments.created} segments created`,
+      ],
+      footnote: "Segments, by owner. No one is named.",
+    });
   });
 
   it("have top tags and no favorite function", () => {
@@ -400,7 +480,7 @@ describe("the words for other numbers", () => {
       footnote: "Calculated metrics, by how many people or groups each is shared with.",
     });
     expect(cards.approved).toMatchObject({
-      lines: ["1 segment your team approved", "1 of 1 marked yes or no"],
+      lines: ["1 segment approved", "1 of 1 approved"],
       footnote: "Segments, by approval, from cja_auto_sdr.",
     });
   });
@@ -433,6 +513,136 @@ describe("the words for other numbers", () => {
       "busiest-month"
     ]?.lines;
     expect(lines?.[2]).toBe("1 create or edit. Something was launching.");
+  });
+
+  it("word the busiest day by what the files know, with no created dates and in the singular", () => {
+    expect(busiestDayText(false, 31)).toMatchObject({
+      lines: [
+        "Your busiest day was",
+        "March 1",
+        "A Sunday, with 2 segments created or edited.",
+        "Your favorite weekday",
+        "Mondays: 31 segments created or edited",
+      ],
+      footnote: "Segments, by created and modified dates. Days in UTC.",
+    });
+    expect(busiestDayText(true, 1)?.lines.slice(2)).toEqual([
+      "A Sunday, with 2 creates and edits.",
+      "Your favorite weekday",
+      "Mondays: 1 create or edit",
+    ]);
+    expect(busiestDayText(false, 1)?.lines.at(-1)).toBe("Mondays: 1 segment created or edited");
+  });
+
+  it("say the sentence of each archetype, with the numbers its rule read", () => {
+    const both = ["segment", "calculatedMetric"] as const;
+    expect(archetypeText({ label: "The architect", functionsInUse: 8, highestScore: 80, counted: ["calculatedMetric"] })).toMatchObject({
+      lines: [
+        "Your archetype is",
+        "The architect",
+        "8 different functions, and a build in the data view that scores 80 of 100. You take on the hard questions.",
+        "8 different functions in use",
+        "80 highest complexity score in the data view, of 100",
+      ],
+      footnote: "Calculated metrics in the data view, built in any year, from cja_auto_sdr.",
+    });
+    expect(archetypeText({ label: "The collaborator", owners: 6, created: 31, counted: [...both] })).toMatchObject({
+      lines: [
+        "Your archetype is",
+        "The collaborator",
+        "6 people created segments and calculated metrics this year. Good work is a team effort.",
+        "6 people who created segments and calculated metrics",
+        "31 segments and calculated metrics created",
+      ],
+      footnote: "Segments and calculated metrics, by owner. No one is named.",
+    });
+    expect(archetypeText({ label: "The builder", created: 148, edited: 60, counted: [...both] })).toMatchObject({
+      lines: [
+        "Your archetype is",
+        "The builder",
+        "148 creations to 60 edits. You spent the year making something new.",
+        "148 segments and calculated metrics created",
+        "60 edits to the ones you already had",
+      ],
+      footnote: "Segments and calculated metrics, by created and modified dates.",
+    });
+    expect(archetypeText({ label: "The refiner", created: 148, edited: 412, counted: [...both] })).toMatchObject({
+      lines: [
+        "Your archetype is",
+        "The refiner",
+        "412 edits to 148 creations. You spent the year making what you have better.",
+        "412 edits to the ones you already had",
+        "148 segments and calculated metrics created",
+      ],
+      footnote: "Segments and calculated metrics, by created and modified dates.",
+    });
+    expect(archetypeText({ label: "The keeper", components: 1_234, snapshots: 12, platform: "aa" })).toMatchObject({
+      lines: [
+        "Your archetype is",
+        "The keeper",
+        "1,234 components on record, in 12 snapshots. You keep the report suite well documented.",
+        "1,234 components in the report suite",
+        "12 snapshots this year",
+      ],
+      footnote: "Every component in the report suite.",
+    });
+  });
+
+  it("compare the person with no one in an archetype, and never say what they did not do", () => {
+    const all: Array<Cards["archetype"]> = [
+      { label: "The architect", functionsInUse: 8, highestScore: 80, counted: ["calculatedMetric"] },
+      { label: "The collaborator", owners: 5, created: 5, counted: ["segment"] },
+      { label: "The builder", created: 10, edited: 0, counted: ["segment"] },
+      { label: "The refiner", created: 0, edited: 10, counted: ["segment"] },
+      { label: "The refiner", created: null, edited: 10, counted: ["segment"] },
+      { label: "The keeper", components: 3, snapshots: 0, platform: "cja" },
+    ];
+    for (const archetype of all) {
+      const words = (byKey(cardTexts({ ...none, archetype })).archetype?.lines.join(" ") ?? "").toLowerCase();
+      expect(words).toContain("archetype");
+      expect(words).not.toMatch(/\b(not|no|never|only|than|fewer|less|others|anyone|average|most|0)\b/);
+    }
+  });
+
+  it("word each archetype in the singular, leave out a count of none, and say when the files give no created dates", () => {
+    expect(archetypeText({ label: "The builder", created: 10, edited: 1, counted: ["segment"] })?.lines.slice(2)).toEqual([
+      "10 creations to 1 edit. You spent the year making something new.",
+      "10 segments created",
+      "1 edit to one you already had",
+    ]);
+    // A count of none is left out: no card says what the person did not do.
+    expect(archetypeText({ label: "The builder", created: 10, edited: 0, counted: ["segment"] })?.lines.slice(2)).toEqual([
+      "10 creations. You spent the year making something new.",
+      "10 segments created",
+    ]);
+    expect(archetypeText({ label: "The refiner", created: 1, edited: 10, counted: ["segment"] })?.lines.slice(2)).toEqual([
+      "10 edits to 1 creation. You spent the year making what you have better.",
+      "10 edits to the ones you already had",
+      "1 segment created",
+    ]);
+    expect(archetypeText({ label: "The refiner", created: 0, edited: 10, counted: ["segment"] })?.lines.slice(2)).toEqual([
+      "10 edits. You spent the year making what you have better.",
+      "10 edits to the ones you already had",
+    ]);
+    expect(archetypeText({ label: "The refiner", created: null, edited: 10, counted: ["segment"] })).toMatchObject({
+      lines: [
+        "Your archetype is",
+        "The refiner",
+        "10 segments created or edited. You spent the year shaping what you have.",
+        "10 segments created or edited",
+      ],
+      footnote: "Segments, by modified dates. The files give no created dates.",
+    });
+    expect(archetypeText({ label: "The keeper", components: 1, snapshots: 1, platform: "cja" })?.lines.slice(2)).toEqual([
+      "1 component on record, in 1 snapshot. You keep the data view well documented.",
+      "1 component in the data view",
+      "1 snapshot this year",
+    ]);
+    // A year read from a later snapshot has no snapshot of its own to count.
+    expect(archetypeText({ label: "The keeper", components: 40, snapshots: 0, platform: "cja" })?.lines.slice(2)).toEqual([
+      "40 components on record. You keep the data view well documented.",
+      "40 components in the data view",
+    ]);
   });
 
   it("say so when the year has no snapshot of its own", () => {
@@ -562,7 +772,7 @@ describe("the words for other numbers", () => {
       }),
     );
     const texts = byKey(cardTexts(buildCards(model, YEAR)));
-    expect(Object.keys(texts)).toEqual(expect.arrayContaining(["most-shared", "approved"]));
+    expect(Object.keys(texts)).toEqual(expect.arrayContaining(["most-shared", "approved", "archetype"]));
     const words = JSON.stringify(texts).toLowerCase();
     expect(words).not.toMatch(/\b(bad|unused|worst|messy|poor|fail|lazy)\b/);
     // The approved card never points at the rest.

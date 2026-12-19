@@ -25,6 +25,13 @@ function scenesOf(folder: "cja" | "aa", implementation: string): Scene[] {
 const cjaScenes = scenesOf("cja", cja.implementation.name);
 const aaScenes = scenesOf("aa", aa.implementation.name);
 
+/** The scene of one card of the CJA year. */
+function cjaScene(key: Scene["key"]): Scene {
+  const found = cjaScenes.find((scene) => scene.key === key);
+  if (!found) throw new Error(`There is no ${key} scene.`);
+  return found;
+}
+
 function texts(scene: Scene): TextItem[] {
   return scene.items.filter((item): item is TextItem => item.kind === "text");
 }
@@ -119,10 +126,11 @@ function checkScene(scene: Scene): void {
 }
 
 describe("the scenes of the CJA year", () => {
-  it("are the twelve cards and the summary, each on its own ground", () => {
+  it("are the fourteen cards and the summary, each on its own ground", () => {
     expect(cjaScenes.map((scene) => [scene.key, scene.background])).toEqual([
       ["year-in-numbers", COLORS.ink],
       ["busiest-month", COLORS.paper],
+      ["busiest-day", COLORS.ink],
       ["top-builders", COLORS.lime],
       ["vintage", COLORS.coral],
       ["most-complex", COLORS.ink],
@@ -133,6 +141,7 @@ describe("the scenes of the CJA year", () => {
       ["approved", COLORS.ink],
       ["family-grew", COLORS.lime],
       ["glow-up", COLORS.ink],
+      ["archetype", COLORS.paper],
       ["summary", COLORS.coral],
     ]);
   });
@@ -142,17 +151,17 @@ describe("the scenes of the CJA year", () => {
   });
 
   it("carry the year, the name of the implementation and where the image came from", () => {
-    for (const scene of cjaScenes.slice(0, 12)) {
+    for (const scene of cjaScenes.slice(0, 14)) {
       expect(words(scene)).toContain(`SDR WRAPPED ${YEAR}`);
       expect(words(scene)).toContain(cja.implementation.name.toUpperCase());
       expect(words(scene)).toContain("Made with sdr-wrapped");
     }
-    expect(words(cjaScenes[12]!).replaceAll(/\s+/g, " ")).toContain(`${cja.implementation.name}, ${YEAR}`);
-    expect(words(cjaScenes[12]!)).toContain("Made with sdr-wrapped · brian-a-au.github.io/sdr-wrapped");
+    expect(words(cjaScene("summary")).replaceAll(/\s+/g, " ")).toContain(`${cja.implementation.name}, ${YEAR}`);
+    expect(words(cjaScene("summary"))).toContain("Made with sdr-wrapped · brian-a-au.github.io/sdr-wrapped");
   });
 
   it("draw the words of each card", () => {
-    const [numbers, busiest, builders, vintage, complex, naming, favorite, tags, shared, approved, family, glow, summary] =
+    const [numbers, busiest, day, builders, vintage, complex, naming, favorite, tags, shared, approved, family, glow, archetype, summary] =
       cjaScenes.map(words);
     for (const text of [
       "Your year in numbers",
@@ -165,6 +174,17 @@ describe("the scenes of the CJA year", () => {
     }
     for (const text of ["Your busiest month was", cja.built.busiestMonth.name, "Something was launching.", "J F M A M J J A S O N D"])
       expect(busiest).toContain(text);
+    for (const text of [
+      "Your busiest day was",
+      cja.busiestDay.name,
+      `A ${cja.busiestDay.weekday}, with ${cja.busiestDay.count} creates and edits.`,
+      "Your favorite weekday",
+      `${cja.favoriteWeekday.weekday}s`,
+      `${cja.favoriteWeekday.count} creates and edits`,
+      "Days in UTC.",
+    ]) {
+      expect(day).toContain(text);
+    }
     for (const text of ["Top builders", "Builder 1", "Builder 3", `${cja.builders[0].created} created`, "Names hidden."])
       expect(builders).toContain(text);
     for (const text of ["The vintage award goes to", "SEGMENT", cja.oldest.name, "2019"]) expect(vintage).toContain(text);
@@ -206,9 +226,8 @@ describe("the scenes of the CJA year", () => {
     }
     for (const text of [
       String(cja.approved.approved),
-      "segments and calculated metrics your team approved",
+      "segments and calculated metrics approved",
       `${cja.approved.approved} of ${cja.approved.saying}`,
-      "marked yes or no",
     ]) {
       expect(approved).toContain(text);
     }
@@ -236,12 +255,23 @@ describe("the scenes of the CJA year", () => {
     ]) {
       expect(glow).toContain(text);
     }
+    for (const text of [
+      "Your archetype is",
+      "The architect",
+      "You take on the hard questions.",
+      String(cja.archetype.functionsInUse),
+      "different functions in use",
+      String(cja.archetype.highestComplexityScore),
+      "highest complexity score in the data view, of 100",
+    ]) {
+      expect(archetype).toContain(text);
+    }
     for (const text of ["CREATED", "BUSIEST MONTH", "TOP BUILDER", "NAMING STYLE", "GREW BY", "GLOW-UP", "Sample data."])
       expect(summary).toContain(text);
   });
 
   it("draw one bar for each month, as tall as its count, with the busiest in coral", () => {
-    const bars = shapes(cjaScenes[1]!).filter((shape) => shape.fill === COLORS.coral || shape.fill === COLORS.bar);
+    const bars = shapes(cjaScene("busiest-month")).filter((shape) => shape.fill === COLORS.coral || shape.fill === COLORS.bar);
     expect(bars).toHaveLength(12);
     const counts: number[] = cja.built.activityByMonth;
     const most = Math.max(...counts);
@@ -252,7 +282,7 @@ describe("the scenes of the CJA year", () => {
   });
 
   it("draw each builder's bar as a share of the first", () => {
-    const fills = shapes(cjaScenes[2]!).filter((shape) => shape.fill === COLORS.ink && shape.height === 20);
+    const fills = shapes(cjaScene("top-builders")).filter((shape) => shape.fill === COLORS.ink && shape.height === 20);
     const [first, second, third] = cja.builders;
     expect(fills).toHaveLength(3);
     expect(fills[1]!.width / fills[0]!.width).toBeCloseTo(second.created / first.created, 2);
@@ -269,8 +299,8 @@ describe("the scenes of the CJA year", () => {
   it("draw each function's and each tag's bar as a share of the first", () => {
     // The first function is the big line, with a bar as wide as the card under it. Each tag has a rank before it.
     for (const [scene, fill, ranked, full] of [
-      [cjaScenes[6]!, COLORS.lime, cja.functions.top, 904],
-      [cjaScenes[7]!, COLORS.ink, cja.tags.top, 904 - 84 - 28],
+      [cjaScene("favorite-function"), COLORS.lime, cja.functions.top, 904],
+      [cjaScene("top-tags"), COLORS.ink, cja.tags.top, 904 - 84 - 28],
     ] as const) {
       const bars = shapes(scene).filter((shape) => shape.fill === fill && shape.height === 20);
       const [first, second, third] = ranked as Array<{ components: number }>;
@@ -282,7 +312,7 @@ describe("the scenes of the CJA year", () => {
   });
 
   it("draw the approved share as a bar as long as its part of the card", () => {
-    const scene = cjaScenes[9]!;
+    const scene = cjaScene("approved");
     const track = shapes(scene).filter((shape) => shape.fill === COLORS.ruleOnInk && shape.height === 20);
     const bar = shapes(scene).filter((shape) => shape.fill === COLORS.lime && shape.height === 20);
     expect(track.map((shape) => shape.width)).toEqual([904]);
@@ -298,15 +328,15 @@ describe("the scenes of the CJA year", () => {
     checkScene(scene);
     expect(words(scene)).not.toContain(cja.shared.top.name);
     expect(words(scene)).toContain("SEGMENT");
-    for (const one of [scene, cjaScenes[8]!]) {
+    for (const one of [scene, cjaScene("most-shared")]) {
       expect(shapes(one).filter((shape) => shape.fill === COLORS.paper && shape.stroke === COLORS.ink)).toHaveLength(1);
     }
   });
 
   it("draw an arrow between the two counts, and between the two grades", () => {
     for (const [scene, fill] of [
-      [cjaScenes[10]!, COLORS.ink],
-      [cjaScenes[11]!, COLORS.lime],
+      [cjaScene("family-grew"), COLORS.ink],
+      [cjaScene("glow-up"), COLORS.lime],
     ] as const) {
       const arrows = shapes(scene).filter((shape) => shape.d.split("M").length - 1 === 3);
       expect(arrows).toHaveLength(1);
@@ -320,7 +350,7 @@ describe("the scenes of the CJA year", () => {
   });
 
   it("draw each category's bar as long as its later score, with a mark at the earlier one", () => {
-    const glow = shapes(cjaScenes[11]!);
+    const glow = shapes(cjaScene("glow-up"));
     const tracks = glow.filter((shape) => shape.fill === COLORS.ruleOnInk && shape.height === 18);
     const bars = glow.filter((shape) => (shape.fill === COLORS.lime || shape.fill === COLORS.barOnInk) && shape.height === 18);
     const marks = glow.filter((shape) => shape.fill === COLORS.paper && shape.width === 4);
@@ -342,15 +372,17 @@ describe("the scenes of the CJA year", () => {
 });
 
 describe("the scenes of the AA year", () => {
-  it("are seven cards and the summary, and hold to the same rules", () => {
+  it("are nine cards and the summary, and hold to the same rules", () => {
     expect(aaScenes.map((scene) => scene.key)).toEqual([
       "year-in-numbers",
       "busiest-month",
+      "busiest-day",
       "top-builders",
       "vintage",
       "naming-style",
       "top-tags",
       "family-grew",
+      "archetype",
       "summary",
     ]);
     for (const scene of aaScenes) checkScene(scene);
@@ -636,8 +668,8 @@ describe("scenes with words that are hard to fit", () => {
       key: "approved",
       name: "Approved",
       big: "1,234,567",
-      label: "segments and calculated metrics your team approved",
-      share: { big: "1,234,567 of 1,234,567", label: "marked yes or no" },
+      label: "segments and calculated metrics approved",
+      share: { big: "1,234,567 of 1,234,567", label: "approved" },
       part: 1,
       footnote: "Segments and calculated metrics, by approval, from cja_auto_sdr.",
     },
@@ -645,10 +677,63 @@ describe("scenes with words that are hard to fit", () => {
       key: "approved",
       name: "Approved",
       big: "1",
-      label: "segment your team approved",
-      share: { big: "1 of 1,234,567", label: "marked yes or no" },
+      label: "segment approved",
+      share: { big: "1 of 1,234,567", label: "approved" },
       part: 1 / 1_234_567,
       footnote: "Segments, by approval, from cja_auto_sdr.",
+    },
+    {
+      key: "busiest-day",
+      name: "Busiest day",
+      lead: "Your busiest day was",
+      day: "September 30",
+      detail: "A Wednesday, with 1,234,567 segments and calculated metrics created or edited.",
+      weekdayLead: "Your favorite weekday",
+      weekdays: { big: "Wednesdays", label: "1,234,567 segments and calculated metrics created or edited" },
+      footnote: "Segments and calculated metrics, by created and modified dates. Days in UTC.",
+    },
+    {
+      key: "busiest-day",
+      name: "Busiest day",
+      lead: "Your busiest day was",
+      day: "May 1",
+      detail: "A Friday, with 2 creates and edits.",
+      weekdayLead: "Your favorite weekday",
+      weekdays: { big: "Fridays", label: "2 creates and edits" },
+      footnote: "Segments, by created and modified dates. Days in UTC.",
+    },
+    {
+      key: "archetype",
+      name: "Your archetype",
+      lead: "Your archetype is",
+      label: "The collaborator",
+      why: "1,234,567 people created segments and calculated metrics this year. Good work is a team effort.",
+      stats: [
+        { big: "1,234,567", label: "people who created segments and calculated metrics" },
+        { big: "1,234,567", label: "segments and calculated metrics created" },
+      ],
+      footnote: "Segments and calculated metrics, by owner. No one is named.",
+    },
+    {
+      key: "archetype",
+      name: "Your archetype",
+      lead: "Your archetype is",
+      label: "The architect",
+      why: "1,234 different functions, and a build in the data view that scores 100 of 100. You take on the hard questions.",
+      stats: [
+        { big: "1,234", label: "different functions in use" },
+        { big: "100", label: "highest complexity score in the data view, of 100" },
+      ],
+      footnote: "Segments, calculated metrics and derived fields in the data view, built in any year, from cja_auto_sdr.",
+    },
+    {
+      key: "archetype",
+      name: "Your archetype",
+      lead: "Your archetype is",
+      label: "The keeper",
+      why: "40 components on record. You keep the data view well documented.",
+      stats: [{ big: "40", label: "components in the data view" }],
+      footnote: "Every component in the data view.",
     },
     {
       key: "summary",

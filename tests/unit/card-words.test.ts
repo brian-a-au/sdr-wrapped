@@ -106,10 +106,44 @@ describe("the parts of the most shared and approved cards on the CJA year", () =
       key: "approved",
       name: "Approved",
       big: String(approved),
-      label: "segments and calculated metrics your team approved",
-      share: { big: `${approved} of ${saying}`, label: "marked yes or no" },
+      label: "segments and calculated metrics approved",
+      share: { big: `${approved} of ${saying}`, label: "approved" },
       part: approved / saying,
       footnote: "Segments and calculated metrics, by approval, from cja_auto_sdr.",
+    });
+  });
+});
+
+describe("the parts of the busiest day and archetype cards", () => {
+  it("busiest day: the day is the big line, then its weekday and count, then the favorite weekday as a row", () => {
+    expect(word(cjaCards, "busiest-day")).toEqual({
+      key: "busiest-day",
+      name: "Busiest day",
+      lead: "Your busiest day was",
+      day: cja.busiestDay.name,
+      detail: `A ${cja.busiestDay.weekday}, with ${cja.busiestDay.count} creates and edits.`,
+      weekdayLead: "Your favorite weekday",
+      weekdays: { big: `${cja.favoriteWeekday.weekday}s`, label: `${cja.favoriteWeekday.count} creates and edits` },
+      footnote: "Segments and calculated metrics, by created and modified dates. Days in UTC.",
+    });
+  });
+
+  it("archetype: the label is the big line, then why, then two rows of numbers", () => {
+    const { functionsInUse, highestComplexityScore } = cja.archetype;
+    expect(word(cjaCards, "archetype")).toMatchObject({
+      lead: "Your archetype is",
+      label: "The architect",
+      stats: [
+        { big: String(functionsInUse), label: "different functions in use" },
+        { big: String(highestComplexityScore), label: "highest complexity score in the data view, of 100" },
+      ],
+    });
+    expect(word(aaCards, "archetype")).toMatchObject({
+      label: "The collaborator",
+      stats: [
+        { big: String(aa.archetype.ownersWhoCreated), label: "people who created segments" },
+        { big: String(aa.segments.created), label: "segments created" },
+      ],
     });
   });
 });
@@ -449,6 +483,7 @@ describe("the words of the summary", () => {
       year: YEAR,
       yearInNumbers: null,
       busiestMonth: null,
+      busiestDay: null,
       topBuilders: null,
       vintage: null,
       mostComplex: null,
@@ -459,6 +494,7 @@ describe("the words of the summary", () => {
       approved: null,
       familyGrew: null,
       glowUp: null,
+      archetype: null,
     };
     expect(summaryWords(none, { implementationName: "Ours", sample: false })).toBeNull();
   });
@@ -468,6 +504,7 @@ describe("the words of the summary", () => {
       year: YEAR,
       yearInNumbers: { created: 1, edited: 0, change: null, snapshots: 1, counted: ["segment", "calculatedMetric"] },
       busiestMonth: null,
+      busiestDay: null,
       topBuilders: null,
       vintage: {
         family: "segment",
@@ -485,6 +522,7 @@ describe("the words of the summary", () => {
       approved: null,
       familyGrew: null,
       glowUp: null,
+      archetype: null,
     };
     const words = summaryWords(one, { implementationName: "Ours", sample: false });
     expect(words?.footnote).toBe("From 1 snapshot.");

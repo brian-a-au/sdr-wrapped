@@ -1,5 +1,6 @@
 /** The rules of each card, on small hand-made models. */
 import { describe, expect, it } from "vitest";
+import { ARCHETYPE_RULES } from "../../src/cards/archetype-rules.ts";
 import { buildCards } from "../../src/cards/index.ts";
 import { at, built, derived, field, modelOf, snapshot } from "./helpers/model.ts";
 
@@ -633,5 +634,223 @@ describe("approved", () => {
     expect(buildCards(modelOf(snapshot("2026-04-30", { segments: [built("s1", { approved: false })] })), YEAR).approved).toBeNull();
     expect(buildCards(modelOf(snapshot("2026-04-30", { segments: [built("s1")] })), YEAR).approved).toBeNull();
     expect(buildCards(modelOf(snapshot("2026-04-30", { segments: [built("s1", { approved: true })] })), YEAR + 1).approved).toBeNull();
+  });
+});
+
+describe("busiest day", () => {
+  it("counts the creates and edits of each day in UTC, and the weekday with the most over the year", () => {
+    const model = modelOf(
+      snapshot("2026-06-30", {
+        segments: [
+          // Wednesday, March 4, twice: a creation, and an edit late in the day, in UTC.
+          built("a", { created: at("2026-03-04") }),
+          built("b", { created: at("2024-01-01"), modified: "2026-03-04T23:59:00.000Z" }),
+          // Monday, March 2, once.
+          built("c", { created: at("2026-03-02") }),
+        ],
+        calculatedMetrics: [
+          // Tuesdays: March 3 and March 10.
+          built("m1", { created: at("2026-03-03") }),
+          built("m2", { created: at("2026-03-10") }),
+          // Wednesday, March 11.
+          built("m3", { created: at("2026-03-11") }),
+        ],
+      }),
+    );
+    expect(buildCards(model, YEAR).busiestDay).toEqual({
+      day: "2026-03-04",
+      weekday: "Wednesday",
+      count: 2,
+      favorite: { weekday: "Wednesday", count: 3 },
+      counted: ["segment", "calculatedMetric"],
+      createdKnown: true,
+    });
+  });
+
+  it("takes the earlier day when two are level, and the weekday from Monday first", () => {
+    const model = modelOf(
+      snapshot("2026-06-30", {
+        segments: [
+          // Sunday, March 8, and Friday, March 6, twice each.
+          built("a", { created: at("2026-03-08") }),
+          built("b", { created: at("2026-03-08") }),
+          built("c", { created: at("2026-03-06") }),
+          built("d", { created: at("2026-03-06") }),
+        ],
+      }),
+    );
+    expect(buildCards(model, YEAR).busiestDay).toMatchObject({
+      day: "2026-03-06",
+      weekday: "Friday",
+      count: 2,
+      favorite: { weekday: "Friday", count: 2 },
+    });
+    // Monday and Sunday level: Monday comes first.
+    const level = modelOf(
+      snapshot("2026-06-30", {
+        segments: [
+          built("a", { created: at("2026-03-08") }),
+          built("b", { created: at("2026-03-08") }),
+          built("c", { created: at("2026-03-09") }),
+          built("d", { created: at("2026-03-16") }),
+        ],
+      }),
+    );
+    expect(buildCards(level, YEAR).busiestDay).toMatchObject({
+      day: "2026-03-08",
+      weekday: "Sunday",
+      favorite: { weekday: "Monday", count: 2 },
+    });
+  });
+
+  it("counts the same times as the busiest month, and says when the files give no created dates", () => {
+    const model = modelOf(
+      snapshot("2026-05-31", {
+        platform: "aa",
+        segments: [built("s1", { modified: at("2026-04-02") }), built("s2", { modified: at("2026-04-02") })],
+      }),
+    );
+    const cards = buildCards(model, YEAR);
+    expect(cards.busiestDay).toEqual({
+      day: "2026-04-02",
+      weekday: "Thursday",
+      count: 2,
+      favorite: { weekday: "Thursday", count: 2 },
+      counted: ["segment"],
+      createdKnown: false,
+    });
+    expect(cards.busiestMonth?.months[3]).toBe(2);
+  });
+
+  it("is missing with no create and no edit in the year, and when the busiest day has only one", () => {
+    expect(
+      buildCards(modelOf(snapshot("2026-04-30", { segments: [built("a", { created: at("2025-01-05") })] })), YEAR).busiestDay,
+    ).toBeNull();
+    const ones = [built("a", { created: at("2026-01-05") }), built("b", { created: at("2026-02-05") })];
+    expect(buildCards(modelOf(snapshot("2026-04-30", { segments: ones })), YEAR).busiestDay).toBeNull();
+    expect(buildCards(modelOf(snapshot("2026-04-30", { segments: ones })), YEAR + 1).busiestDay).toBeNull();
+  });
+});
+
+/** Components that give a year the numbers the archetype rules read. Every name is made up. */
+function archetypeOf(parts: {
+  created?: number;
+  edited?: number;
+  owners?: number;
+  functions?: number;
+  score?: number | null;
+  platform?: "cja" | "aa";
+}) {
+  const { created = 0, edited = 0, owners = 0, functions = 0, score = null, platform = "cja" } = parts;
+  const segments = [
+    ...Array.from({ length: created }, (_, index) =>
+      built(`new${index}`, { created: at("2026-03-02"), owner: index < owners ? `Owner ${index}` : null }),
+    ),
+    ...Array.from({ length: edited }, (_, index) => built(`old${index}`, { created: at("2024-03-02"), modified: at("2026-04-02") })),
+  ];
+  const calculatedMetrics = [
+    built("cm", {
+      created: at("2020-01-01"),
+      functionsUsed: Array.from({ length: functions }, (_, index) => `Function ${index}`),
+      complexityScore: score,
+    }),
+  ];
+  return buildCards(modelOf(snapshot("2026-06-30", { platform, segments, calculatedMetrics, dimensions: [field("d1")] })), YEAR).archetype;
+}
+
+/** The archetype of a year whose files give no created date at all, with this many changes, each by its own owner. */
+function noCreatedArchetype(changed: number) {
+  const segments = Array.from({ length: changed }, (_, index) =>
+    built(`s${index}`, { owner: `${7000 + index}`, modified: at("2026-04-02") }),
+  );
+  return buildCards(modelOf(snapshot("2026-06-30", { platform: "aa", segments })), YEAR).archetype;
+}
+
+describe("archetype", () => {
+  it("keeps every threshold in one table", () => {
+    expect(ARCHETYPE_RULES).toEqual({
+      architectFunctions: 8,
+      architectScore: 80,
+      collaboratorOwners: 5,
+      builderCreated: 10,
+      refinerEdited: 10,
+      refinerTimes: 2,
+    });
+  });
+
+  it("is the architect with 8 or more functions in use and a score of 80 or more, on CJA only", () => {
+    expect(archetypeOf({ functions: 8, score: 80, created: 20, owners: 9 })).toEqual({
+      label: "The architect",
+      functionsInUse: 8,
+      highestScore: 80,
+      counted: ["calculatedMetric"],
+    });
+    expect(archetypeOf({ functions: 7, score: 80 })?.label).toBe("The keeper");
+    expect(archetypeOf({ functions: 8, score: 79 })?.label).toBe("The keeper");
+    expect(archetypeOf({ functions: 8, score: null })?.label).toBe("The keeper");
+    expect(archetypeOf({ functions: 8, score: 80, platform: "aa" })?.label).toBe("The keeper");
+  });
+
+  it("reads the functions and the highest score over every component of the snapshot, touched this year or not", () => {
+    const model = modelOf(
+      snapshot("2026-06-30", {
+        segments: [built("s1", { created: at("2019-01-01"), functionsUsed: ["A", "B", "C"], complexityScore: 97 })],
+        calculatedMetrics: [built("c1", { created: at("2026-02-01"), functionsUsed: ["C", "D", "E"], complexityScore: 40 })],
+        derivedFields: [derived("f1", { functionsUsed: ["F", "G", "H"], complexityScore: 120 })],
+      }),
+    );
+    // A score over 100 is not a score.
+    expect(buildCards(model, YEAR).archetype).toEqual({
+      label: "The architect",
+      functionsInUse: 8,
+      highestScore: 97,
+      counted: ["segment", "calculatedMetric", "derivedField"],
+    });
+  });
+
+  it("is the collaborator when 5 or more owners created something this year", () => {
+    expect(archetypeOf({ created: 5, owners: 5 })).toEqual({
+      label: "The collaborator",
+      owners: 5,
+      created: 5,
+      counted: ["segment", "calculatedMetric"],
+    });
+    expect(archetypeOf({ created: 5, owners: 4 })?.label).toBe("The keeper");
+  });
+
+  it("is the builder with 10 or more created, and no fewer created than edited", () => {
+    expect(archetypeOf({ created: 10, edited: 10 })).toEqual({
+      label: "The builder",
+      created: 10,
+      edited: 10,
+      counted: ["segment", "calculatedMetric"],
+    });
+    expect(archetypeOf({ created: 9 })?.label).toBe("The keeper");
+    expect(archetypeOf({ created: 10, edited: 11 })?.label).toBe("The keeper");
+  });
+
+  it("is the refiner with 10 or more edited, and twice as many edited as created or more", () => {
+    expect(archetypeOf({ created: 5, edited: 10 })).toEqual({
+      label: "The refiner",
+      created: 5,
+      edited: 10,
+      counted: ["segment", "calculatedMetric"],
+    });
+    expect(archetypeOf({ edited: 9 })?.label).toBe("The keeper");
+    expect(archetypeOf({ created: 6, edited: 11 })?.label).toBe("The keeper");
+  });
+
+  it("with no created dates, is the refiner with 10 or more created or edited, and never the collaborator or the builder", () => {
+    expect(noCreatedArchetype(10)).toEqual({ label: "The refiner", created: null, edited: 10, counted: ["segment"] });
+    expect(noCreatedArchetype(9)?.label).toBe("The keeper");
+  });
+
+  it("is the keeper otherwise, with the components in the snapshot and the snapshots of the year", () => {
+    expect(archetypeOf({ created: 1 })).toEqual({ label: "The keeper", components: 3, snapshots: 1, platform: "cja" });
+  });
+
+  it("is missing when the year has no snapshot, and when its snapshot holds no component, since an empty list is not a count", () => {
+    expect(buildCards(modelOf(snapshot("2026-04-30", { dimensions: [field("d1")] })), YEAR + 1).archetype).toBeNull();
+    expect(buildCards(modelOf(snapshot("2026-04-30")), YEAR).archetype).toBeNull();
   });
 });

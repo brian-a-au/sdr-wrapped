@@ -4,6 +4,8 @@
  */
 import type { Model } from "../read/model.ts";
 import { approved, type ApprovedCard } from "./approved.ts";
+import { archetype, type ArchetypeCard } from "./archetype.ts";
+import { busiestDay, type BusiestDayCard } from "./busiest-day.ts";
 import { busiestMonth, type BusiestMonthCard } from "./busiest-month.ts";
 import { favoriteFunction, type FavoriteFunctionCard } from "./favorite-function.ts";
 import { familyGrew, type FamilyGrewCard } from "./family-grew.ts";
@@ -21,6 +23,7 @@ export interface Cards {
   year: number;
   yearInNumbers: YearInNumbersCard | null;
   busiestMonth: BusiestMonthCard | null;
+  busiestDay: BusiestDayCard | null;
   topBuilders: TopBuildersCard | null;
   vintage: VintageCard | null;
   mostComplex: MostComplexCard | null;
@@ -31,6 +34,8 @@ export interface Cards {
   approved: ApprovedCard | null;
   familyGrew: FamilyGrewCard | null;
   glowUp: GlowUpCard | null;
+  /** The last card. Null when the year has no snapshot, or its snapshot holds no component. */
+  archetype: ArchetypeCard | null;
 }
 
 export function buildCards(model: Model, year: number): Cards {
@@ -41,6 +46,7 @@ export function buildCards(model: Model, year: number): Cards {
       year,
       yearInNumbers: null,
       busiestMonth: null,
+      busiestDay: null,
       topBuilders: null,
       vintage: null,
       mostComplex: null,
@@ -51,12 +57,14 @@ export function buildCards(model: Model, year: number): Cards {
       approved: null,
       familyGrew: null,
       glowUp: glowUp(model, year),
+      archetype: null,
     };
   }
   return {
     year,
     yearInNumbers: yearInNumbers(view),
     busiestMonth: busiestMonth(view),
+    busiestDay: busiestDay(view),
     topBuilders: topBuilders(view),
     vintage: vintage(view),
     mostComplex: mostComplex(view),
@@ -67,5 +75,6 @@ export function buildCards(model: Model, year: number): Cards {
     approved: approved(view),
     familyGrew: familyGrew(view),
     glowUp: glowUp(model, year),
+    archetype: archetype(view),
   };
 }
