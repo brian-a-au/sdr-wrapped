@@ -202,7 +202,7 @@ test("the images are drawn with the page's own fonts", async ({ page }) => {
   expect(ends).toHaveLength(8);
   for (const end of ends) expect(Math.abs(end - (1080 - 88))).toBeLessThan(0.5);
   expect(
-    await page.evaluate(() => ['700 72px "Space Grotesk"', "400 34px Inter", "600 26px Inter"].map((font) => document.fonts.check(font))),
+    await page.evaluate(() => ['500 72px "Space Grotesk"', "400 34px Inter", "600 26px Inter"].map((font) => document.fonts.check(font))),
   ).toEqual([true, true, true]);
   const families = await page
     .locator("#card-list article svg text")
