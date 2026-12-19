@@ -4,50 +4,81 @@
 [![Pages](https://github.com/brian-a-au/sdr-wrapped/actions/workflows/pages.yml/badge.svg)](https://github.com/brian-a-au/sdr-wrapped/actions/workflows/pages.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-Turn the Adobe Analytics (AA) or Customer Journey Analytics (CJA) SDR snapshots you already save into shareable "year in review" cards about your team's year.
+sdr-wrapped makes shareable "year in review" cards from the SDR snapshots you save for Adobe Analytics (AA) or Customer Journey Analytics (CJA). Your files are read in your browser tab and are never uploaded.
 
-**[Open sdr-wrapped](https://brian-a-au.github.io/sdr-wrapped/)** and choose "CJA" or "AA" under "Try with sample SDR data" to see it with a made-up year.
+**[Open sdr-wrapped](https://brian-a-au.github.io/sdr-wrapped/)**
 
 ![Four cards from the CJA sample: the summary, your year in numbers, the busiest month and the glow-up](docs/images/cards.png)
 
-sdr-wrapped is a static web page. You drop files on it, and it reads them in your browser tab. Nothing is uploaded, and nothing is kept after you reload.
-
-![The page with the CJA sample loaded: the year, the name on the cards, a switch for names, and the cards](docs/images/page.png)
-
-**Status:** early. The page reads your files, shows up to eight cards and a summary as images, and saves them as PNG files. You choose the year, the name on the cards and which names are shown. It has been tried on real aa_auto_sdr and sdr-grader files.
-
-## What it reads
-
-| File | Written by |
-|---|---|
-| cja_auto_sdr JSON output | [cja_auto_sdr](https://github.com/brian-a-au/cja_auto_sdr) |
-| aa_auto_sdr snapshots, or its JSON output (`--format json`) | [aa_auto_sdr](https://github.com/brian-a-au/aa_auto_sdr) |
-| sdr-grader JSON output | [sdr-grader](https://github.com/brian-a-au/sdr-grader) |
-
-One file works. A folder of dated snapshots of one data view or one report suite gives more. The page tells each kind of file by what is inside it, and takes the date from inside the file too, so you can name your files as you like.
-
-Load the files of one data view or one report suite at a time. When the files are from more than one, the page stops and names the IDs it found.
-
 ## Try it
 
-The page is at https://brian-a-au.github.io/sdr-wrapped/. To run it on your own computer, you need Node.js 26 or newer.
+1. Open https://brian-a-au.github.io/sdr-wrapped/.
+2. Under "Try with sample SDR data", choose "CJA" or "AA". Each sample is a made-up year.
+3. To use your own files, drop them on the page, or use "Choose files".
+
+## What you get
+
+- Up to eight cards about your year, and a summary card. Each card is a square image, 1080 by 1080 pixels.
+- A PNG file of each card, or all of the cards in one zip file.
+- Choices before you share. You pick the year and the name on the cards, and you decide whether builders are shown by name.
+
+![The page with the CJA sample loaded, with the year, the name on the cards, the names switch, and the cards](docs/images/page.png)
+
+## Make your files
+
+sdr-wrapped reads the files that these three tools write.
+
+| File | How to make it | Docs |
+|---|---|---|
+| [cja_auto_sdr](https://github.com/brian-a-au/cja_auto_sdr) JSON output | `cja_auto_sdr <data view ID> --include-all-inventory --format json` | [JSON format](https://github.com/brian-a-au/cja_auto_sdr/blob/main/docs/OUTPUT_FORMATS.md#3-json-format) |
+| [aa_auto_sdr](https://github.com/brian-a-au/aa_auto_sdr) JSON output | `aa_auto_sdr <report suite ID> --format json` | [Output formats](https://github.com/brian-a-au/aa_auto_sdr/blob/main/docs/OUTPUT_FORMATS.md) |
+| [aa_auto_sdr](https://github.com/brian-a-au/aa_auto_sdr) snapshot | `aa_auto_sdr <report suite ID> --snapshot` | [Capturing snapshots](https://github.com/brian-a-au/aa_auto_sdr/blob/main/docs/SNAPSHOT_DIFF.md#capturing-snapshots) |
+| [sdr-grader](https://github.com/brian-a-au/sdr-grader) JSON output | `sdr-grader snapshot.json --json grade.json` | [Using sdr-grader](https://github.com/brian-a-au/sdr-grader#using-sdr-grader) |
+
+Notes on the commands:
+
+- For CJA, `--include-all-inventory` adds the segments and calculated metrics. Most cards count them.
+- aa_auto_sdr saves each snapshot in `~/.aa/orgs/<profile>/snapshots/<report suite ID>/`.
+- For sdr-grader, `snapshot.json` is the JSON output of cja_auto_sdr or aa_auto_sdr.
+
+### One file or a whole year
+
+One file is enough for most cards. Two cards compare files, so they need two or more files from the same year:
+
+- "The family grew" needs two snapshots.
+- "Glow-up" needs two sdr-grader grades.
+
+To build up a year, run the same command once a month, e.g., from a scheduled job, and keep every file. Grade each month's file with sdr-grader too.
+
+When you load files:
+
+- Load the files of one data view or one report suite at a time. If the files come from more than one, the page stops and shows the IDs it found.
+- You can name the files as you like. The kind and the date of each file are taken from inside the file.
+
+## Privacy
+
+- Your files are read in your browser tab. Nothing is uploaded, and nothing is kept after you reload.
+- The page has no server and no analytics, and it stores nothing. It makes no requests to other sites, and its fonts are local files.
+- Text from your files is only ever shown as text. It is never run as code.
+- No ID is shown on a card. Builders are shown as "Builder 1" until you turn names on.
+- Each card shows the name of your data view or report suite. You can change it in "Name on the cards".
+- Three cards show the name of a component: the vintage award, the most complex build and the family grew. Each of them has a "Hide name" switch.
+- None of your choices are saved. Check each image before you share it.
+
+## Report a problem
+
+If the page cannot read a file, it says why. If the message looks wrong, [open an issue](https://github.com/brian-a-au/sdr-wrapped/issues). Leave out any real names or IDs.
+
+## Run it on your computer
+
+You need Node.js 26 or newer.
 
 ```bash
 npm install
 npm run preview
 ```
 
-Open http://localhost:4173/ and find "Try with sample SDR data". Choose "CJA" or "AA". Each sample is a made-up year, for one CJA data view or one AA report suite.
-
-## Privacy
-
-- Your files are read in the browser tab. The page has no server, no analytics and no storage.
-- The page asks no other site for anything. Its fonts are local files, and a Content Security Policy forbids every other origin. The browser tests fail on any request to another origin.
-- Text from your files is shown as text and is never run.
-- No ID goes on an image. Builders are shown as "Builder 1" until you turn names on.
-- An image shows the name of your data view or report suite. You can change it in "Name on the cards".
-- Three cards show the name of a component: the vintage award, the most complex build and the family grew. Each has a "Hide name" switch.
-- The page stores none of these choices. Look at an image before you share it.
+Then open http://localhost:4173/.
 
 ## Development
 
@@ -57,11 +88,11 @@ npm run check:all    # every check, in order
 npm run fixtures     # write the sample data again
 ```
 
-`npm run check:all` runs the formatter, the type check, the linter, the unused code check, the unit tests, the build, the bundle size check, and the browser tests in Chromium, Firefox and WebKit. The first time, install the browsers with `npx playwright install`. A pre-push hook runs the same checks.
+- `npm run check:all` runs the formatter, the type check, the linter, the unused code check, the unit tests, the build, the bundle size check, and the browser tests in Chromium, Firefox and WebKit. Before the first run, install the browsers with `npx playwright install`.
+- A pre-push hook runs the same checks, and CI runs them on every pull request.
+- All data in `fixtures/` is made up. `npm run fixtures` writes it, along with `fixtures/expected.json`. That file holds the counts the tests check the page against.
 
-All data in `fixtures/` is synthetic. `scripts/make-fixtures.ts` writes it, along with `fixtures/expected.json`, the counts it planted. The tests check the page against that file.
-
-See [AGENTS.md](AGENTS.md) for the rules of the code, [CHANGELOG.md](CHANGELOG.md) for changes, and [docs/RELEASING.md](docs/RELEASING.md) for how a version goes out.
+See [AGENTS.md](AGENTS.md) for the rules of the code, [CHANGELOG.md](CHANGELOG.md) for changes, and [docs/RELEASING.md](docs/RELEASING.md) for releases.
 
 ## License
 
