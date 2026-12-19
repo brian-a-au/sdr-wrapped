@@ -135,3 +135,32 @@ export function cardsNote(cards: number, year: number): string {
 export function imageName(year: number, key: string, index: number): string {
   return key === "summary" ? `sdr-wrapped-${year}-summary.png` : `sdr-wrapped-${year}-${index + 1}-${key}.png`;
 }
+
+/** The kind of a component, as a card draws it in capitals. */
+const KINDS = new Set(["SEGMENT", "CALCULATED METRIC", "DERIVED FIELD"]);
+
+/** A text in capitals in sentence case, e.g., "BUSIEST MONTH" as "Busiest month". */
+function sentenceCase(text: string): string {
+  return text.charAt(0) + text.slice(1).toLowerCase();
+}
+
+/**
+ * A card's words as one paragraph to paste as the alt text of its image, e.g., "Your busiest month
+ * was October. 71 creates and edits." Each line becomes a sentence. A lead that ends in "is", "was"
+ * or "to" runs into the next line. A kind or a label in capitals is written in sentence case, so it
+ * is read as a word. A name from the files is left as it is.
+ */
+export function altText(lines: readonly string[]): string {
+  let text = "";
+  let runOn = false;
+  for (const raw of lines) {
+    let line = raw.trim().replaceAll(" / ", " of ");
+    if (line === "") continue;
+    if (KINDS.has(line)) line = runOn ? `a ${line.toLowerCase()}` : sentenceCase(line);
+    else line = line.replace(/^[A-Z][A-Z -]*[A-Z](?=: )/, sentenceCase);
+    text += (text === "" ? "" : " ") + line;
+    runOn = /\b(?:is|was|to)$/.test(line);
+    if (!runOn && !/[.!?]$/.test(line)) text += ".";
+  }
+  return runOn ? `${text}.` : text;
+}

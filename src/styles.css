@@ -534,8 +534,10 @@ h1 {
   border-radius: 28px;
 }
 
+/* The name and the buttons share a line while they fit. Else the buttons go below, and wrap too. */
 .card-bar {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   align-items: center;
   justify-content: space-between;
@@ -557,9 +559,10 @@ h1 {
 
 .card-buttons {
   display: flex;
-  flex-shrink: 0;
+  flex-wrap: wrap;
   gap: 6px;
   justify-content: flex-end;
+  margin-left: auto;
 }
 
 .button-small[aria-pressed="true"] {

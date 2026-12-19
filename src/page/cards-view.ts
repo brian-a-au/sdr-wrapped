@@ -1,6 +1,6 @@
 /**
  * Draws the cards: each as an image, with its words as text for people who cannot see it, and
- * a button to download it as a PNG file.
+ * buttons to download it as a PNG file, copy the image, and copy its words as alt text.
  *
  * The person chooses the year, the name on the cards, whether builders are shown by name, and
  * whether a card shows the name of a component, or its tags. Names are off until the person
@@ -15,7 +15,8 @@ import type { Scene } from "../render/scene.ts";
 import { cardScene } from "../render/scenes.ts";
 import { sceneToSvg } from "../render/svg.ts";
 import { zip } from "../render/zip.ts";
-import { cardsNote, imageName, yearsToTry } from "./describe.ts";
+import { canCopyImage, canCopyText, copyImage, copyText, showCopied, stopCopied } from "./copy.ts";
+import { altText, cardsNote, imageName, yearsToTry } from "./describe.ts";
 
 interface Drawn {
   name: string;
@@ -61,8 +62,8 @@ function make(tag: string, className: string, text: string): HTMLElement {
 }
 
 /** Hands a file to the browser to save. */
-function save(bytes: Uint8Array<ArrayBuffer>, type: string, name: string): void {
-  const url = URL.createObjectURL(new Blob([bytes], { type }));
+function save(file: Blob, name: string): void {
+  const url = URL.createObjectURL(file);
   const link = document.createElement("a");
   link.href = url;
   link.download = name;
@@ -74,8 +75,16 @@ function save(bytes: Uint8Array<ArrayBuffer>, type: string, name: string): void 
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
+/**
+ * The PNG of a card. The download, the archive and the copy all take it from here, so each is the
+ * image that was shown.
+ */
+async function cardPng(image: Drawn): Promise<Blob> {
+  return new Blob([new Uint8Array(await sceneToPng(image.scene))], { type: "image/png" });
+}
+
 async function savePng(image: Drawn): Promise<void> {
-  save(new Uint8Array(await sceneToPng(image.scene)), "image/png", image.file);
+  save(await cardPng(image), image.file);
 }
 
 /** Saves every image in one zip file. Returns how many there were. */
@@ -84,8 +93,8 @@ export async function saveAll(): Promise<number> {
   const images = drawn;
   const { year } = choices;
   const files = [];
-  for (const image of images) files.push({ name: image.file, data: await sceneToPng(image.scene) });
-  save(new Uint8Array(zip(files)), "application/zip", `sdr-wrapped-${year}.zip`);
+  for (const image of images) files.push({ name: image.file, data: new Uint8Array(await (await cardPng(image)).arrayBuffer()) });
+  save(new Blob([new Uint8Array(zip(files))], { type: "application/zip" }), `sdr-wrapped-${year}.zip`);
   return files.length;
 }
 
@@ -116,6 +125,33 @@ function hideButton(key: CardKey, describedBy: string): HTMLElement {
   return button;
 }
 
+/** A small button on a card, with an id that stays the same when the cards are drawn again. */
+function cardButton(id: string, label: string, ariaLabel: string, onClick: (button: HTMLElement) => void): HTMLElement {
+  const button = make("button", "button button-small", label);
+  button.id = id;
+  button.setAttribute("type", "button");
+  button.setAttribute("aria-label", ariaLabel);
+  button.addEventListener("click", () => onClick(button));
+  return button;
+}
+
+/** A button that copies, and then says whether the copy worked. */
+function copyButton(id: string, label: string, ariaLabel: string, copy: () => Promise<void>): HTMLElement {
+  return cardButton(id, label, ariaLabel, (button) => {
+    let copied: Promise<void>;
+    // A browser can refuse at once, e.g., an image type it does not take. That is "Not copied" too.
+    try {
+      copied = copy();
+    } catch (error) {
+      copied = Promise.reject(error);
+    }
+    copied.then(
+      () => showCopied(button, label, true),
+      () => showCopied(button, label, false),
+    );
+  });
+}
+
 function drawCard(words: CardWords | SummaryWords, image: Drawn, canHide: boolean, onError: () => void): HTMLElement {
   const card = document.createElement("article");
   // The summary leads, larger than the other cards.
@@ -129,16 +165,19 @@ function drawCard(words: CardWords | SummaryWords, image: Drawn, canHide: boolea
   svg.setAttribute("class", "card-image");
   svg.setAttribute("aria-hidden", "true");
 
-  const button = make("button", "button button-small", "PNG");
-  button.id = `png-${words.key}`;
-  button.setAttribute("type", "button");
-  button.setAttribute("aria-label", `Download ${words.name} as PNG`);
-  button.addEventListener("click", () => {
-    savePng(image).catch(onError);
-  });
   const buttons = make("div", "card-buttons", "");
   if (canHide && words.key !== "summary") buttons.append(hideButton(words.key, title.id));
-  buttons.append(button);
+  // Safari allows a copy only inside the click, so the PNG is asked for there and not awaited.
+  if (canCopyImage())
+    buttons.append(copyButton(`copy-${words.key}`, "Copy", `Copy ${words.name} as an image`, () => copyImage(cardPng(image))));
+  // The alt text is made from the same words as the image, so a hidden name is hidden here too.
+  if (canCopyText())
+    buttons.append(copyButton(`alt-${words.key}`, "Alt text", `Copy alt text for ${words.name}`, () => copyText(altText(linesOf(words)))));
+  buttons.append(
+    cardButton(`png-${words.key}`, "PNG", `Download ${words.name} as PNG`, () => {
+      savePng(image).catch(onError);
+    }),
+  );
   const bar = make("div", "card-bar", "");
   bar.append(title, buttons);
 
@@ -150,6 +189,8 @@ function drawCard(words: CardWords | SummaryWords, image: Drawn, canHide: boolea
 
 /** Draws the cards again from what is loaded and what the person chose. */
 function render(): void {
+  // The buttons are drawn again, so a "Copied" on the old ones is over.
+  stopCopied();
   drawn = [];
   const articles: HTMLElement[] = [];
   let count = 0;

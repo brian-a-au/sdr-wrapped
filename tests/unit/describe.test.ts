@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardsNote, chipsFor, imageName, fileRows, formatDay, summaryLine, yearsToTry } from "../../src/page/describe.ts";
+import { altText, cardsNote, chipsFor, imageName, fileRows, formatDay, summaryLine, yearsToTry } from "../../src/page/describe.ts";
 import { buildModel } from "../../src/read/build-model.ts";
 import type { Loaded, Model } from "../../src/read/model.ts";
 import { readFile } from "../../src/read/read-file.ts";
@@ -201,5 +201,38 @@ describe("imageName", () => {
     expect(imageName(2026, "year-in-numbers", 0)).toBe("sdr-wrapped-2026-1-year-in-numbers.png");
     expect(imageName(2026, "naming-style", 4)).toBe("sdr-wrapped-2026-5-naming-style.png");
     expect(imageName(2025, "summary", 5)).toBe("sdr-wrapped-2025-summary.png");
+  });
+});
+
+describe("altText", () => {
+  it("joins a card's lines into sentences, with a period where a line has none", () => {
+    expect(altText(["148 segments and calculated metrics created", "412 edits to the ones you already had"])).toBe(
+      "148 segments and calculated metrics created. 412 edits to the ones you already had.",
+    );
+    expect(altText(["Shared with 31 people or groups.", "143 shared"])).toBe("Shared with 31 people or groups. 143 shared.");
+  });
+
+  it("runs a lead that ends in is, was or to into the next line", () => {
+    expect(altText(["Your busiest month was", "October", "71 creates and edits."])).toBe(
+      "Your busiest month was October. 71 creates and edits.",
+    );
+    expect(altText(["Your naming style is", "Chaotic Neutral"])).toBe("Your naming style is Chaotic Neutral.");
+    expect(altText(["The vintage award goes to", "SEGMENT", "2019"])).toBe("The vintage award goes to a segment. 2019.");
+  });
+
+  it("writes a capital label in sentence case, and a score as words", () => {
+    expect(altText(["CALCULATED METRIC", "94 / 100 complexity"])).toBe("Calculated metric. 94 of 100 complexity.");
+    expect(altText(["Sample CJA data view, 2026", "CREATED: 148, segments", "GLOW-UP: C+ to B+, 68% to 84%"])).toBe(
+      "Sample CJA data view, 2026. Created: 148, segments. Glow-up: C+ to B+, 68% to 84%.",
+    );
+  });
+
+  it("keeps a name in capitals that is not a label", () => {
+    expect(altText(["Your most shared build", "SEGMENT", "ACME CART"])).toBe("Your most shared build. Segment. ACME CART.");
+  });
+
+  it("leaves out empty lines", () => {
+    expect(altText(["Top tags", "", "  "])).toBe("Top tags.");
+    expect(altText(["Your naming style is", ""])).toBe("Your naming style is.");
   });
 });

@@ -52,7 +52,7 @@ Run `npm run check:all` before each push. The pre-push hook (`.githooks/pre-push
 ## Layout
 
 - `src/read/`: the readers. `read-file.ts` turns the text of one file into a snapshot, a grade or a plain message. `detect.ts` tells the kind from the shape. `aa.ts`, `cja.ts` and `grader.ts` read one tool each. `aa.ts` and `cja.ts` each read the JSON output and the snapshot of their tool. `fields.ts` checks one field at a time. `build-model.ts` puts the readings into one model and stops a mixed set. `model.ts` has the types. `limits.ts` has every limit.
-- `src/page/`: the page. `describe.ts` makes the words (no DOM, unit-tested). `view.ts` draws them. `cards-view.ts` draws the card images, holds what the person chose for them, and saves them as PNG files. `dropped.ts` walks dropped folders. `held.ts` decides what the page holds after a load (no DOM, unit-tested). `sample.ts` fetches the AA sample or the CJA sample.
+- `src/page/`: the page. `describe.ts` makes the words (no DOM, unit-tested). `view.ts` draws them. `cards-view.ts` draws the card images, holds what the person chose for them, and saves them as PNG files. `copy.ts` puts a card's image or its alt text on the clipboard. `dropped.ts` walks dropped folders. `held.ts` decides what the page holds after a load (no DOM, unit-tested). `sample.ts` fetches the AA sample or the CJA sample.
 - `src/cards/`: the cards, one file each, as pure functions with no DOM. `year-view.ts` works out what the model says about one year: which snapshot the cards read, and what was created and edited. `index.ts` builds every card, and a card whose input is missing is null. `naming-rules.ts` has the rules and thresholds of the naming style card in one table, and `archetype-rules.ts` those of the archetype card. `text.ts` makes the words of each card and of the summary, in the parts an image is drawn from.
 - `src/render/`: the card images. `scenes.ts` lays out each card as a scene: a list of shapes and lines of text, each at its place. `layout.ts` wraps text and stacks blocks. `svg.ts` draws a scene as SVG for the page, and `canvas.ts` draws the same scene on a canvas for the PNG. `zip.ts` puts the PNG files in one archive. `scene.ts` has the types, the colors and the fonts.
 - `scripts/`: `make-fixtures.ts` with `fixtures/` beside it, and `check-bundle-size.ts`.
@@ -97,6 +97,7 @@ Run `npm run check:all` before each push. The pre-push hook (`.githooks/pre-push
 - **All text has a contrast of 4.5 to 1 or more.** A unit test checks every text against the color under it.
 - **The PNG is drawn on a canvas from the scene.** The page loads no image for it, so the Content Security Policy needs no `blob:` or `data:` source. Keep it that way.
 - **A file name holds the year and the card**, and nothing from the files.
+- **A copied image and a shared image are the PNG that the download saves.** They all take it from `cardPng` in `cards-view.ts`. The alt text is made from the card's words in `linesOf`, so a hidden name stays hidden. The page never reads the clipboard.
 
 ### Privacy and security
 

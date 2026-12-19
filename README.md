@@ -24,6 +24,7 @@ sdr-wrapped makes shareable "year in review" cards from the SDR snapshots you sa
 
 - Up to fourteen cards about your year, and a summary card. Each card is a square image, 1080 by 1080 pixels.
 - A PNG file of each card, or all of the cards in one zip file.
+- Under each card, "Copy" puts its image on the clipboard, the same PNG that "PNG" saves, and "Alt text" copies its words as one paragraph to paste as the image's alt text in a post. A browser that cannot copy an image or text does not show the button.
 - Choices before you share. You pick the year and the name on the cards, and you decide whether builders are shown by name.
 
 ![The page with the CJA sample loaded, with the year, the name on the cards, the names switch, and the cards](docs/images/page.png)
@@ -72,6 +73,7 @@ When you load files:
 - Four cards show the name of a component: the vintage award, the most complex build, the most shared and the family grew. Each of them has a "Hide name" switch.
 - The top tags card shows your tags. It has a "Hide tags" switch.
 - None of your choices are saved. Check each image before you share it.
+- The copy buttons only put a card on the clipboard. The page never reads the clipboard.
 
 ## Report a problem
 
