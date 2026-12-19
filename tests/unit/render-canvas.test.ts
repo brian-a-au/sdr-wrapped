@@ -1,0 +1,134 @@
+/**
+ * The PNG holds each line of text to the width the layout measured, as the SVG does with
+ * textLength. A font that comes after the layout was measured cannot then draw a line wider.
+ */
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { buildCards } from "../../src/cards/index.ts";
+import { cardWords, type CardWords, summaryWords, type SummaryWords } from "../../src/cards/text.ts";
+import { drawScene, MAX_WIDTH_SLACK } from "../../src/render/canvas.ts";
+import type { Scene, TextItem } from "../../src/render/scene.ts";
+import { cardScene } from "../../src/render/scenes.ts";
+import { expectedCounts, loadFixtures, modelOf } from "./helpers/fixtures.ts";
+import { measure } from "./helpers/measure.ts";
+
+const { cja, aa } = expectedCounts();
+const YEAR = 2026;
+
+function scenesOf(folder: "cja" | "aa", implementation: string): Scene[] {
+  const cards = buildCards(modelOf(loadFixtures(...(folder === "cja" ? ["cja", "grader"] : [folder]))), YEAR);
+  const summary = summaryWords(cards, { implementationName: implementation, sample: true });
+  const all: Array<CardWords | SummaryWords> = [...cardWords(cards), ...(summary ? [summary] : [])];
+  return all.map((one) => cardScene(one, { year: YEAR, implementation }, measure));
+}
+
+const scenes = [...scenesOf("cja", cja.implementation.name), ...scenesOf("aa", aa.implementation.name)];
+
+interface Call {
+  text: string;
+  x: number;
+  maxWidth: number | undefined;
+}
+
+/** A pen that records the text it draws. Its letters are as wide as `wide` says. */
+function fakePen(options: { letterSpacing: boolean; wide: (text: string) => number }): { pen: CanvasRenderingContext2D; calls: Call[] } {
+  const calls: Call[] = [];
+  const pen = {
+    fillStyle: "",
+    strokeStyle: "",
+    lineWidth: 1,
+    font: "",
+    textBaseline: "alphabetic",
+    ...(options.letterSpacing ? { letterSpacing: "0px" } : {}),
+    fillRect: () => {},
+    fill: () => {},
+    stroke: () => {},
+    measureText: (text: string) => ({ width: options.wide(text) }),
+    fillText: (text: string, x: number, _y: number, maxWidth?: number) => {
+      calls.push({ text, x, maxWidth });
+    },
+  };
+  return { pen: pen as unknown as CanvasRenderingContext2D, calls };
+}
+
+function texts(scene: Scene): TextItem[] {
+  return scene.items.filter((item): item is TextItem => item.kind === "text");
+}
+
+/** The width the SVG holds a line to: what the layout measured, with the space after the last letter. */
+function heldWidth(item: TextItem): number {
+  return item.width + item.spacing;
+}
+
+beforeAll(() => {
+  vi.stubGlobal("Path2D", function Path2D() {});
+});
+
+afterAll(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("drawScene", () => {
+  it("covers every card and the summary of both fixtures, with text in each", () => {
+    expect(scenes.length).toBeGreaterThan(10);
+    for (const scene of scenes) expect(texts(scene).length).toBeGreaterThan(0);
+  });
+
+  it("draws every line with the width the layout measured as its max width", () => {
+    for (const scene of scenes) {
+      const { pen, calls } = fakePen({ letterSpacing: true, wide: (text) => text.length * 20 });
+      drawScene(pen, scene);
+      const items = texts(scene);
+      expect(calls.map((call) => call.text)).toEqual(items.map((item) => item.text));
+      calls.forEach((call, index) => {
+        const item = items[index] as TextItem;
+        expect(call.maxWidth, item.text).toBe(heldWidth(item) + MAX_WIDTH_SLACK);
+      });
+    }
+  });
+
+  it("keeps the slack to half the step the layout rounds widths to", () => {
+    expect(MAX_WIDTH_SLACK).toBe(0.005);
+  });
+
+  it("holds a spaced line drawn letter by letter to the same width, when the font is wider than measured", () => {
+    for (const scene of scenes) {
+      // A late font: every letter is far wider than the layout measured.
+      const { pen, calls } = fakePen({ letterSpacing: false, wide: (text) => text.length * 1000 });
+      drawScene(pen, scene);
+      let next = 0;
+      for (const item of texts(scene)) {
+        const count = item.spacing === 0 ? 1 : Array.from(new Intl.Segmenter().segment(item.text)).length;
+        const drawn = calls.slice(next, next + count);
+        next += count;
+        if (item.spacing === 0 || drawn.length === 0) continue;
+        const last = drawn.at(-1) as Call;
+        // The share the letters were made narrower by, from the last letter's max width.
+        const share = (last.maxWidth ?? Number.POSITIVE_INFINITY) / (last.text.length * 1000);
+        const right = last.x + (last.maxWidth ?? Number.POSITIVE_INFINITY) + item.spacing * share;
+        expect(share, item.text).toBeLessThan(1);
+        expect(right - item.x, item.text).toBeLessThanOrEqual(heldWidth(item) + MAX_WIDTH_SLACK + 1e-9);
+      }
+      expect(next).toBe(calls.length);
+    }
+  });
+
+  it("draws a spaced line letter by letter as before when it fits", () => {
+    const item: TextItem = {
+      kind: "text",
+      text: "ABC",
+      x: 100,
+      y: 50,
+      font: { family: "body", size: 26, weight: 600 },
+      fill: "#000000",
+      spacing: 2,
+      width: 10 * 3 + 2 * 2,
+    };
+    const { pen, calls } = fakePen({ letterSpacing: false, wide: (text) => text.length * 10 });
+    drawScene(pen, { key: "test", background: "#ffffff", items: [item] });
+    expect(calls).toEqual([
+      { text: "A", x: 100, maxWidth: 10 },
+      { text: "B", x: 112, maxWidth: 10 },
+      { text: "C", x: 124, maxWidth: 10 },
+    ]);
+  });
+});

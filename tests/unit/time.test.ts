@@ -9,6 +9,10 @@ describe("parseTimestamp", () => {
     expect(parseTimestamp("2026-03-28T13:00:00+0000")?.iso).toBe("2026-03-28T13:00:00.000Z");
   });
 
+  it("reads a lowercase z as UTC, with no note about the zone", () => {
+    expect(parseTimestamp("2026-03-28T06:00:00z")).toEqual({ iso: "2026-03-28T06:00:00.000Z", zoneGuessed: null });
+  });
+
   it("reads a time with no zone, and a date alone, as UTC", () => {
     expect(parseTimestamp("2026-03-28 13:00")?.iso).toBe("2026-03-28T13:00:00.000Z");
     expect(parseTimestamp("2026-03-28T13:00:05")?.iso).toBe("2026-03-28T13:00:05.000Z");
@@ -28,6 +32,28 @@ describe("parseTimestamp", () => {
     const parsed = parseTimestamp("2026-03-28 06:00:00 CST");
     expect(parsed?.iso).toBe("2026-03-28T06:00:00.000Z");
     expect(parsed?.zoneGuessed).toBe("CST");
+  });
+
+  it("reads a time with a long zone name, as Windows writes it, as UTC, and keeps the name as written", () => {
+    for (const zone of ["Pacific Daylight Time", "W. Europe Standard Time", "Mitteleuropäische Zeit"]) {
+      const parsed = parseTimestamp(`2026-03-28 06:00:00 ${zone}`);
+      expect(parsed?.iso, zone).toBe("2026-03-28T06:00:00.000Z");
+      expect(parsed?.zoneGuessed, zone).toBe(zone);
+    }
+  });
+
+  it("gives null for a zone name that is too long or holds other characters", () => {
+    const longest = `A${"b".repeat(63)}`;
+    expect(parseTimestamp(`2026-03-28 06:00:00 ${longest}`)?.zoneGuessed).toBe(longest);
+    expect(parseTimestamp(`2026-03-28 06:00:00 ${longest}c`)).toBeNull();
+    expect(parseTimestamp("2026-03-28 06:00:00 7 Pacific Time")).toBeNull();
+    expect(parseTimestamp("2026-03-28 06:00:00 Pacific <b>Time")).toBeNull();
+  });
+
+  it("gives null for a long zone name after a date with no time", () => {
+    for (const bad of ["2026-03-28 Pacific Daylight Time", "2026-03-28 last spring", "2026-03-28 to 2026-04-01"]) {
+      expect(parseTimestamp(bad), bad).toBeNull();
+    }
   });
 
   it("gives null for text that is not a time", () => {

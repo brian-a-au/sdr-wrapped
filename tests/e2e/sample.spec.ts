@@ -127,6 +127,22 @@ test("the sample data takes the place of files that were loaded before", async (
   await expect(page.locator("#files .file")).toHaveCount(cja.snapshots + cja.grades.files);
 });
 
+test("files of the person's own take the place of the sample when they are from another implementation", async ({ page }) => {
+  await page.goto("./");
+  await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
+  await expect(page.locator("#card-list article")).toHaveCount(9);
+
+  await chooseFiles(page, [fixture("aa", "aa-snapshot-2026-01.json")]);
+  await expect(page.locator("#chips > *")).toHaveText(["Loaded:", expected.aa.implementation.name, "1 snapshot, Jan 2026"]);
+  await expect(page.locator("#problem")).toBeHidden();
+  await expect(page.locator("#status")).toHaveText("Done. 1 of 1 read.");
+  await expect(page.locator("#files .file")).toHaveCount(1);
+  const summary = page.getByRole("article", { name: "Summary", exact: true });
+  await expect(summary).toHaveCount(1);
+  await expect(summary).not.toContainText("Sample data.");
+  await expect(page.locator("body")).not.toContainText(cja.implementation.name);
+});
+
 test("Start over clears what was read", async ({ page }) => {
   await page.goto("./");
   await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();

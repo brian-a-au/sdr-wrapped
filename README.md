@@ -56,7 +56,7 @@ To build up a year, run the same command once a month, e.g., from a scheduled jo
 
 When you load files:
 
-- Load the files of one data view or one report suite at a time. If the files come from more than one, the page stops and shows the IDs it found.
+- Load the files of one data view or one report suite at a time. If the files come from more than one, the page stops and shows the IDs it found. Files of your own take the place of the sample data.
 - You can name the files as you like. The kind and the date of each file are taken from inside the file.
 
 ## Privacy

@@ -6,9 +6,9 @@ import "./styles.css";
 import { droppedFiles } from "./page/dropped.ts";
 import { sampleSources } from "./page/sample.ts";
 import { saveAll } from "./page/cards-view.ts";
+import { addReadings, type Held } from "./page/held.ts";
 import { element, showLoaded, showStatus } from "./page/view.ts";
 import { buildModel } from "./read/build-model.ts";
-import type { FileReading } from "./read/model.ts";
 import { type FileSource, readSources } from "./read/read-all.ts";
 import { loadFonts } from "./render/canvas.ts";
 
@@ -28,10 +28,7 @@ const buttons = [
  */
 const fonts = loadFonts().catch(() => {});
 
-/** Every file read since the page loaded or since "Start over". */
-let held: FileReading[] = [];
-/** True while the page holds its own sample data and nothing else. */
-let onlySample = false;
+let held: Held = { files: [], onlySample: false };
 let busy = false;
 
 function setBusy(value: boolean): void {
@@ -50,15 +47,13 @@ async function add(getSources: () => Promise<FileSource[]>, sample = false): Pro
       showStatus("No files were found in what you dropped.");
       return;
     }
-    // A sample takes the place of what was loaded. A file of the person's own that is read on top of it makes the data theirs.
-    if (sample) held = [];
-    const added = await readSources(sources, held.length);
-    if (sample) onlySample = true;
-    else if (added.some((file) => file.status === "read")) onlySample = false;
-    held = [...held, ...added];
-    const loaded = buildModel(held);
+    // A sample takes the place of what was loaded. On top of the sample alone, the files are
+    // counted from zero toward the limit, since they may take its place. addReadings decides.
+    const added = await readSources(sources, sample || held.onlySample ? 0 : held.files.length);
+    held = addReadings(held, added, sample);
+    const loaded = buildModel(held.files);
     await fonts;
-    showLoaded(loaded, onlySample);
+    showLoaded(loaded, held.onlySample);
     const read = loaded.files.filter((file) => file.status === "read").length;
     showStatus(
       loaded.ok
@@ -96,8 +91,7 @@ element("download-all").addEventListener("click", () => {
 });
 
 element("start-over").addEventListener("click", () => {
-  held = [];
-  onlySample = false;
+  held = { files: [], onlySample: false };
   showLoaded(null);
   showStatus("");
 });

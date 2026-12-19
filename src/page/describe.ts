@@ -110,12 +110,17 @@ export function summaryLine(files: readonly FileReading[]): string {
 }
 
 /**
- * The years the page can try for cards, newest first: each year that has a snapshot, the years
- * between them, and the year before the oldest snapshot, whose dates that snapshot still holds.
+ * The years the page can try for cards, newest first: each year that has a snapshot or a grade,
+ * the years between them, and the year before the oldest snapshot, whose dates that snapshot
+ * still holds. A grade holds no dates of an earlier year, so no year comes before the oldest grade.
  */
 export function yearsToTry(model: Model): number[] {
-  const oldest = Number(model.snapshots[0]?.takenAt.slice(0, 4) ?? model.year) - 1;
-  return Array.from({ length: Math.max(1, model.year - oldest + 1) }, (_, index) => model.year - index);
+  const newest = Math.max(model.year, ...model.grades.map((grade) => Number(yearOf(grade.generatedAt))));
+  const oldest = Math.min(
+    ...model.snapshots.slice(0, 1).map((snapshot) => Number(yearOf(snapshot.takenAt)) - 1),
+    ...model.grades.slice(0, 1).map((grade) => Number(yearOf(grade.generatedAt))),
+  );
+  return Array.from({ length: Math.max(1, newest - oldest + 1) }, (_, index) => newest - index);
 }
 
 /** The line under "Your cards". */

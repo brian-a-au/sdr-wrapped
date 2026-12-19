@@ -19,3 +19,6 @@ export const MAX_TAG = 100;
 export const MAX_TAGS = 50;
 export const MAX_GRADE = 8;
 export const MAX_LABEL = 120;
+
+/** The longest time zone name, e.g., "W. Europe Standard Time". */
+export const MAX_ZONE = 64;

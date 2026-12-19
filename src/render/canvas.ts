@@ -56,10 +56,25 @@ export async function loadFonts(): Promise<void> {
   const pen = context(document.createElement("canvas"));
   const until = performance.now() + MOST_WAIT;
   while (performance.now() < until) {
-    const found = await Promise.all(FONTS.map((font) => document.fonts.load(fontCss(font))));
+    // A font request can stall, so each try waits no longer than the time that is left.
+    const found = await within(Promise.all(FONTS.map((font) => document.fonts.load(fontCss(font)))), until - performance.now());
+    if (found === undefined) return;
     if (found.every((faces) => faces.length > 0) && FONTS.every((font) => inUse(pen, font))) return;
     if (failed()) return;
     await pause();
+  }
+}
+
+/** Waits for a promise for at most the given time. It gives undefined when the time is up first. */
+async function within<T>(promise: Promise<T>, ms: number): Promise<T | undefined> {
+  let timer: number | undefined;
+  const timeUp = new Promise<undefined>((resolve) => {
+    timer = window.setTimeout(resolve, Math.max(0, ms));
+  });
+  try {
+    return await Promise.race([promise, timeUp]);
+  } finally {
+    window.clearTimeout(timer);
   }
 }
 
@@ -78,7 +93,18 @@ export function canvasMeasure(): Measure {
   };
 }
 
-function draw(pen: CanvasRenderingContext2D, scene: Scene): void {
+/**
+ * Room added to the width a line is held to. The layout rounds each text width to the nearest
+ * hundredth (`round` in scene.ts, used for the width in layout.ts), so the width can be up to half a
+ * hundredth less than it measured. This slack keeps a line that fits from being squeezed by that.
+ */
+export const MAX_WIDTH_SLACK = 0.005;
+
+/**
+ * Draws a scene on a canvas. Each line of text is held to the width the layout measured, as the SVG
+ * holds it with textLength.
+ */
+export function drawScene(pen: CanvasRenderingContext2D, scene: Scene): void {
   pen.fillStyle = scene.background;
   pen.fillRect(0, 0, SIZE, SIZE);
   pen.textBaseline = "alphabetic";
@@ -99,22 +125,30 @@ function draw(pen: CanvasRenderingContext2D, scene: Scene): void {
     }
     pen.font = fontCss(item.font);
     pen.fillStyle = item.fill;
+    // The layout may have been measured with a stand-in font, and the page's own font may have come
+    // since. The width the layout measured holds the line, so the PNG is no wider than the SVG shown.
+    // The canvas counts the space after the last letter, as the SVG does, so it is added here.
+    const maxWidth = item.width + item.spacing + MAX_WIDTH_SLACK;
     if (item.spacing === 0) {
-      pen.fillText(item.text, item.x, item.y);
+      pen.fillText(item.text, item.x, item.y, maxWidth);
       continue;
     }
     if (typeof pen.letterSpacing === "string") {
       // The browser spaces the letters, as it does for the SVG, so joined and right-to-left scripts stay whole.
       pen.letterSpacing = `${item.spacing}px`;
-      pen.fillText(item.text, item.x, item.y);
+      pen.fillText(item.text, item.x, item.y, maxWidth);
       pen.letterSpacing = "0px";
       continue;
     }
     // An older browser cannot space letters on a canvas, so the text is drawn letter by letter.
+    // When the line is wider than its width, each letter and each step is made narrower by one share.
+    const parts = letters(item.text).map((letter) => ({ letter, width: pen.measureText(letter).width }));
+    const drawn = parts.reduce((total, part) => total + part.width + item.spacing, 0);
+    const share = drawn > maxWidth ? maxWidth / drawn : 1;
     let x = item.x;
-    for (const letter of letters(item.text)) {
-      pen.fillText(letter, x, item.y);
-      x += pen.measureText(letter).width + item.spacing;
+    for (const part of parts) {
+      pen.fillText(part.letter, x, item.y, part.width * share);
+      x += (part.width + item.spacing) * share;
     }
   }
 }
@@ -124,7 +158,7 @@ export async function sceneToPng(scene: Scene): Promise<Uint8Array> {
   const canvas = document.createElement("canvas");
   canvas.width = SIZE;
   canvas.height = SIZE;
-  draw(context(canvas), scene);
+  drawScene(context(canvas), scene);
   const blob = await new Promise<Blob | null>((resolve) => {
     canvas.toBlob(resolve, "image/png");
   });

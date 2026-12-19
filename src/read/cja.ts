@@ -141,9 +141,9 @@ function snapshotTime(meta: Json): ParsedTime | null {
 
 function components(problems: Problems, value: unknown, where: string): Component[] {
   const seen = new SeenIds();
-  return records(problems, value, where, true).map(([record, place]) => {
+  return records(problems, value, where, true).flatMap(([record, place]) => {
     const id = requiredText(problems, own(record, "id"), `${place}.id`, ID);
-    seen.check(problems, id, `${place}.id`);
+    if (!seen.isFirst(problems, id)) return [];
     const [nameKey, name] = pick(record, ["name", "title"]);
     return {
       id,
@@ -172,10 +172,10 @@ function sectionRecords(problems: Problems, data: Json, section: Section): Array
 
 function built(problems: Problems, data: Json, section: Section): BuiltComponent[] {
   const seen = new SeenIds();
-  return sectionRecords(problems, data, section).map(([record, place]) => {
+  return sectionRecords(problems, data, section).flatMap(([record, place]) => {
     const [idKey, idValue] = pick(record, section.idKeys);
     const id = requiredText(problems, idValue, `${place}.${idKey}`, ID);
-    seen.check(problems, id, `${place}.${idKey}`);
+    if (!seen.isFirst(problems, id)) return [];
     const [nameKey, name] = pick(record, section.nameKeys);
     const [sharedKey, shared] = pick(record, ["shared_to_count", "shared_to"]);
     const references = own(record, "metric_references");
@@ -201,10 +201,10 @@ function built(problems: Problems, data: Json, section: Section): BuiltComponent
 
 function derived(problems: Problems, data: Json): DerivedField[] {
   const seen = new SeenIds();
-  return sectionRecords(problems, data, DERIVED_FIELDS).map(([record, place]) => {
+  return sectionRecords(problems, data, DERIVED_FIELDS).flatMap(([record, place]) => {
     const [idKey, idValue] = pick(record, DERIVED_FIELDS.idKeys);
     const id = requiredText(problems, idValue, `${place}.${idKey}`, ID);
-    seen.check(problems, id, `${place}.${idKey}`);
+    if (!seen.isFirst(problems, id)) return [];
     const [nameKey, name] = pick(record, DERIVED_FIELDS.nameKeys);
     return {
       id,
