@@ -21,6 +21,7 @@ import {
   type Json,
   isRecord,
   notesOf,
+  optionalCount,
   optionalDate,
   optionalFlag,
   optionalNumber,
@@ -188,7 +189,7 @@ function built(problems: Problems, data: Json, section: Section): BuiltComponent
       created: optionalDate(problems, own(record, "created"), `${place}.created`),
       modified: optionalDate(problems, own(record, "modified"), `${place}.modified`),
       approved: optionalFlag(problems, own(record, "approved"), `${place}.approved`),
-      sharedTo: optionalNumber(problems, shared, `${place}.${sharedKey}`, true),
+      sharedTo: optionalCount(problems, shared, `${place}.${sharedKey}`),
       complexityScore: optionalNumber(problems, own(record, "complexity_score"), `${place}.complexity_score`),
       functionsUsed: textList(problems, own(record, "functions_used"), `${place}.functions_used`),
       metricReferences:

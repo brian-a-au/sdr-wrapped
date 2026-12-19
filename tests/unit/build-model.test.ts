@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildModel } from "../../src/read/build-model.ts";
+import { byCodeUnit } from "../../src/read/compare.ts";
 import { readFile } from "../../src/read/read-file.ts";
 import { aaSnapshot, cjaOutput, graderOutput, text } from "./helpers/samples.ts";
 
@@ -162,6 +163,34 @@ describe("buildModel", () => {
     });
   });
 
+  it("orders grades of one time by pack name the same on every computer, not by the computer's locale", () => {
+    const files: Array<[string, string]> = [
+      ["apex.json", gradeAt("2026-01-28T13:00:00Z", "dv_test_one", { pack: "apex", version: "1.0" })],
+      ["bloom.json", gradeAt("2026-01-28T13:00:00Z", "dv_test_one", { pack: "Bloom", version: "1.0" })],
+    ];
+    const packs = (loaded: ReturnType<typeof load>) => (loaded.ok ? loaded.model?.grades.map((grade) => grade.rubricPack) : []);
+    // A locale puts "apex" before "Bloom". By code unit, "B" comes before "a".
+    expect(packs(load(files))).toEqual(["Bloom", "apex"]);
+    expect(packs(load(files.toReversed()))).toEqual(["Bloom", "apex"]);
+  });
+
+  it("orders snapshots by the digits of their times, a moment and a time as written alike", () => {
+    const loaded = load([
+      ["later.json", cjaAt("2026-01-28 07:00:00")],
+      ["earlier.json", cjaAt("2026-01-28 06:00:00 UTC")],
+    ]);
+    if (!loaded.ok || !loaded.model) throw new Error("no model");
+    expect(loaded.model.snapshots.map((s) => s.takenAt)).toEqual(["2026-01-28T06:00:00.000Z", "2026-01-28T07:00:00.000"]);
+  });
+
+  it("names the IDs of a mixed set in the same order on every computer, not by the computer's locale", () => {
+    const loaded = load([
+      ["a.json", cjaAt("2026-01-28 06:00:00 UTC", "dv_a")],
+      ["b.json", cjaAt("2026-02-28 06:00:00 UTC", "DV_B")],
+    ]);
+    expect(loaded).toMatchObject({ ok: false, ids: ["DV_B", "dv_a"] });
+  });
+
   it("keeps bad and skipped files in the list, and builds the model from the rest", () => {
     const fallback = graderOutput();
     fallback.generated_at_source = "fallback";
@@ -179,5 +208,13 @@ describe("buildModel", () => {
   it("gives no model when no file could be read", () => {
     expect(load([["bad.json", "not json"]])).toMatchObject({ ok: true, model: null });
     expect(load([])).toMatchObject({ ok: true, model: null, files: [] });
+  });
+});
+
+describe("byCodeUnit", () => {
+  it("orders texts by code unit, the same on every computer", () => {
+    expect(["a", "B"].toSorted(byCodeUnit)).toEqual(["B", "a"]);
+    expect(["ä", "Z"].toSorted(byCodeUnit)).toEqual(["Z", "ä"]);
+    expect(byCodeUnit("2026-01-28", "2026-01-28")).toBe(0);
   });
 });

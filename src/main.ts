@@ -87,10 +87,12 @@ async function add(getSources: () => Promise<FileSource[]>, sample = false): Pro
     // A sample takes the place of what was loaded. On top of the sample alone, the sample's files
     // do not count toward the limit, since the new files may take its place. addReadings decides.
     const added = await readSources(sources, sample ? 0 : held.files.length - held.sampleFiles);
-    held = addReadings(held, added, sample);
-    const loaded = buildModel(held.files);
+    // The page holds the new files only once they are shown. A load that fails leaves what was held as it was.
+    const next = addReadings(held, added, sample);
+    const loaded = buildModel(next.files);
     await fonts;
-    showLoaded(loaded, held.onlySample);
+    showLoaded(loaded, next.onlySample);
+    held = next;
     const read = loaded.files.filter((file) => file.status === "read").length;
     showStatus(
       loaded.ok

@@ -137,6 +137,12 @@ describe("the repository", () => {
       expect(text, file).not.toContain("Date.parse(");
     }
   });
+
+  it("never sorts by the computer's locale, so every computer puts files, snapshots and grades in one order", () => {
+    const files = readdirSync(path.join(root, "src"), { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith(".ts"));
+    expect(files.length).toBeGreaterThan(10);
+    for (const file of files) expect(read("src", file), file).not.toContain("localeCompare(");
+  });
 });
 
 describe("the fonts", () => {

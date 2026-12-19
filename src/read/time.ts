@@ -117,8 +117,10 @@ export function parseTimestamp(text: string): ParsedTime | null {
     minutesAhead = minutes;
   } else if (zone && SHORT_ZONE.test(zone)) {
     const hours = ZONE_HOURS[zone.toUpperCase()];
-    if (hours === undefined) zoneGuessed = zone.toUpperCase();
-    else minutesAhead = hours * 60;
+    if (hours !== undefined) minutesAhead = hours * 60;
+    // As with a long name, a word the page does not know is taken only after a time, e.g., not "2026-03-28 notes".
+    else if (match[4] === undefined) return null;
+    else zoneGuessed = zone.toUpperCase();
   } else if (zone && zone.toUpperCase() === "Z") {
     minutesAhead = 0;
   } else if (zone) {

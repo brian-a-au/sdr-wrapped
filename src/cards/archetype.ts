@@ -36,18 +36,18 @@ export function archetype(view: YearView): ArchetypeCard | null {
     ["derivedField", derivedFields],
   ];
   const functions = new Set<string>();
-  const scores: number[] = [];
+  // The highest score is kept as the lists are walked. A spread of every score would throw on a very large snapshot.
+  let highestScore: number | null = null;
   const counted: FunctionFamily[] = [];
   for (const [family, list] of families) {
     let read = false;
     for (const { functionsUsed, complexityScore } of list) {
       for (const name of functionsUsed) functions.add(name);
-      if (isScore(complexityScore)) scores.push(complexityScore);
+      if (isScore(complexityScore) && (highestScore === null || complexityScore > highestScore)) highestScore = complexityScore;
       read ||= functionsUsed.length > 0 || isScore(complexityScore);
     }
     if (read) counted.push(family);
   }
-  const highestScore = scores.length === 0 ? null : Math.max(...scores);
   const owners = new Set(view.created.flatMap(({ component }) => (component.owner === null ? [] : [component.owner]))).size;
   const { created, edited, counted: dated } = createdAndEdited(view);
 

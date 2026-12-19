@@ -6,6 +6,7 @@
  * made with the same rubric pack and version. The card celebrates a rise: when the score did
  * not go up, there is no card.
  */
+import { byCodeUnit } from "../read/compare.ts";
 import type { Grade, Model } from "../read/model.ts";
 import { digitsOf, isWritten } from "../read/time.ts";
 import { localDate } from "../read/zone.ts";
@@ -62,7 +63,7 @@ function compared(grades: readonly Grade[]): { first: Grade; last: Grade; count:
     return [{ key, first, last, count: list.length }];
   });
   const chosen = rises.toSorted(
-    (a, b) => digitsOf(b.last.generatedAt).localeCompare(digitsOf(a.last.generatedAt)) || (a.key < b.key ? -1 : 1),
+    (a, b) => byCodeUnit(digitsOf(b.last.generatedAt), digitsOf(a.last.generatedAt)) || byCodeUnit(a.key, b.key),
   )[0];
   return chosen ? { first: chosen.first, last: chosen.last, count: chosen.count } : null;
 }

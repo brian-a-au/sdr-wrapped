@@ -4,6 +4,14 @@ All notable changes to sdr-wrapped are listed here. The project follows [semanti
 
 ## Unreleased
 
+### Fixed
+
+- A very large snapshot, with more than about 130,000 scored segments, calculated metrics and derived fields, no longer stops the cards with "Something went wrong while reading".
+- A load that goes wrong while it is shown no longer keeps its files. What was loaded before stays, and the next load works without "Start over".
+- A list of tags, functions or metric references written as text now has the same limit as any other list: more than 50,000 entries makes the file bad, with a message that says where. Before, a very long text could slow the page down.
+- A share count that is not a whole number of 0 or more, e.g., 3.5, now makes the file bad, with a message that says where, in place of "Shared with 3.5 people or groups." A count written as 3.0 is read as 3.
+- A date alone with a word after it that is not a time zone, e.g., "2026-03-28 notes", is no longer read as a date. It is counted with the dates that could not be read. A date alone with a zone the page knows, e.g., "2026-03-28 UTC", is read as before.
+
 ## 0.3.0 (2026-12-19)
 
 ### Added

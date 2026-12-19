@@ -2,6 +2,7 @@
  * Turns a drop into a list of files. A drop can hold folders, which the browser gives as
  * entries to walk. The walk has a depth limit and a file limit, so a huge folder cannot hang the page.
  */
+import { byCodeUnit } from "../read/compare.ts";
 import { MAX_FILES } from "../read/limits.ts";
 
 const MAX_DEPTH = 8;
@@ -37,7 +38,7 @@ async function walk(entry: FileSystemEntry, depth: number, out: File[]): Promise
   if (!isFolder(entry) || depth >= MAX_DEPTH) return;
   const reader = entry.createReader();
   for (let batch = await batchOf(reader); batch.length > 0 && out.length <= MAX_FILES; batch = await batchOf(reader)) {
-    for (const child of batch.toSorted((a, b) => a.name.localeCompare(b.name))) await walk(child, depth + 1, out);
+    for (const child of batch.toSorted((a, b) => byCodeUnit(a.name, b.name))) await walk(child, depth + 1, out);
   }
 }
 

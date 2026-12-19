@@ -5,6 +5,7 @@
  * All files must be from one implementation. A mixed set stops with a message that names the
  * IDs found, since cards made from two data views would be wrong in ways nobody could see.
  */
+import { byCodeUnit } from "./compare.ts";
 import type { FileReading, Grade, Implementation, Loaded, Model, Platform, Snapshot } from "./model.ts";
 import { digitsOf } from "./time.ts";
 import { localDate } from "./zone.ts";
@@ -51,13 +52,13 @@ export function buildModel(readings: readonly FileReading[]): Loaded {
     else grades.set(key, item);
   }
 
-  // The digits of ISO times sort as text. Grades of one time go in the order of their pack and version.
-  const sortedSnapshots = [...snapshots.entries()].toSorted(([a], [b]) => a.localeCompare(b)).map(([, snapshot]) => snapshot);
+  // The digits of ISO times sort as text, by code unit. Grades of one time go in the order of their pack and version.
+  const sortedSnapshots = [...snapshots.entries()].toSorted(([a], [b]) => byCodeUnit(a, b)).map(([, snapshot]) => snapshot);
   const sortedGrades = [...grades.values()].toSorted(
     (a, b) =>
-      digitsOf(a.generatedAt).localeCompare(digitsOf(b.generatedAt)) ||
-      (a.rubricPack ?? "").localeCompare(b.rubricPack ?? "") ||
-      (a.rubricVersion ?? "").localeCompare(b.rubricVersion ?? ""),
+      byCodeUnit(digitsOf(a.generatedAt), digitsOf(b.generatedAt)) ||
+      byCodeUnit(a.rubricPack ?? "", b.rubricPack ?? "") ||
+      byCodeUnit(a.rubricVersion ?? "", b.rubricVersion ?? ""),
   );
   return { ok: true, model: modelOf(sortedSnapshots, sortedGrades), files };
 }
@@ -99,5 +100,5 @@ function implementationIds(items: ReadonlyArray<Snapshot | Grade>): string[] {
     if (platforms.size === 1) ids.push(id);
     else for (const platform of platforms) ids.push(`${id} (${platform ? PLATFORM_WORDS[platform] : "grade"})`);
   }
-  return ids.toSorted((a, b) => a.localeCompare(b));
+  return ids.toSorted(byCodeUnit);
 }

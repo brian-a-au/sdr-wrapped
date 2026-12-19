@@ -3,6 +3,7 @@
  * tests can check every word. Nothing here shows an ID.
  */
 import { type Shape, SIZE, STORY_HEIGHT } from "../render/scene.ts";
+import { byCodeUnit } from "../read/compare.ts";
 import type { FileReading, Grade, Model, Snapshot } from "../read/model.ts";
 import { type CardWords, linesOf, type SummaryWords } from "../cards/text.ts";
 import { digitsOf } from "../read/time.ts";
@@ -92,7 +93,7 @@ const ORDER = { read: 0, skipped: 1, bad: 2 } as const;
 
 /** One row for each file: the files that were read first, in order of time, then the rest. Each day is in the zone the cards use. */
 export function fileRows(files: readonly FileReading[], zone: string): FileRow[] {
-  const sorted = files.toSorted((a, b) => ORDER[a.status] - ORDER[b.status] || timeOf(a).localeCompare(timeOf(b)));
+  const sorted = files.toSorted((a, b) => ORDER[a.status] - ORDER[b.status] || byCodeUnit(timeOf(a), timeOf(b)));
   return sorted.map((file): FileRow => {
     if (file.status === "read") {
       const detail = file.item.kind === "snapshot" ? describeSnapshot(file.item, zone) : describeGrade(file.item, zone);
