@@ -69,13 +69,11 @@ describe("the repository", () => {
       expect(ignored, line).toContain(line);
   });
 
-  it("has CLAUDE.md import AGENTS.md, which says the repository is private", () => {
+  it("has CLAUDE.md import AGENTS.md, which leaves tags and releases to the owner", () => {
     expect(read("CLAUDE.md").trim()).toBe("@AGENTS.md");
     const agents = read("AGENTS.md");
-    expect(agents).toContain("## This repository is private");
-    expect(agents).toContain(
-      "Do not make this repository public, turn on GitHub Pages, tag it, cut a release, or publish a package unless the owner asks",
-    );
+    expect(agents).toContain("## This repository is public");
+    expect(agents).toContain("Do not tag it, cut a release, or publish a package unless the owner asks");
   });
 
   it("says in the README and on the page that it is not affiliated with Adobe", () => {

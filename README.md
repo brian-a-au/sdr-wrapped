@@ -1,10 +1,20 @@
 # sdr-wrapped
 
+[![CI](https://github.com/brian-a-au/sdr-wrapped/actions/workflows/ci.yml/badge.svg)](https://github.com/brian-a-au/sdr-wrapped/actions/workflows/ci.yml)
+[![Pages](https://github.com/brian-a-au/sdr-wrapped/actions/workflows/pages.yml/badge.svg)](https://github.com/brian-a-au/sdr-wrapped/actions/workflows/pages.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+
 Turn the Adobe Analytics (AA) or Customer Journey Analytics (CJA) SDR snapshots you already save into shareable "year in review" cards about your team's year.
+
+**[Open sdr-wrapped](https://brian-a-au.github.io/sdr-wrapped/)** and choose "CJA" or "AA" under "Try with sample SDR data" to see it with a made-up year.
+
+![Four cards from the CJA sample: the summary, your year in numbers, the busiest month and the glow-up](docs/images/cards.png)
 
 sdr-wrapped is a static web page. You drop files on it, and it reads them in your browser tab. Nothing is uploaded, and nothing is kept after you reload.
 
-**Status:** early. The page reads your files, shows up to eight cards and a summary as images, and saves them as PNG files. You choose the year, the name on the cards and which names are shown. It has been tried on real aa_auto_sdr and sdr-grader files, on the owner's computer only.
+![The page with the CJA sample loaded: the year, the name on the cards, a switch for names, and the cards](docs/images/page.png)
+
+**Status:** early. The page reads your files, shows up to eight cards and a summary as images, and saves them as PNG files. You choose the year, the name on the cards and which names are shown. It has been tried on real aa_auto_sdr and sdr-grader files.
 
 ## What it reads
 
@@ -20,7 +30,7 @@ Load the files of one data view or one report suite at a time. When the files ar
 
 ## Try it
 
-You need Node.js 26 or newer.
+The page is at https://brian-a-au.github.io/sdr-wrapped/. To run it on your own computer, you need Node.js 26 or newer.
 
 ```bash
 npm install
