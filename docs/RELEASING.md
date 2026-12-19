@@ -35,4 +35,8 @@ Only after the repository is public.
 2. Open a pull request that sets `version` in `package.json` (run `npm install` so `package-lock.json` gets it too), and in `CHANGELOG.md` renames `## Unreleased` to `## X.Y.Z (YYYY-MM-DD)` with a new, empty `## Unreleased` above it.
 3. Run `npm run check:all` on the last commit of the pull request, and merge it.
 4. Tag the merge commit as `vX.Y.Z`, signed, and push the tag.
-5. Check that the Pages workflow published the page, and that the page loads.
+5. Make a GitHub release for the tag. Every tag gets one. Its title is the tag, e.g., `v0.1.2`, and its notes are the ones GitHub writes.
+   ```bash
+   gh release create vX.Y.Z --verify-tag --title vX.Y.Z --generate-notes
+   ```
+6. Check that the Pages workflow published the page, and that the page loads.
