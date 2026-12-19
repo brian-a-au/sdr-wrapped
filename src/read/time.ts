@@ -6,7 +6,9 @@
  * local time with a zone name after it, e.g., "2026-03-28 06:00:00 PDT", so a short list of zone
  * names is read too. It is the list sdr-grader uses. Names that mean more than one zone, such as
  * CST and IST, are left out. On Windows the name is long, e.g., "Pacific Daylight Time", and can
- * be in the language of the computer. A name the page does not know is read as UTC.
+ * be in the language of the computer. "Coordinated Universal Time" is read as UTC, and "UTC" or
+ * "GMT" with an offset after it, e.g., "UTC+02:00", is read with that offset. Any other name the
+ * page does not know is read as UTC, and the name is kept for a note.
  */
 
 import { MAX_ZONE } from "./limits.ts";
@@ -37,6 +39,15 @@ const TIME =
 /** A short zone name, e.g., "PDT", is looked up in ZONE_HOURS. */
 const SHORT_ZONE = /^[A-Za-z]{2,5}$/;
 
+/** An offset alone, e.g., "+02:00" or "-0800". */
+const OFFSET = /^([+-])(\d{2})(?::?(\d{2}))?$/;
+
+/** UTC or GMT with an offset right after it, e.g., "UTC+2" or "GMT-08:00". */
+const NAMED_OFFSET = /^(?:UTC|GMT)([+-])(\d{1,2})(?::?(\d{2}))?$/i;
+
+/** The long name of UTC, as Windows writes it on a computer set to UTC. */
+const UTC_LONG_NAME = "coordinated universal time";
+
 export interface ParsedTime {
   /** The time in UTC, e.g., "2026-03-28T13:00:00.000Z". */
   iso: string;
@@ -45,11 +56,10 @@ export interface ParsedTime {
 }
 
 /** The minutes to take from the local time to get UTC, or null for an offset no zone has. */
-function offsetMinutes(zone: string): number | null {
-  const sign = zone.startsWith("-") ? -1 : 1;
-  const digits = zone.slice(1).replace(":", "");
-  const hours = Number(digits.slice(0, 2));
-  const minutes = digits.length > 2 ? Number(digits.slice(2)) : 0;
+function offsetMinutes(match: RegExpExecArray): number | null {
+  const sign = match[1] === "-" ? -1 : 1;
+  const hours = Number(match[2]);
+  const minutes = Number(match[3] ?? 0);
   if (hours > 14 || minutes > 59) return null;
   return sign * (hours * 60 + minutes);
 }
@@ -70,10 +80,11 @@ export function parseTimestamp(text: string): ParsedTime | null {
   const zone = match[8];
   let minutesAhead = 0;
   let zoneGuessed: string | null = null;
-  if (zone && /^[+-]/.test(zone)) {
-    const offset = offsetMinutes(zone);
-    if (offset === null) return null;
-    minutesAhead = offset;
+  const offset = zone ? OFFSET.exec(zone) : null;
+  if (offset) {
+    const minutes = offsetMinutes(offset);
+    if (minutes === null) return null;
+    minutesAhead = minutes;
   } else if (zone && SHORT_ZONE.test(zone)) {
     const hours = ZONE_HOURS[zone.toUpperCase()];
     if (hours === undefined) zoneGuessed = zone.toUpperCase();
@@ -81,7 +92,12 @@ export function parseTimestamp(text: string): ParsedTime | null {
   } else if (zone && zone.toUpperCase() !== "Z") {
     // A long name is taken only after a time, so that a date with other words after it is not read.
     if (match[4] === undefined || zone.length > MAX_ZONE) return null;
-    zoneGuessed = zone;
+    const named = NAMED_OFFSET.exec(zone);
+    if (named) {
+      const minutes = offsetMinutes(named);
+      if (minutes === null) return null;
+      minutesAhead = minutes;
+    } else if (zone.toLowerCase() !== UTC_LONG_NAME) zoneGuessed = zone;
   }
   return { iso: new Date(local - minutesAhead * 60_000).toISOString(), zoneGuessed };
 }

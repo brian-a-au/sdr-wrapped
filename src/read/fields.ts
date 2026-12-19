@@ -248,9 +248,9 @@ export class SeenIds {
 }
 
 /** The notes of a reading that went well. */
-export function notesOf(problems: Problems, zoneGuessed: string | null): string[] {
+export function notesOf(problems: Problems, zoneGuessed: string | null, timeOf: "snapshot" | "grade"): string[] {
   const notes: string[] = [];
-  if (zoneGuessed) notes.push(`The time zone "${zoneGuessed}" is not one this page knows, so the snapshot time was read as UTC.`);
+  if (zoneGuessed) notes.push(`The time zone "${zoneGuessed}" is not one this page knows, so the ${timeOf} time was read as UTC.`);
   const dates = problems.unreadableDates;
   if (dates === 1) notes.push("1 date could not be read and was left empty.");
   else if (dates > 1) notes.push(`${dates.toLocaleString("en-US")} dates could not be read and were left empty.`);

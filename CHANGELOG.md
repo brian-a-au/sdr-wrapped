@@ -4,6 +4,12 @@ All notable changes to sdr-wrapped are listed here. The project follows [semanti
 
 ## Unreleased
 
+### Fixed
+
+- A time with "UTC" or "GMT" and an offset after it, such as "2026-03-28 06:00:00 UTC+2", is now read with that offset. Before, it was read as UTC, which gave the wrong time, and a note said the zone was not known.
+- A time with the zone name "Coordinated Universal Time", which Windows writes on a computer set to UTC, is now read as UTC with no note.
+- The note on an sdr-grader file with a zone name the page does not know now says "grade time". Before, it said "snapshot time".
+
 ## 0.1.1 (2026-12-19)
 
 ### Fixed
