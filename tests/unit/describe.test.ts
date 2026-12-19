@@ -172,6 +172,21 @@ describe("yearsToTry", () => {
     const three = model([cjaAt("2024-03-01 06:00:00 PST"), cjaAt("2026-12-28 06:00:00 PST")]);
     expect(yearsToTry(three)).toEqual([2026, 2025, 2024, 2023]);
   });
+
+  it("gives each year from the newest grade back to the oldest grade when there is no snapshot", () => {
+    const grades = model([gradeAt("2024-01-15T13:00:00Z"), gradeAt("2024-12-15T13:00:00Z"), gradeAt("2026-12-15T13:00:00Z")]);
+    expect(yearsToTry(grades)).toEqual([2026, 2025, 2024]);
+  });
+
+  it("gives the years of grades newer than the newest snapshot", () => {
+    const both = model([
+      cjaAt("2025-03-01 06:00:00 PST"),
+      cjaAt("2025-12-01 06:00:00 PST"),
+      gradeAt("2026-01-15T13:00:00Z"),
+      gradeAt("2026-12-15T13:00:00Z"),
+    ]);
+    expect(yearsToTry(both)).toEqual([2026, 2025, 2024]);
+  });
 });
 
 describe("cardsNote", () => {

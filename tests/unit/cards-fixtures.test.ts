@@ -3,6 +3,7 @@
  * planted. No count here comes from the page.
  */
 import { describe, expect, it } from "vitest";
+import { glowUp } from "../../src/cards/glow-up.ts";
 import { buildCards } from "../../src/cards/index.ts";
 import { expectedCounts, loadFixtureFiles, loadFixtures, modelOf } from "./helpers/fixtures.ts";
 
@@ -11,6 +12,28 @@ const YEAR = 2026;
 
 function topThree(builders: Array<{ name?: string; ownerId?: string; created: number }>) {
   return builders.slice(0, 3).map((builder) => ({ owner: builder.name ?? builder.ownerId, created: builder.created }));
+}
+
+/** The glow-up of the two grader files, from the grades the script planted. */
+function plantedGlowUp() {
+  const { first, last, rubric, findingsStopped } = cja.grades;
+  const after = new Map<string, number>(
+    last.categories.map((category: { name: string; percent: number }) => [category.name, category.percent]),
+  );
+  return {
+    first: { generatedAt: first.generatedAt, grade: first.grade, percent: first.overallPercent },
+    last: { generatedAt: last.generatedAt, grade: last.grade, percent: last.overallPercent },
+    categories: first.categories.map((category: { name: string; percent: number }) => ({
+      name: category.name,
+      before: category.percent,
+      after: after.get(category.name),
+      top: category.name === "Governance",
+    })),
+    findingsStopped: findingsStopped.length,
+    rubricPack: rubric.pack,
+    rubricVersion: rubric.version,
+    packNamed: false,
+  };
 }
 
 describe("the cards on the CJA year", () => {
@@ -99,29 +122,35 @@ describe("the history cards on the CJA year", () => {
   });
 
   it("the glow-up", () => {
-    const { first, last, rubric, findingsStopped } = cja.grades;
-    const after = new Map<string, number>(
-      last.categories.map((category: { name: string; percent: number }) => [category.name, category.percent]),
-    );
-    expect(cards.glowUp).toEqual({
-      first: { generatedAt: first.generatedAt, grade: first.grade, percent: first.overallPercent },
-      last: { generatedAt: last.generatedAt, grade: last.grade, percent: last.overallPercent },
-      categories: first.categories.map((category: { name: string; percent: number }) => ({
-        name: category.name,
-        before: category.percent,
-        after: after.get(category.name),
-        top: category.name === "Governance",
-      })),
-      findingsStopped: findingsStopped.length,
-      rubricPack: rubric.pack,
-      rubricVersion: rubric.version,
-      packNamed: false,
-    });
+    expect(cards.glowUp).toEqual(plantedGlowUp());
   });
 
   it("has no glow-up without the grader files, and no family card from one snapshot", () => {
     expect(buildCards(modelOf(loadFixtures("cja")), YEAR).glowUp).toBeNull();
     expect(buildCards(modelOf(loadFixtureFiles("cja/cja-sdr-2026-12.json")), YEAR).familyGrew).toBeNull();
+  });
+});
+
+describe("the cards on the two grader files alone", () => {
+  it("give the glow-up and no other card", () => {
+    const model = modelOf(loadFixtures("grader"));
+    const { year, glowUp: card, ...others } = buildCards(model, YEAR);
+    expect(year).toBe(YEAR);
+    expect(card).toEqual(glowUp(model, YEAR));
+    expect(card).toEqual(plantedGlowUp());
+    expect(others).toEqual({
+      yearInNumbers: null,
+      busiestMonth: null,
+      topBuilders: null,
+      vintage: null,
+      mostComplex: null,
+      namingStyle: null,
+      familyGrew: null,
+    });
+  });
+
+  it("give no card from one grade", () => {
+    expect(buildCards(modelOf(loadFixtureFiles("grader/grade-2026-12.json")), YEAR).glowUp).toBeNull();
   });
 });
 

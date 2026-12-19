@@ -109,6 +109,16 @@ describe("the glow-up", () => {
   const base = modelOf(snapshot("2026-01-15"), snapshot("2026-12-15"));
   const glow = (...grades: Parameters<typeof withGrades>[1][]) => buildCards(withGrades(base, ...grades), YEAR).glowUp;
 
+  it("is made for a year that has grades and no snapshot", () => {
+    const december = modelOf(snapshot("2025-12-15"));
+    const cards = buildCards(withGrades(december, grade("2026-01-15", { overallPct: 60 }), grade("2026-12-15", { overallPct: 80 })), YEAR);
+    expect(cards.glowUp).toMatchObject({
+      first: { generatedAt: "2026-01-15T12:00:00.000Z", percent: 60 },
+      last: { generatedAt: "2026-12-15T12:00:00.000Z", percent: 80 },
+    });
+    expect(cards.yearInNumbers).toBeNull();
+  });
+
   it("needs two grades of the year", () => {
     expect(glow()).toBeNull();
     expect(glow(grade("2026-12-15", { overallPct: 90 }))).toBeNull();

@@ -8,6 +8,7 @@ All notable changes to sdr-wrapped are listed here. The project follows [semanti
 
 - A cja_auto_sdr file made on Windows, with a long time zone name such as "Pacific Daylight Time", is no longer refused. Its time is read as UTC, and a note names the zone.
 - A file with the same ID on two rows of one family, which older aa_auto_sdr releases can write, is no longer refused. The first row is kept, the later rows are left out, and a note counts them.
+- Two sdr-grader grades of one year now give the glow-up card and the summary, also when no snapshot of that year is loaded. Before, the page showed no cards for them.
 
 ## 0.1.0 (2026-12-18)
 

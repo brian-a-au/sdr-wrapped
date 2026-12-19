@@ -177,6 +177,36 @@ test("one snapshot is enough for the cards, with no change since January", async
   ]);
 });
 
+test("two grades with no snapshot show the glow-up and the summary", async ({ page }) => {
+  await page.goto("./");
+  await chooseFiles(page, [fixture("grader", "grade-2026-01.json"), fixture("grader", "grade-2026-12.json")]);
+  const { first, last } = cja.grades;
+  const year = last.generatedAt.slice(0, 4);
+  await expect(page.locator("#cards-note")).toHaveText(`1 card and a summary for ${year}. Each is a 1080 by 1080 image.`);
+  expect(await cardNames(page)).toEqual(["Summary", "Glow-up"]);
+
+  const glow = await linesOf(page, "Glow-up");
+  expect(glow.slice(0, 3)).toEqual([
+    "The glow-up",
+    `${first.grade} to ${last.grade}`,
+    `${first.overallPercent}% in January, ${last.overallPercent}% in December.`,
+  ]);
+  expect(glow).toContain("Governance: 52% to 79%, +27");
+  expect(glow.slice(-2)).toEqual([
+    `White mark: January. Bar: December. ${cja.grades.findingsStopped.length} findings stopped firing.`,
+    `By sdr-grader's rubric, pack ${cja.grades.rubric.version}. A review aid, not a certificate.`,
+  ]);
+  expect((await linesOf(page, "Summary")).slice(0, 2)).toEqual([
+    `${cja.implementation.name}, ${year}`,
+    `GLOW-UP: ${first.grade} to ${last.grade}, ${first.overallPercent}% to ${last.overallPercent}%`,
+  ]);
+
+  await expect(page.locator("#year")).toHaveText(year);
+  await expect(page.locator("#year-select option")).toHaveText([year]);
+  await expect(page.locator("#card-name")).toHaveValue(cja.implementation.name);
+  await expect(page.locator("#names-switch")).toBeHidden();
+});
+
 test("there are no cards for grades alone, for a mixed set, or after Start over", async ({ page }) => {
   await page.goto("./");
   await chooseFiles(page, [fixture("grader", "grade-2026-12.json")]);

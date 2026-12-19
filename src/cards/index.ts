@@ -27,6 +27,7 @@ export interface Cards {
 
 export function buildCards(model: Model, year: number): Cards {
   const view = viewYear(model, year);
+  // With no snapshot for the year, the glow-up can still be made, since it reads only the grades.
   if (!view) {
     return {
       year,
@@ -37,7 +38,7 @@ export function buildCards(model: Model, year: number): Cards {
       mostComplex: null,
       namingStyle: null,
       familyGrew: null,
-      glowUp: null,
+      glowUp: glowUp(model, year),
     };
   }
   return {
