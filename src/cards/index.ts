@@ -1,6 +1,7 @@
 /**
- * The cards of one year. Each card is a pure function: the same files and the same year give
- * the same numbers. A card whose input is missing is null, and the page leaves it out.
+ * The cards of one year. Each card is a pure function: the same files, the same year and the
+ * same zone give the same numbers on every computer. A card whose input is missing is null, and
+ * the page leaves it out.
  */
 import type { Model } from "../read/model.ts";
 import { approved, type ApprovedCard } from "./approved.ts";
@@ -21,6 +22,8 @@ import { viewYear } from "./year-view.ts";
 
 export interface Cards {
   year: number;
+  /** The zone the days, months and years are cut in, e.g., "UTC". The words name it where they show a day. */
+  zone: string;
   yearInNumbers: YearInNumbersCard | null;
   busiestMonth: BusiestMonthCard | null;
   busiestDay: BusiestDayCard | null;
@@ -41,12 +44,13 @@ export interface Cards {
   archetype: ArchetypeCard | null;
 }
 
-export function buildCards(model: Model, year: number): Cards {
-  const view = viewYear(model, year);
+export function buildCards(model: Model, year: number, zone = "UTC"): Cards {
+  const view = viewYear(model, year, zone);
   // With no snapshot for the year, the glow-up can still be made, since it reads only the grades.
   if (!view) {
     return {
       year,
+      zone,
       yearInNumbers: null,
       busiestMonth: null,
       busiestDay: null,
@@ -59,12 +63,13 @@ export function buildCards(model: Model, year: number): Cards {
       mostShared: null,
       approved: null,
       familyGrew: null,
-      glowUp: glowUp(model, year),
+      glowUp: glowUp(model, year, zone),
       archetype: null,
     };
   }
   return {
     year,
+    zone,
     yearInNumbers: yearInNumbers(view),
     busiestMonth: busiestMonth(view),
     busiestDay: busiestDay(view),
@@ -77,7 +82,7 @@ export function buildCards(model: Model, year: number): Cards {
     mostShared: mostShared(view),
     approved: approved(view),
     familyGrew: familyGrew(view),
-    glowUp: glowUp(model, year),
+    glowUp: glowUp(model, year, zone),
     archetype: archetype(view),
   };
 }

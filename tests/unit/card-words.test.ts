@@ -243,6 +243,8 @@ describe("the words of the history cards", () => {
       after: { big: "1,190", label: "on March 28" },
       added: { big: "+0", label: "added during the year" },
       removed: { big: "\u221210", label: "removed during the year" },
+      // The card shows days, so it names the zone they are in.
+      footnote: "Compared by component ID across 2 snapshots. Days in UTC.",
     });
     // Two snapshots on one day are the start and the end of that day.
     const sameDay = { ...family, last: { takenAt: "2026-03-03T18:00:00.000Z", count: 1200 }, removed: 0 };
@@ -254,6 +256,7 @@ describe("the words of the history cards", () => {
       before: { label: "at the start" },
       after: { label: "at the end" },
       removed: { big: "0" },
+      footnote: "Compared by component ID across 2 snapshots. Days in UTC.",
     });
     // The card's name on the page says what the image says.
     expect(familyWords(family).name).toBe("The family slimmed down");
@@ -305,6 +308,7 @@ describe("the words of the history cards", () => {
     const words = word({ ...cjaCards, glowUp: glow }, "glow-up");
     expect(words.detail).toBe("50% on May 2, 60% on May 30.");
     expect(words.legend).toBe("White mark: May 2. Bar: May 30. 1 finding stopped firing.");
+    expect(words.footnote).toBe("By sdr-grader's rubric, pack 3.1. A review aid, not a certificate. Days in UTC.");
     expect(words.categories.map((one) => one.delta)).toEqual(["\u22125", "+0"]);
     expect(word({ ...cjaCards, glowUp: { ...glow, findingsStopped: 0 } }, "glow-up").legend).toBe("White mark: May 2. Bar: May 30.");
 
@@ -326,9 +330,9 @@ describe("the words of the history cards", () => {
 
     // With grades from more than one pack, the footnote names the pack.
     const named = word({ ...cjaCards, glowUp: { ...glow, packNamed: true } }, "glow-up");
-    expect(named.footnote).toBe("By sdr-grader's rubric, pack made-up 3.1. A review aid, not a certificate.");
+    expect(named.footnote).toBe("By sdr-grader's rubric, pack made-up 3.1. A review aid, not a certificate. Days in UTC.");
     const long = word({ ...cjaCards, glowUp: { ...glow, packNamed: true, rubricPack: "p".repeat(120) } }, "glow-up");
-    expect(long.footnote).toBe(`By sdr-grader's rubric, pack ${"p".repeat(24)}… 3.1. A review aid, not a certificate.`);
+    expect(long.footnote).toBe(`By sdr-grader's rubric, pack ${"p".repeat(24)}… 3.1. A review aid, not a certificate. Days in UTC.`);
   });
 });
 
@@ -481,6 +485,7 @@ describe("the words of the summary", () => {
   it("is missing when there is no card", () => {
     const none: Cards = {
       year: YEAR,
+      zone: "UTC",
       yearInNumbers: null,
       busiestMonth: null,
       busiestDay: null,
@@ -502,6 +507,7 @@ describe("the words of the summary", () => {
   it("says one snapshot in the singular, and words a vintage award of under a year", () => {
     const one: Cards = {
       year: YEAR,
+      zone: "UTC",
       yearInNumbers: { created: 1, edited: 0, change: null, snapshots: 1, counted: ["segment", "calculatedMetric"] },
       busiestMonth: null,
       busiestDay: null,

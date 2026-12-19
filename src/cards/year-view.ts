@@ -2,11 +2,12 @@
  * What the model says about one year. Every card reads this, so the cards agree with each other
  * on which snapshots count, and on what "created" and "edited" mean.
  *
- * Only segments and calculated metrics carry dates. A year is a calendar year, read from the
- * digits of each time: in UTC for a moment, and as written for a time with no zone.
+ * Only segments and calculated metrics carry dates. A year is a calendar year in the zone the
+ * person chose. A time the file gives no zone for stays on its own day in every zone.
  */
 import type { BuiltComponent, Model, Snapshot } from "../read/model.ts";
 import { millisOf } from "../read/time.ts";
+import { type LocalDate, localDate } from "../read/zone.ts";
 
 export type DatedFamily = "segment" | "calculatedMetric";
 
@@ -31,6 +32,10 @@ export interface Edit {
 
 export interface YearView {
   year: number;
+  /** The zone the days, months and years are cut in, e.g., "UTC". */
+  zone: string;
+  /** The date of a model time in the zone. Each time is cut once for the view, since cutting is the slow part. */
+  dateOf: (time: string) => LocalDate;
   /** The snapshots taken in the year, oldest first. */
   inYear: Snapshot[];
   /**
@@ -66,8 +71,17 @@ function sameMoment(a: string, b: string): boolean {
   return Math.abs(millisOf(a) - millisOf(b)) < MINUTE;
 }
 
-function inYear(time: string | null, year: number): boolean {
-  return time !== null && time.startsWith(`${year}-`);
+/** Cuts each time once, in one zone. */
+function cutter(zone: string): (time: string) => LocalDate {
+  const dates = new Map<string, LocalDate>();
+  return (time) => {
+    let date = dates.get(time);
+    if (!date) {
+      date = localDate(time, zone);
+      dates.set(time, date);
+    }
+    return date;
+  };
 }
 
 /** The segments and calculated metrics of a snapshot, each with its family. */
@@ -91,9 +105,12 @@ export function changeTimes(view: YearView): string[] {
   return [...view.created.flatMap((item) => (item.created === null ? [] : [item.created])), ...view.edits.map((edit) => edit.time)];
 }
 
-export function viewYear(model: Model, year: number): YearView | null {
-  const taken = model.snapshots.filter((snapshot) => inYear(snapshot.takenAt, year));
-  const reference = taken.at(-1) ?? model.snapshots.find((snapshot) => snapshot.takenAt > `${year}-`);
+export function viewYear(model: Model, year: number, zone: string): YearView | null {
+  const dateOf = cutter(zone);
+  const yearOf = (time: string) => dateOf(time).year;
+  const inYear = (time: string | null) => time !== null && yearOf(time) === year;
+  const taken = model.snapshots.filter((snapshot) => inYear(snapshot.takenAt));
+  const reference = taken.at(-1) ?? model.snapshots.find((snapshot) => yearOf(snapshot.takenAt) > year);
   if (!reference) return null;
 
   // Every snapshot is read, also those of other years: a later snapshot can show a component
@@ -121,18 +138,20 @@ export function viewYear(model: Model, year: number): YearView | null {
   for (const { item, modified } of seen.values()) {
     if (item.created !== null || modified.size > 0) counted.add(item.family);
     if (item.created !== null) withCreated.add(item.family);
-    const createdThisYear = inYear(item.created, year);
+    const createdThisYear = inYear(item.created);
     if (createdThisYear) created.push(item);
     for (const time of modified.values()) {
       // A component is "modified" when it is created. That is not an edit.
       const isCreation = item.created !== null && sameMoment(time, item.created);
-      if (inYear(time, year) && !isCreation) edits.push({ item, time, existedBefore: !createdThisYear });
+      if (inYear(time) && !isCreation) edits.push({ item, time, existedBefore: !createdThisYear });
     }
   }
-  const afterYear = model.snapshots.some((snapshot) => snapshot.takenAt >= `${year + 1}-`);
-  const knownThrough = afterYear ? DECEMBER : Number(reference.takenAt.slice(5, 7)) - 1;
+  const afterYear = model.snapshots.some((snapshot) => yearOf(snapshot.takenAt) > year);
+  const knownThrough = afterYear ? DECEMBER : dateOf(reference.takenAt).month - 1;
   return {
     year,
+    zone,
+    dateOf,
     inYear: taken,
     reference,
     created,

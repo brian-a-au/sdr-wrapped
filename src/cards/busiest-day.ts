@@ -3,12 +3,11 @@
  * year, and the weekday with the most over the whole year.
  *
  * It counts the same times as the busiest month card, so the two never disagree. A day and a
- * weekday are taken from the digits of each time, as the month is: in UTC for a moment, and as
- * written for a time with no zone. So the card is the same on every computer. It never shows a
- * time of day: the zone of a time is often a guess.
+ * weekday are taken in the zone the person chose, as the month is. A time the file gives no zone
+ * for stays on its own day. So the card is the same on every computer. It never shows a time of
+ * day: the zone of a time is often a guess.
  */
 import { changeTimes, type DatedFamily, type YearView } from "./year-view.ts";
-import { localDate } from "../read/zone.ts";
 
 export type Weekday = "Monday" | "Tuesday" | "Wednesday" | "Thursday" | "Friday" | "Saturday" | "Sunday";
 
@@ -27,17 +26,15 @@ export interface BusiestDayCard {
   createdKnown: boolean;
 }
 
-/** The weekday of a day such as "2026-10-14". */
-function weekdayOf(day: string): Weekday {
-  return WEEKDAYS[localDate(day, "UTC").weekday] ?? "Monday";
-}
-
 export function busiestDay(view: YearView): BusiestDayCard | null {
   const byDay = new Map<string, number>();
+  const weekdays = new Map<string, Weekday>();
   for (const time of changeTimes(view)) {
-    const day = time.slice(0, "2026-10-14".length);
-    byDay.set(day, (byDay.get(day) ?? 0) + 1);
+    const { key, weekday } = view.dateOf(time);
+    byDay.set(key, (byDay.get(key) ?? 0) + 1);
+    weekdays.set(key, WEEKDAYS[weekday] ?? "Monday");
   }
+  const weekdayOf = (day: string): Weekday => weekdays.get(day) ?? "Monday";
   // In the order of the days, so the first of the level days is the earlier one.
   const days = [...byDay].toSorted(([a], [b]) => (a < b ? -1 : 1));
   const byWeekday = WEEKDAYS.map(() => 0);

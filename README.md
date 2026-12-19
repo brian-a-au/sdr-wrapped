@@ -47,7 +47,7 @@ Notes on the commands:
 - A CJA snapshot has no derived fields, so the most complex card looks only at segments and calculated metrics.
 - Only cja_auto_sdr files list the functions a component uses, so the favorite function card is for CJA only. The top tags card is for both.
 - Only cja_auto_sdr files say how many people or groups a component is shared with, and whether it is approved, so the most shared and approved cards are for CJA only.
-- The busiest day card takes days and weekdays in UTC. The archetype card gives the year one of five labels. The architect label is for CJA only, since it reads functions and complexity scores.
+- The busiest day card takes days and weekdays in UTC. A time the file gives no zone for stays on its own day. The archetype card gives the year one of five labels. The architect label is for CJA only, since it reads functions and complexity scores.
 - For sdr-grader, `output.json` is the JSON output of aa_auto_sdr or cja_auto_sdr. Grades are optional. They give the glow-up card.
 
 ### One file or a whole year

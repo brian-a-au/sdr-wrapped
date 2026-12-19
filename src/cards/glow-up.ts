@@ -8,6 +8,7 @@
  */
 import type { Grade, Model } from "../read/model.ts";
 import { digitsOf } from "../read/time.ts";
+import { localDate } from "../read/zone.ts";
 
 /** The most categories the card has room for. */
 const MOST_CATEGORIES = 5;
@@ -64,8 +65,9 @@ function compared(grades: readonly Grade[]): { first: Grade; last: Grade; count:
   return chosen ? { first: chosen.first, last: chosen.last, count: chosen.count } : null;
 }
 
-export function glowUp(model: Model, year: number): GlowUpCard | null {
-  const inYear = model.grades.filter((grade) => grade.generatedAt.startsWith(`${year}-`));
+/** The grades of the year in the zone. */
+export function glowUp(model: Model, year: number, zone: string): GlowUpCard | null {
+  const inYear = model.grades.filter((grade) => localDate(grade.generatedAt, zone).year === year);
   const pair = compared(inYear);
   if (!pair) return null;
   const { first, last, count } = pair;

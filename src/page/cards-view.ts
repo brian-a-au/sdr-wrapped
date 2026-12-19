@@ -43,6 +43,9 @@ interface Choices {
   hideNames: Set<CardKey>;
 }
 
+/** The zone the cards cut days, months and years in. The person cannot choose it yet. */
+const ZONE = "UTC";
+
 function noChoices(year: number): Choices {
   return { year, yearPicked: false, name: "", nameTyped: false, showNames: false, hideNames: new Set() };
 }
@@ -267,7 +270,7 @@ function render(): void {
   if (shown) {
     const { model, sample, onError } = shown;
     const { year } = choices;
-    const cards = buildCards(model, year);
+    const cards = buildCards(model, year, ZONE);
     const implementationName = choices.name.trim() || model.implementation.name;
     const context = { year, implementation: implementationName };
     const options = { showNames: choices.showNames, hideNames: choices.hideNames };
@@ -311,7 +314,7 @@ export function redrawCards(): void {
 
 /** The years that have a card, newest first. */
 function yearsWithCards(model: Model): number[] {
-  return yearsToTry(model).filter((year) => cardWords(buildCards(model, year)).length > 0);
+  return yearsToTry(model, ZONE).filter((year) => cardWords(buildCards(model, year, ZONE)).length > 0);
 }
 
 /**

@@ -17,15 +17,11 @@ export interface BusiestMonthCard {
   createdKnown: boolean;
 }
 
-function monthOf(time: string): number {
-  return Number(time.slice(5, 7)) - 1;
-}
-
 export function busiestMonth(view: YearView): BusiestMonthCard | null {
   const months = Array.from({ length: 12 }, () => 0);
   const times = changeTimes(view);
   for (const time of times) {
-    const month = monthOf(time);
+    const month = view.dateOf(time).month - 1;
     months[month] = (months[month] ?? 0) + 1;
   }
   const total = times.length;

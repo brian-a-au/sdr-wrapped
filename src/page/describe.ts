@@ -6,6 +6,7 @@ import { SIZE } from "../render/scene.ts";
 import type { FileReading, Grade, Model, Snapshot } from "../read/model.ts";
 import { type CardWords, linesOf, type SummaryWords } from "../cards/text.ts";
 import { digitsOf } from "../read/time.ts";
+import { localDate } from "../read/zone.ts";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -115,13 +116,15 @@ export function summaryLine(files: readonly FileReading[]): string {
  * The years the page can try for cards, newest first: each year that has a snapshot or a grade,
  * the years between them, and the year before the oldest snapshot, whose dates that snapshot
  * still holds. A grade holds no dates of an earlier year, so no year comes before the oldest grade.
+ * Each year is cut in the zone, as the cards cut it.
  */
-export function yearsToTry(model: Model): number[] {
-  const newest = Math.max(model.year, ...model.grades.map((grade) => Number(yearOf(grade.generatedAt))));
-  const oldest = Math.min(
-    ...model.snapshots.slice(0, 1).map((snapshot) => Number(yearOf(snapshot.takenAt)) - 1),
-    ...model.grades.slice(0, 1).map((grade) => Number(yearOf(grade.generatedAt))),
-  );
+export function yearsToTry(model: Model, zone = "UTC"): number[] {
+  const yearIn = (time: string) => localDate(time, zone).year;
+  const snapshots = model.snapshots.map((snapshot) => yearIn(snapshot.takenAt));
+  const grades = model.grades.map((grade) => yearIn(grade.generatedAt));
+  const newest = Math.max(...snapshots, ...grades);
+  const oldest = Math.min(...snapshots.map((year) => year - 1), ...grades);
+  // A model always has a snapshot or a grade, so both are numbers.
   return Array.from({ length: Math.max(1, newest - oldest + 1) }, (_, index) => newest - index);
 }
 

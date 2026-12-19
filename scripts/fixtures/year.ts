@@ -195,6 +195,62 @@ export function plantedDays(days: DaysSpec, families: readonly Family[], monthNa
   };
 }
 
+/** The zone the samples are also cut in, for the tests of a zone west of UTC. */
+export const OTHER_ZONE = "America/Los_Angeles";
+
+/** The key with the highest count. A level count goes to the first key in the order given. */
+function leader<K>(order: readonly K[], counts: ReadonlyMap<K, number>): [K, number] {
+  let top: [K, number] | null = null;
+  for (const key of order) {
+    const count = counts.get(key) ?? 0;
+    if (top === null || count > top[1]) top = [key, count];
+  }
+  if (top === null) throw new Error("There is nothing to count.");
+  return top;
+}
+
+/**
+ * The busiest day, the favorite weekday and the busiest month when the creates and edits are cut
+ * in a zone, with the rules of the cards: a level day goes to the earlier one, a level weekday to
+ * the first from Monday, and a level month to the earlier one. Each time the files hold is cut
+ * here with a formatter of its own, so the page's own code for zones is not used to plant them.
+ */
+export function zonedDays(items: readonly Item[], year: number, zone: string) {
+  const format = new Intl.DateTimeFormat("en-US", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit", weekday: "long" });
+  const byDay = new Map<string, number>();
+  const weekdayOfDay = new Map<string, string>();
+  const byWeekday = new Map<string, number>();
+  const byMonth = new Map<number, number>();
+  for (const { dates } of items) {
+    if (!dates) continue;
+    // Every change the snapshots show: the creation, the last change before the year, and the edit in it.
+    const times = new Set([dates.created, dates.modified, ...(dates.edited === null ? [] : [dates.edited])]);
+    for (const time of times) {
+      const parts = new Map(format.formatToParts(new Date(time)).map((part) => [part.type, part.value]));
+      if (Number(parts.get("year")) !== year) continue;
+      const month = Number(parts.get("month"));
+      const day = `${year}-${parts.get("month")}-${parts.get("day")}`;
+      const weekday = parts.get("weekday") ?? "";
+      byDay.set(day, (byDay.get(day) ?? 0) + 1);
+      weekdayOfDay.set(day, weekday);
+      byWeekday.set(weekday, (byWeekday.get(weekday) ?? 0) + 1);
+      byMonth.set(month, (byMonth.get(month) ?? 0) + 1);
+    }
+  }
+  const [day, dayCount] = leader([...byDay.keys()].toSorted(), byDay);
+  const [weekday, weekdayCount] = leader([...WEEKDAYS.slice(1), WEEKDAYS[0] ?? ""], byWeekday);
+  const [month, monthCount] = leader(
+    Array.from({ length: 12 }, (_, index) => index + 1),
+    byMonth,
+  );
+  return {
+    zone,
+    busiestDay: { day, weekday: weekdayOfDay.get(day), count: dayCount },
+    favoriteWeekday: { weekday, count: weekdayCount },
+    busiestMonth: { month, count: monthCount },
+  };
+}
+
 /** The labels with their counts, the most first, level ones by name. */
 export function topOf(counts: ReadonlyArray<readonly [string, number]>, length = 3): Array<{ name: string; components: number }> {
   return counts

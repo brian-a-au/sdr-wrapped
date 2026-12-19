@@ -4,7 +4,19 @@
  */
 import { NameMaker } from "./names.ts";
 import { deal, makeRandom, sum } from "./random.ts";
-import { buildYear, check, DECEMBER, type Item, itemsAt, modifiedAt, plantedDays, topOf, type YearSpec } from "./year.ts";
+import {
+  buildYear,
+  check,
+  DECEMBER,
+  type Item,
+  itemsAt,
+  modifiedAt,
+  OTHER_ZONE,
+  plantedDays,
+  topOf,
+  type YearSpec,
+  zonedDays,
+} from "./year.ts";
 
 export const CJA_YEAR = 2026;
 export const CJA_DATA_VIEW = { id: "dv_sdrwrapped_sample_cja", name: "Sample CJA data view" };
@@ -359,6 +371,8 @@ export function cjaYear(): CjaYear {
       functionsInUse: functions.length,
       highestComplexityScore: dated.complexity?.untouchedScore,
     },
+    /** The busiest day, the favorite weekday and the busiest month, cut in a zone west of UTC. */
+    zoned: zonedDays(items, CJA_YEAR, OTHER_ZONE),
   };
   return { files, expected, componentsByMonth };
 }

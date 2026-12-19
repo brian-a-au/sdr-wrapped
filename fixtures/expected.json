@@ -253,6 +253,22 @@
       "functionsInUse": 14,
       "highestComplexityScore": 97
     },
+    "zoned": {
+      "zone": "America/Los_Angeles",
+      "busiestDay": {
+        "day": "2026-10-14",
+        "weekday": "Wednesday",
+        "count": 9
+      },
+      "favoriteWeekday": {
+        "weekday": "Tuesday",
+        "count": 104
+      },
+      "busiestMonth": {
+        "month": 10,
+        "count": 71
+      }
+    },
     "grades": {
       "files": 2,
       "rubric": {
@@ -522,6 +538,22 @@
     "archetype": {
       "label": "The collaborator",
       "ownersWhoCreated": 5
+    },
+    "zoned": {
+      "zone": "America/Los_Angeles",
+      "busiestDay": {
+        "day": "2026-09-17",
+        "weekday": "Thursday",
+        "count": 5
+      },
+      "favoriteWeekday": {
+        "weekday": "Friday",
+        "count": 31
+      },
+      "busiestMonth": {
+        "month": 9,
+        "count": 17
+      }
     }
   }
 }

@@ -426,6 +426,9 @@ describe("scenes with words that are hard to fit", () => {
     .repeat(3)
     .trim();
   const footnote = "Segments and calculated metrics, by created and modified dates.";
+  // As long as the longest zone the browser lists, "America/Argentina/Rio_Gallegos".
+  const days = " Days in America/Argentina/ComodRivadavia.";
+  const oldest = `Oldest segment or calculated metric nobody changed this year.${days}`;
   const hard: Array<CardWords | SummaryWords> = [
     {
       key: "year-in-numbers",
@@ -486,7 +489,7 @@ describe("scenes with words that are hard to fit", () => {
       component: long,
       year: "2009",
       detail: "Created September 30, 2009, and not changed since. Seventeen years without a single edit.",
-      footnote,
+      footnote: oldest,
     },
     {
       key: "vintage",
@@ -496,7 +499,7 @@ describe("scenes with words that are hard to fit", () => {
       component: sentence,
       year: "2009",
       detail: "Last changed May 1, 2009.",
-      footnote,
+      footnote: oldest,
     },
     {
       key: "vintage",
@@ -506,7 +509,7 @@ describe("scenes with words that are hard to fit", () => {
       component: null,
       year: "2009",
       detail: "Last changed May 1, 2009.",
-      footnote,
+      footnote: oldest,
     },
     {
       key: "most-complex",
@@ -573,7 +576,7 @@ describe("scenes with words that are hard to fit", () => {
       after: { big: "1,234,560", label: "on September 28" },
       added: { big: "+1,234,567", label: `added, newest: ${long}, ${sentence}` },
       removed: { big: "\u22121,234,574", label: "removed during the year" },
-      footnote: "Compared by component ID across 1,234 snapshots.",
+      footnote: `Compared by component ID across 1,234 snapshots.${days}`,
     },
     {
       key: "glow-up",
@@ -590,7 +593,7 @@ describe("scenes with words that are hard to fit", () => {
         { name: "Segment complexity", before: 0.81, after: 0.9, delta: "+9", top: false, line: "" },
       ],
       legend: "White mark: September 13. Bar: September 28. 1,234 findings stopped firing.",
-      footnote: "By sdr-grader's rubric, pack 12345678.12345678. A review aid, not a certificate.",
+      footnote: `By sdr-grader's rubric, pack 12345678.12345678. A review aid, not a certificate.${days}`,
     },
     {
       key: "favorite-function",
@@ -690,7 +693,7 @@ describe("scenes with words that are hard to fit", () => {
       detail: "A Wednesday, with 1,234,567 segments and calculated metrics created or edited.",
       weekdayLead: "Your favorite weekday",
       weekdays: { big: "Wednesdays", label: "1,234,567 segments and calculated metrics created or edited" },
-      footnote: "Segments and calculated metrics, by created and modified dates. Days in UTC.",
+      footnote: `Segments and calculated metrics, by created and modified dates.${days}`,
     },
     {
       key: "busiest-day",
@@ -700,7 +703,7 @@ describe("scenes with words that are hard to fit", () => {
       detail: "A Friday, with 2 creates and edits.",
       weekdayLead: "Your favorite weekday",
       weekdays: { big: "Fridays", label: "2 creates and edits" },
-      footnote: "Segments, by created and modified dates. Days in UTC.",
+      footnote: `Segments, by modified dates. The files give no created dates.${days}`,
     },
     {
       key: "archetype",

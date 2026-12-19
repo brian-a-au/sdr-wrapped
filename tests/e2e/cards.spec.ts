@@ -96,7 +96,7 @@ test("the sample data shows the fourteen cards, with the mockup's words, and the
     cja.oldest.name,
     "2019",
     "Last changed March 14, 2019. Seven years without a single edit.",
-    "Oldest segment or calculated metric nobody changed this year.",
+    "Oldest segment or calculated metric nobody changed this year. Days in UTC.",
   ]);
 
   expect(await linesOf(page, "Most complex")).toEqual([

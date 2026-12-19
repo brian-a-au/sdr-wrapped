@@ -14,6 +14,7 @@ function byKey(texts: CardText[]): Record<string, CardText> {
 
 const none: Cards = {
   year: YEAR,
+  zone: "UTC",
   yearInNumbers: null,
   busiestMonth: null,
   busiestDay: null,
@@ -154,7 +155,7 @@ describe("the words of the cards on the CJA year", () => {
         "2019",
         "Last changed March 14, 2019. Seven years without a single edit.",
       ],
-      footnote: "Oldest segment or calculated metric nobody changed this year.",
+      footnote: "Oldest segment or calculated metric nobody changed this year. Days in UTC.",
     });
   });
 
@@ -334,7 +335,7 @@ describe("the words of the cards on the AA year", () => {
     expect(cards["year-in-numbers"]?.footnote).toBe(`Created and edited count segments only. ${aa.snapshots} snapshots.`);
     expect(cards["busiest-month"]?.footnote).toBe("Segments, by created and modified dates.");
     expect(cards["top-builders"]?.footnote).toBe("Segments by owner. Names hidden.");
-    expect(cards.vintage?.footnote).toBe("Oldest segment nobody changed this year.");
+    expect(cards.vintage?.footnote).toBe("Oldest segment nobody changed this year. Days in UTC.");
     expect(cards["most-complex"]).toBeUndefined();
   });
 

@@ -185,9 +185,10 @@ describe("the history cards on the CJA year", () => {
 describe("the cards on the two grader files alone", () => {
   it("give the glow-up and no other card", () => {
     const model = modelOf(loadFixtures("grader"));
-    const { year, glowUp: card, ...others } = buildCards(model, YEAR);
+    const { year, zone, glowUp: card, ...others } = buildCards(model, YEAR);
     expect(year).toBe(YEAR);
-    expect(card).toEqual(glowUp(model, YEAR));
+    expect(zone).toBe("UTC");
+    expect(card).toEqual(glowUp(model, YEAR, "UTC"));
     expect(card).toEqual(plantedGlowUp());
     expect(others).toEqual({
       yearInNumbers: null,
@@ -383,4 +384,25 @@ describe("the cards for another year", () => {
       cja.january.dimensions + cja.january.metrics + cja.january.segments + cja.january.calculatedMetrics,
     );
   });
+});
+
+describe("the cards of each sample in America/Los_Angeles", () => {
+  for (const [name, folders, counts] of [
+    ["CJA", ["cja", "grader"], cja],
+    ["AA", ["aa"], aa],
+  ] as const) {
+    it(`give the busiest day, the favorite weekday and the busiest month planted for that zone, on the ${name} year`, () => {
+      const { zoned } = counts;
+      expect(zoned.zone).toBe("America/Los_Angeles");
+      const cards = buildCards(modelOf(loadFixtures(...folders)), YEAR, zoned.zone);
+      expect(cards.busiestDay).toMatchObject({
+        day: zoned.busiestDay.day,
+        weekday: zoned.busiestDay.weekday,
+        count: zoned.busiestDay.count,
+        favorite: zoned.favoriteWeekday,
+      });
+      expect(cards.busiestMonth?.busiest).toBe(zoned.busiestMonth.month - 1);
+      expect(cards.busiestMonth?.months[zoned.busiestMonth.month - 1]).toBe(zoned.busiestMonth.count);
+    });
+  }
 });

@@ -39,10 +39,6 @@ function comparable(first: Snapshot, last: Snapshot): boolean {
   return sameKind(first.segments, last.segments) && sameKind(first.calculatedMetrics, last.calculatedMetrics);
 }
 
-function monthOf(snapshot: Snapshot): number {
-  return Number(snapshot.takenAt.slice(5, 7)) - 1;
-}
-
 /**
  * What was created and edited in the year, as this card counts it. The archetype reads the same
  * numbers, so the two cards agree.
@@ -62,6 +58,8 @@ export function yearInNumbers(view: YearView): YearInNumbersCard | null {
 
   const first = view.inYear[0];
   const last = view.inYear.at(-1);
+  // Both are in the year, so two months are two months of one year.
+  const monthOf = (snapshot: Snapshot) => view.dateOf(snapshot.takenAt).month - 1;
   const twoMonths = first && last && monthOf(first) !== monthOf(last) && comparable(first, last);
   const change = twoMonths ? { count: size(last) - size(first), sinceMonth: monthOf(first) } : null;
 

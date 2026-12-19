@@ -7,7 +7,7 @@
  * or whether it is approved.
  */
 import { makeRandom, sum } from "./random.ts";
-import { buildYear, DECEMBER, type Item, itemsAt, modifiedAt, plantedDays, topOf, type YearSpec } from "./year.ts";
+import { buildYear, DECEMBER, type Item, itemsAt, modifiedAt, OTHER_ZONE, plantedDays, topOf, type YearSpec, zonedDays } from "./year.ts";
 
 const AA_YEAR = 2026;
 const AA_REPORT_SUITE = { id: "sdrwrappedsampleaa", name: "Sample AA report suite" };
@@ -276,6 +276,8 @@ export function aaYear(): { files: Array<[path: string, content: string]>; expec
      * The architect rule is for CJA only.
      */
     archetype: { label: "The collaborator", ownersWhoCreated: OWNERS.length },
+    /** The busiest day, the favorite weekday and the busiest month, cut in a zone west of UTC. */
+    zoned: zonedDays(items, AA_YEAR, OTHER_ZONE),
   };
   return { files, expected };
 }
