@@ -17,22 +17,28 @@ async function cardNames(page: Page): Promise<string[]> {
   return page.locator("#card-list article h3").allTextContents();
 }
 
-test("the sample data shows the eight cards, with the mockup's words", async ({ page }) => {
+test("the sample data shows the fourteen cards, with the mockup's words, and the archetype last", async ({ page }) => {
   await page.goto("./");
   await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
 
   await expect(page.getByRole("heading", { level: 2, name: "Your cards" })).toBeVisible();
-  await expect(page.locator("#cards-note")).toHaveText(`8 cards and a summary for ${cja.year}. Each is a 1080 by 1080 image.`);
+  await expect(page.locator("#cards-note")).toHaveText(`14 cards and a summary for ${cja.year}. Each is a 1080 by 1080 image.`);
   expect(await cardNames(page)).toEqual([
     "Summary",
     "Your year in numbers",
     "Busiest month",
+    "Busiest day",
     "Top builders",
     "Vintage award",
     "Most complex",
     "Your naming style",
+    "Favorite function",
+    "Top tags",
+    "Most shared",
+    "Approved",
     "The family grew",
     "Glow-up",
+    "Your archetype",
   ]);
 
   expect(await linesOf(page, "The family grew")).toEqual([
@@ -116,12 +122,133 @@ test("the sample data shows the eight cards, with the mockup's words", async ({ 
     `${cja.naming.versionEndings} names end in v2 or final`,
     "Room to grow: Librarians describe and tag 80%.",
   ]);
+
+  const [favorite, second, third] = cja.functions.top;
+  expect(favorite.name).toBe("Division");
+  expect(await linesOf(page, "Favorite function")).toEqual([
+    "Your favorite function is",
+    "Division",
+    `In ${favorite.components} calculated metrics and derived fields.`,
+    `Segment filter, ${second.components} components`,
+    `If, ${third.components} components`,
+    "Calculated metrics and derived fields, by the functions they use.",
+  ]);
+
+  expect(await linesOf(page, "Top tags")).toEqual([
+    "Top tags",
+    `${cja.tags.tagged} components have a tag.`,
+    ...cja.tags.top.map(
+      (tag: { name: string; components: number }, index: number) => `${index + 1}. ${tag.name}, ${tag.components} components`,
+    ),
+    "Dimensions, metrics, segments and calculated metrics, by tag.",
+  ]);
+
+  expect(await linesOf(page, "Most shared")).toEqual([
+    "Your most shared build",
+    "SEGMENT",
+    cja.shared.top.name,
+    `Shared with ${cja.shared.top.count} people or groups.`,
+    `${cja.shared.shared} segments and calculated metrics shared with others`,
+    "Segments and calculated metrics, by how many people or groups each is shared with.",
+  ]);
+
+  expect(await linesOf(page, "Approved")).toEqual([
+    `${cja.approved.approved} segments and calculated metrics approved`,
+    `${cja.approved.approved} of ${cja.approved.saying} approved`,
+    "Segments and calculated metrics, by approval, from cja_auto_sdr.",
+  ]);
+
+  expect(await linesOf(page, "Busiest day")).toEqual([
+    "Your busiest day was",
+    cja.busiestDay.name,
+    `A ${cja.busiestDay.weekday}, with ${cja.busiestDay.count} creates and edits.`,
+    "Your favorite weekday",
+    `${cja.favoriteWeekday.weekday}s: ${cja.favoriteWeekday.count} creates and edits`,
+    "Segments and calculated metrics, by created and modified dates. Days in UTC.",
+  ]);
+
+  const { functionsInUse, highestComplexityScore } = cja.archetype;
+  expect(await linesOf(page, "Your archetype")).toEqual([
+    "Your archetype is",
+    cja.archetype.label,
+    `${functionsInUse} different functions, and a build in the data view that scores ${highestComplexityScore} of 100. Your data view is built for hard questions.`,
+    `${functionsInUse} different functions in use`,
+    `${highestComplexityScore} highest complexity score in the data view, of 100`,
+    "Segments, calculated metrics and derived fields in the data view, built in any year, from cja_auto_sdr.",
+  ]);
+  // The busiest day has no switch, and neither has the archetype.
+  for (const name of ["Busiest day", "Your archetype"])
+    await expect(page.getByRole("article", { name, exact: true }).getByRole("button", { name: /^Hide/ })).toHaveCount(0);
+});
+
+test("the switch on the most shared card hides the name on its image and its words, and keeps the counts", async ({ page }) => {
+  await page.goto("./");
+  await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
+  const card = page.getByRole("article", { name: "Most shared", exact: true });
+  await expect(card).toHaveCount(1);
+  const image = async () => (await card.locator("svg text").allTextContents()).join(" ");
+  const first = cja.shared.top.name.split(" ")[0];
+  expect(await image()).toContain(first);
+
+  await card.getByRole("button", { name: "Hide name", pressed: false }).click();
+  const hidden = card.getByRole("button", { name: "Hide name", pressed: true });
+  await expect(hidden).toBeFocused();
+  await expect(hidden).toHaveAttribute("id", "hide-most-shared");
+  expect(await image()).not.toContain(first);
+  await expect(card.locator(".visually-hidden")).not.toContainText(cja.shared.top.name);
+  for (const text of ["SEGMENT", `Shared with ${cja.shared.top.count} people or groups.`, String(cja.shared.shared)])
+    expect(await image()).toContain(text);
+  expect(await linesOf(page, "Most shared")).toEqual([
+    "Your most shared build",
+    "SEGMENT",
+    `Shared with ${cja.shared.top.count} people or groups.`,
+    `${cja.shared.shared} segments and calculated metrics shared with others`,
+    "Segments and calculated metrics, by how many people or groups each is shared with.",
+  ]);
+  // The other cards keep their names.
+  expect(await linesOf(page, "Vintage award")).toContain(cja.oldest.name);
+
+  await hidden.click();
+  await expect(card.getByRole("button", { name: "Hide name", pressed: false })).toBeFocused();
+  expect(await image()).toContain(first);
+});
+
+test("the switch on the top tags card hides the tags on its image and its words, and keeps the counts and the focus", async ({ page }) => {
+  await page.goto("./");
+  await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
+  const card = page.getByRole("article", { name: "Top tags", exact: true });
+  await expect(card).toHaveCount(1);
+  const image = async () => (await card.locator("svg text").allTextContents()).join(" ");
+  const tags: Array<{ name: string; components: number }> = cja.tags.top;
+  for (const tag of tags) expect(await image()).toContain(tag.name);
+
+  await card.getByRole("button", { name: "Hide tags", pressed: false }).click();
+  const hidden = card.getByRole("button", { name: "Hide tags", pressed: true });
+  // The cards were drawn again, and the keyboard is still on the switch.
+  await expect(hidden).toBeFocused();
+  await expect(hidden).toHaveAttribute("id", "hide-top-tags");
+  const words = await image();
+  for (const tag of tags) {
+    expect(words).not.toContain(tag.name);
+    await expect(card.locator(".visually-hidden")).not.toContainText(tag.name);
+  }
+  for (const [index, tag] of tags.entries()) {
+    expect(words).toContain(`Tag ${index + 1}`);
+    expect(words).toContain(`${tag.components} components`);
+  }
+  expect(await linesOf(page, "Top tags")).toContain(`1. Tag 1, ${tags[0]?.components} components`);
+  // The other cards keep their names.
+  expect(await linesOf(page, "Vintage award")).toContain(cja.oldest.name);
+
+  await hidden.click();
+  await expect(card.getByRole("button", { name: "Hide tags", pressed: false })).toBeFocused();
+  expect(await image()).toContain(tags[0]?.name);
 });
 
 test("the cards show no ID and no owner name", async ({ page }) => {
   await page.goto("./");
   await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
-  await expect(page.locator("#card-list article")).toHaveCount(9);
+  await expect(page.locator("#card-list article")).toHaveCount(15);
   const body = page.locator("body");
   await expect(body).not.toContainText(cja.implementation.id);
   for (const builder of cja.builders) await expect(body).not.toContainText(builder.name);
@@ -129,22 +256,32 @@ test("the cards show no ID and no owner name", async ({ page }) => {
     await expect(body).not.toContainText(id);
 });
 
-test("an AA year shows six cards, with counts from segments and no owner number", async ({ page }) => {
+test("an AA year shows nine cards, with counts from segments, no owner number, and no favorite function, most shared or approved", async ({
+  page,
+}) => {
   await page.goto("./");
   await chooseFiles(
     page,
     Array.from({ length: 12 }, (_, month) => fixture("aa", `aa-snapshot-2026-${String(month + 1).padStart(2, "0")}.json`)),
   );
 
-  await expect(page.locator("#cards-note")).toHaveText(`6 cards and a summary for ${aa.year}. Each is a 1080 by 1080 image.`);
+  await expect(page.locator("#cards-note")).toHaveText(`9 cards and a summary for ${aa.year}. Each is a 1080 by 1080 image.`);
   expect(await cardNames(page)).toEqual([
     "Summary",
     "Your year in numbers",
     "Busiest month",
+    "Busiest day",
     "Top builders",
     "Vintage award",
     "Your naming style",
+    "Top tags",
     "The family grew",
+    "Your archetype",
+  ]);
+  for (const name of ["Favorite function", "Most shared", "Approved"]) await expect(page.getByRole("article", { name })).toHaveCount(0);
+  expect((await linesOf(page, "Top tags")).slice(1, 3)).toEqual([
+    `${aa.tags.tagged} components have a tag.`,
+    `1. ${aa.tags.top[0].name}, ${aa.tags.top[0].components} components`,
   ]);
   expect((await linesOf(page, "The family grew")).slice(1, 4)).toEqual([
     "Dimensions and metrics in the report suite, January to December.",
@@ -160,6 +297,14 @@ test("an AA year shows six cards, with counts from segments and no owner number"
   expect((await linesOf(page, "Top builders"))[1]).toBe(`1. Builder 1, ${aa.builders[0].created} created`);
   expect((await linesOf(page, "Vintage award"))[2]).toBe(aa.oldest.name);
   expect((await linesOf(page, "Your naming style"))[1]).toBe(aa.naming.label);
+  expect((await linesOf(page, "Busiest day")).slice(1, 3)).toEqual([
+    aa.busiestDay.name,
+    `A ${aa.busiestDay.weekday}, with ${aa.busiestDay.count} creates and edits.`,
+  ]);
+  expect((await linesOf(page, "Your archetype")).slice(1, 3)).toEqual([
+    aa.archetype.label,
+    `${aa.archetype.ownersWhoCreated} people created segments this year. Good work is a team effort.`,
+  ]);
 
   const body = page.locator("body");
   await expect(body).not.toContainText(aa.implementation.id);
@@ -169,7 +314,7 @@ test("an AA year shows six cards, with counts from segments and no owner number"
 test("one snapshot is enough for the cards, with no change since January", async ({ page }) => {
   await page.goto("./");
   await chooseFiles(page, [fixture("cja", "cja-sdr-2026-12.json")]);
-  await expect(page.locator("#card-list article")).toHaveCount(7);
+  await expect(page.locator("#card-list article")).toHaveCount(13);
   expect(await linesOf(page, "Your year in numbers")).toEqual([
     `${cja.built.created} segments and calculated metrics created`,
     `${cja.built.edited} edits to the ones you already had`,
@@ -217,19 +362,19 @@ test("there are no cards for one grade alone, for a mixed set, or after Start ov
   await expect(page.locator("article")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
-  await expect(page.locator("#card-list article")).toHaveCount(9);
+  await expect(page.locator("#card-list article")).toHaveCount(15);
 
   // Files of the person's own, from two implementations.
   await page.getByRole("button", { name: "Start over" }).click();
   await chooseFiles(page, [fixture("cja", "cja-sdr-2026-12.json")]);
-  await expect(page.locator("#card-list article")).toHaveCount(7);
+  await expect(page.locator("#card-list article")).toHaveCount(13);
   await chooseFiles(page, [fixture("aa", "aa-snapshot-2026-01.json")]);
   await expect(page.locator("#problem")).toBeVisible();
   await expect(page.locator("#cards")).toBeHidden();
   await expect(page.locator("article")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
-  await expect(page.locator("#card-list article")).toHaveCount(9);
+  await expect(page.locator("#card-list article")).toHaveCount(15);
   await page.getByRole("button", { name: "Start over" }).click();
   await expect(page.locator("article")).toHaveCount(0);
 });
@@ -244,16 +389,17 @@ test("a component name on a card is shown as text, never run as HTML", async ({ 
     [hostile.calculated_metrics?.metrics, "metric_name"],
   ] as const) {
     for (const component of list ?? []) {
-      if (component[key] !== cja.oldest.name && component[key] !== cja.mostComplex.name) continue;
+      if (![cja.oldest.name, cja.mostComplex.name, cja.shared.top.name].includes(component[key])) continue;
       component[key] = markup;
       renamed += 1;
     }
   }
-  expect(renamed).toBe(2);
+  expect(renamed).toBe(3);
   await chooseFiles(page, [{ name: "december.json", text: JSON.stringify(hostile) }]);
 
   expect((await linesOf(page, "Vintage award"))[2]).toBe(markup);
   expect((await linesOf(page, "Most complex"))[1]).toBe(markup);
+  expect((await linesOf(page, "Most shared"))[2]).toBe(markup);
   await expect(page.locator("#loaded").locator("img, script")).toHaveCount(0);
   await expect(page).toHaveTitle("sdr-wrapped");
 });
@@ -262,14 +408,14 @@ test("the cards fit a narrow screen with no sideways scroll", async ({ page }) =
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("./");
   await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
-  await expect(page.locator("#card-list article")).toHaveCount(9);
+  await expect(page.locator("#card-list article")).toHaveCount(15);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
 
 test("once there are cards, they come before the drop zone for the keyboard too, and the status is above them", async ({ page }) => {
   await page.goto("./");
   await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
-  await expect(page.locator("#card-list article")).toHaveCount(9);
+  await expect(page.locator("#card-list article")).toHaveCount(15);
   // The page order is the order that is seen, so Tab reaches the year before the drop zone's buttons.
   const before = await page.evaluate(() => {
     const year = document.querySelector("#year-select");

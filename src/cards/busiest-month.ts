@@ -2,7 +2,7 @@
  * Card 2, busiest month: the month with the most creates and edits of segments and calculated
  * metrics, with the count of every month for a 12-bar chart.
  */
-import type { DatedFamily, YearView } from "./year-view.ts";
+import { changeTimes, type DatedFamily, type YearView } from "./year-view.ts";
 
 export interface BusiestMonthCard {
   /** Creates and edits in each month, January first. */
@@ -13,6 +13,8 @@ export interface BusiestMonthCard {
   quietest: number;
   total: number;
   counted: DatedFamily[];
+  /** False when no family has created dates. Then a creation cannot be told from an edit. */
+  createdKnown: boolean;
 }
 
 function monthOf(time: string): number {
@@ -21,7 +23,7 @@ function monthOf(time: string): number {
 
 export function busiestMonth(view: YearView): BusiestMonthCard | null {
   const months = Array.from({ length: 12 }, () => 0);
-  const times = [...view.created.flatMap((item) => (item.created === null ? [] : [item.created])), ...view.edits.map((edit) => edit.time)];
+  const times = changeTimes(view);
   for (const time of times) {
     const month = monthOf(time);
     months[month] = (months[month] ?? 0) + 1;
@@ -37,5 +39,6 @@ export function busiestMonth(view: YearView): BusiestMonthCard | null {
     quietest: known.indexOf(Math.min(...known)),
     total,
     counted: view.counted,
+    createdKnown: view.withCreated.length > 0,
   };
 }

@@ -8,16 +8,23 @@
  */
 import type { NamingStyle } from "../cards/naming-rules.ts";
 import {
+  type ApprovedWords,
+  type ArchetypeWords,
+  type BusiestDayWords,
   type BusiestMonthWords,
   type CardWords,
   CREDIT,
   type FamilyGrewWords,
+  type FavoriteFunctionWords,
   type GlowUpWords,
   type MostComplexWords,
+  type MostSharedWords,
   type NamingStyleWords,
+  type RankedRow,
   type Row,
   type SummaryWords,
   type TopBuildersWords,
+  type TopTagsWords,
   type VintageWords,
   type YearInNumbersWords,
 } from "../cards/text.ts";
@@ -247,68 +254,190 @@ function busiestMonth(measure: Measure, words: BusiestMonthWords, context: Scene
   return card(measure, words.key, theme, context, words.footnote, [top, chart(measure, words)]);
 }
 
+function busiestDay(measure: Measure, words: BusiestDayWords, context: SceneContext): Scene {
+  const theme = INK;
+  const top = column(
+    [
+      text(measure, words.lead, { font: body(36), fill: theme.text, maxWidth: WIDTH }),
+      fit(measure, words.day, {
+        spacing: TIGHT,
+        font: heading(0),
+        sizes: [150, 120, 96],
+        fill: COLORS.lime,
+        maxWidth: WIDTH,
+        maxLines: 1,
+        lineHeight: 0.95,
+      }),
+      text(measure, words.detail, { font: body(34), fill: theme.text, maxWidth: WIDTH, maxLines: 3 }),
+    ],
+    20,
+  );
+  // The favorite weekday under a rule: a small lead, then the weekday beside its count.
+  const weekday = fit(measure, words.weekdays.big, {
+    spacing: TIGHT,
+    font: heading(0),
+    sizes: [96, 80, 64],
+    fill: theme.text,
+    maxWidth: WIDTH / 2,
+    maxLines: 1,
+    lineHeight: 1,
+  });
+  const count = text(measure, words.weekdays.label, {
+    font: body(32),
+    fill: theme.text,
+    maxWidth: WIDTH - weekday.width - 28,
+    maxLines: 3,
+  });
+  const favorite = column(
+    [
+      shape(WIDTH, 2, { fill: COLORS.ruleOnInk }),
+      text(measure, words.weekdayLead, { font: body(26, 600), fill: theme.sub, maxWidth: WIDTH, maxLines: 1, spacing: 0.06 }),
+      row([weekday, count], 28, "center"),
+    ],
+    18,
+  );
+  return card(measure, words.key, theme, context, words.footnote, [top, favorite]);
+}
+
 const DISC = 84;
 const DISC_GAP = 28;
 const TRACK = 20;
+const RANK_GAP = 28;
 
-function topBuilders(measure: Measure, words: TopBuildersWords, context: SceneContext): Scene {
-  const theme = LIME;
-  const width = WIDTH - DISC - DISC_GAP;
-  const rows = words.rows.map((line) => {
-    const rank = text(measure, line.rank, {
-      spacing: TIGHT,
-      font: heading(44),
-      fill: COLORS.lime,
-      maxWidth: DISC,
-      maxLines: 1,
-      lineHeight: 1,
-    });
-    const disc = layers(shape(DISC, DISC, { fill: COLORS.ink, radii: DISC / 2 }), within(rank, DISC, DISC, "center", "center"));
-    const count = text(measure, line.count, { font: body(32, 600), fill: theme.text, maxWidth: width / 2, maxLines: 1 });
-    const name = text(measure, line.builder, {
-      spacing: TIGHT,
-      font: heading(48),
-      fill: theme.text,
-      maxWidth: width - count.width - 24,
-      maxLines: 1,
-    });
-    const track = layers(
-      shape(width, TRACK, { fill: COLORS.trackOnLime, radii: TRACK / 2 }),
-      shape(Math.max(TRACK, width * line.share), TRACK, { fill: COLORS.ink, radii: TRACK / 2 }),
-    );
-    return row([disc, column([ends(name, count, width), track], 10)], DISC_GAP, "center");
-  });
-  const top = column(
+/** The colors of a ranked list on one ground. */
+interface RankColors {
+  text: string;
+  /** The empty track of a bar, and the part that is filled. */
+  track: string;
+  bar: string;
+  /** The disc that holds the rank, and the rank on it. */
+  disc: string;
+  rank: string;
+}
+
+const RANK_ON_LIME: RankColors = { text: COLORS.ink, track: COLORS.trackOnLime, bar: COLORS.ink, disc: COLORS.ink, rank: COLORS.lime };
+const RANK_ON_PAPER: RankColors = { text: COLORS.ink, track: COLORS.bar, bar: COLORS.ink, disc: COLORS.ink, rank: COLORS.lime };
+const RANK_ON_INK: RankColors = { text: COLORS.paper, track: COLORS.ruleOnInk, bar: COLORS.lime, disc: COLORS.lime, rank: COLORS.ink };
+
+/** A bar as long as its part of the width, on a track as long as the width. */
+function rankBar(width: number, part: number, colors: RankColors): Block {
+  return layers(
+    shape(width, TRACK, { fill: colors.track, radii: TRACK / 2 }),
+    shape(Math.max(TRACK, width * share(part)), TRACK, { fill: colors.bar, radii: TRACK / 2 }),
+  );
+}
+
+/**
+ * A ranked list: each row has its name and its count, and a bar for the count under them. With
+ * `discs`, the rank is on a disc before the row.
+ */
+function ranked(measure: Measure, rows: readonly RankedRow[], colors: RankColors, discs: boolean): Block {
+  const width = discs ? WIDTH - DISC - DISC_GAP : WIDTH;
+  return column(
+    rows.map((line) => {
+      const count = text(measure, line.count, { font: body(32, 600), fill: colors.text, maxWidth: width / 2, maxLines: 1 });
+      const name = text(measure, line.name, {
+        spacing: TIGHT,
+        font: heading(48),
+        fill: colors.text,
+        maxWidth: width - count.width - 24,
+        maxLines: 1,
+      });
+      const content = column([ends(name, count, width), rankBar(width, line.share, colors)], 10);
+      if (!discs) return content;
+      const rank = text(measure, line.rank, {
+        spacing: TIGHT,
+        font: heading(44),
+        fill: colors.rank,
+        maxWidth: DISC,
+        maxLines: 1,
+        lineHeight: 1,
+      });
+      const disc = layers(shape(DISC, DISC, { fill: colors.disc, radii: DISC / 2 }), within(rank, DISC, DISC, "center", "center"));
+      return row([disc, content], DISC_GAP, "center");
+    }),
+    RANK_GAP,
+  );
+}
+
+/** A big title, and a line under it. */
+function titled(measure: Measure, theme: Theme, title: string, lead: string): Block {
+  return column(
     [
-      text(measure, words.title, { spacing: TIGHT, font: heading(96), fill: theme.text, maxWidth: WIDTH, lineHeight: 1 }),
-      text(measure, words.lead, { font: body(34), fill: theme.sub, maxWidth: WIDTH, maxLines: 2 }),
+      text(measure, title, { spacing: TIGHT, font: heading(96), fill: theme.text, maxWidth: WIDTH, lineHeight: 1 }),
+      text(measure, lead, { font: body(34), fill: theme.sub, maxWidth: WIDTH, maxLines: 2 }),
     ],
     16,
   );
-  return card(measure, words.key, theme, context, words.footnote, [top, column(rows, 28)]);
 }
 
-function vintage(measure: Measure, words: VintageWords, context: SceneContext): Scene {
-  const theme = CORAL;
+function topBuilders(measure: Measure, words: TopBuildersWords, context: SceneContext): Scene {
+  const theme = LIME;
+  const rows = words.rows.map((line) => ({ ...line, name: line.builder }));
+  return card(measure, words.key, theme, context, words.footnote, [
+    titled(measure, theme, words.title, words.lead),
+    ranked(measure, rows, RANK_ON_LIME, true),
+  ]);
+}
+
+function favoriteFunction(measure: Measure, words: FavoriteFunctionWords, context: SceneContext): Scene {
+  const theme = INK;
+  const top = column(
+    [
+      text(measure, words.lead, { font: body(36), fill: theme.text, maxWidth: WIDTH }),
+      fit(measure, words.favorite, {
+        spacing: TIGHT,
+        font: heading(0),
+        sizes: [150, 120, 96, 72],
+        fill: COLORS.lime,
+        maxWidth: WIDTH,
+        maxLines: 2,
+        lineHeight: 0.95,
+      }),
+    ],
+    16,
+  );
+  // The first function's bar is full, and the bars of the next two are shares of it.
+  const first = column(
+    [text(measure, words.detail, { font: body(34), fill: theme.text, maxWidth: WIDTH, maxLines: 2 }), rankBar(WIDTH, 1, RANK_ON_INK)],
+    14,
+  );
+  const next = words.rows.length === 0 ? [] : [ranked(measure, words.rows, RANK_ON_INK, false)];
+  return card(measure, words.key, theme, context, words.footnote, [top, column([first, ...next], RANK_GAP)]);
+}
+
+function topTags(measure: Measure, words: TopTagsWords, context: SceneContext): Scene {
+  const theme = PAPER;
+  return card(measure, words.key, theme, context, words.footnote, [
+    titled(measure, theme, words.title, words.lead),
+    ranked(measure, words.rows, RANK_ON_PAPER, true),
+  ]);
+}
+
+/**
+ * A component's family and its name in a paper box with an ink border, as the vintage and most
+ * shared cards show it. With no name, the box holds the family alone.
+ */
+function awardBox(measure: Measure, kind: string, component: string | null, sizes: readonly number[], maxLines: number): Block {
   const border = 4;
   const padX = 48;
   const inner = WIDTH - 2 * (padX + border);
-  const kind = text(measure, words.kind, { font: body(26, 600), fill: COLORS.onPaper, maxWidth: inner, maxLines: 1, spacing: 0.06 });
+  const family = text(measure, kind, { font: body(26, 600), fill: COLORS.onPaper, maxWidth: inner, maxLines: 1, spacing: 0.06 });
   const name =
-    words.component === null
+    component === null
       ? []
       : [
-          fit(measure, words.component, {
+          fit(measure, component, {
             spacing: TIGHT,
             font: heading(0),
-            sizes: [72, 60, 48],
+            sizes,
             fill: COLORS.ink,
             maxWidth: inner,
-            maxLines: 3,
+            maxLines,
             lineHeight: 1.05,
           }),
         ];
-  const award = boxed(column([kind, ...name], 14), {
+  return boxed(column([family, ...name], 14), {
     width: WIDTH,
     padX,
     padY: 44,
@@ -317,6 +446,11 @@ function vintage(measure: Measure, words: VintageWords, context: SceneContext): 
     strokeWidth: border,
     radii: 28,
   });
+}
+
+function vintage(measure: Measure, words: VintageWords, context: SceneContext): Scene {
+  const theme = CORAL;
+  const award = awardBox(measure, words.kind, words.component, [72, 60, 48], 3);
   const top = column([text(measure, words.lead, { font: body(36, 600), fill: theme.text, maxWidth: WIDTH }), award], 16);
 
   const year = text(measure, words.year, {
@@ -335,6 +469,65 @@ function vintage(measure: Measure, words: VintageWords, context: SceneContext): 
     lineHeight: 1.25,
   });
   return card(measure, words.key, theme, context, words.footnote, [top, row([year, detail], 32)]);
+}
+
+function mostShared(measure: Measure, words: MostSharedWords, context: SceneContext): Scene {
+  const theme = CORAL;
+  const award = awardBox(measure, words.kind, words.component, [72, 60, 48], 2);
+  const top = column([text(measure, words.lead, { font: body(36, 600), fill: theme.text, maxWidth: WIDTH }), award], 16);
+  const detail = fit(measure, words.detail, {
+    spacing: TIGHT,
+    font: heading(0),
+    sizes: [72, 60, 48],
+    fill: theme.text,
+    maxWidth: WIDTH,
+    maxLines: 2,
+    lineHeight: 1,
+  });
+  const big = fit(measure, words.stat.big, {
+    spacing: TIGHT,
+    font: heading(0),
+    sizes: [120, 96, 72],
+    fill: theme.text,
+    maxWidth: WIDTH / 2,
+    maxLines: 1,
+    lineHeight: 0.95,
+  });
+  const label = text(measure, words.stat.label, { font: body(32), fill: theme.text, maxWidth: WIDTH - big.width - 28, maxLines: 3 });
+  const stat = column([shape(WIDTH, 4, { fill: COLORS.ink }), row([big, label], 28)], 20);
+  return card(measure, words.key, theme, context, words.footnote, [top, detail, stat]);
+}
+
+function approved(measure: Measure, words: ApprovedWords, context: SceneContext): Scene {
+  const theme = INK;
+  const top = column(
+    [
+      fit(measure, words.big, {
+        spacing: TIGHT,
+        font: heading(0),
+        sizes: NUMBER_SIZES[1] ?? [],
+        fill: COLORS.lime,
+        maxWidth: WIDTH,
+        maxLines: 1,
+        lineHeight: 0.95,
+      }),
+      text(measure, words.label, { font: body(48), fill: theme.text, maxWidth: WIDTH, maxLines: 3 }),
+    ],
+    24,
+  );
+  // The approved ones as a part of those whose file says yes or no, and a bar as long as that part.
+  const part = fit(measure, words.share.big, {
+    spacing: TIGHT,
+    font: heading(0),
+    sizes: [72, 60, 48],
+    fill: theme.text,
+    maxWidth: WIDTH,
+    maxLines: 1,
+    lineHeight: 1,
+  });
+  const label = text(measure, words.share.label, { font: body(32), fill: theme.sub, maxWidth: WIDTH, maxLines: 2 });
+  const bar = column([part, label, rankBar(WIDTH, words.part, RANK_ON_INK)], 14);
+  return card(measure, words.key, theme, context, words.footnote, [top, bar]);
 }
 
 function mostComplex(measure: Measure, words: MostComplexWords, context: SceneContext): Scene {
@@ -428,9 +621,15 @@ function namingStyle(measure: Measure, words: NamingStyleWords, context: SceneCo
     return boxed(label, { padX: 18, padY: 10, fill: ground, radii: 12 });
   });
 
+  const groups = [top, ...(examples.length === 0 ? [] : [flow(examples, WIDTH, 12, 12, 2)]), paperStats(measure, words.stats)];
+  return card(measure, words.key, theme, context, words.footnote, groups);
+}
+
+/** Numbers side by side on paper, each under an ink rule, with what it counts under it. */
+function paperStats(measure: Measure, rows: readonly Row[]): Block {
   const gap = 20;
-  const statWidth = (WIDTH - gap * Math.max(0, words.stats.length - 1)) / Math.max(1, words.stats.length);
-  const stats = words.stats.map((stat) =>
+  const statWidth = (WIDTH - gap * Math.max(0, rows.length - 1)) / Math.max(1, rows.length);
+  const stats = rows.map((stat) =>
     column(
       [
         shape(statWidth, 4, { fill: COLORS.ink }),
@@ -440,7 +639,7 @@ function namingStyle(measure: Measure, words: NamingStyleWords, context: SceneCo
               spacing: TIGHT,
               font: heading(0),
               sizes: [72, 60, 48],
-              fill: theme.text,
+              fill: PAPER.text,
               maxWidth: statWidth,
               maxLines: 1,
               lineHeight: 1,
@@ -453,8 +652,28 @@ function namingStyle(measure: Measure, words: NamingStyleWords, context: SceneCo
       14,
     ),
   );
-  const groups = [top, ...(examples.length === 0 ? [] : [flow(examples, WIDTH, 12, 12, 2)]), row(stats, gap, "start")];
-  return card(measure, words.key, theme, context, words.footnote, groups);
+  return row(stats, gap, "start");
+}
+
+function archetype(measure: Measure, words: ArchetypeWords, context: SceneContext): Scene {
+  const theme = PAPER;
+  const top = column(
+    [
+      text(measure, words.lead, { font: body(36), fill: theme.text, maxWidth: WIDTH }),
+      fit(measure, words.label, {
+        spacing: TIGHT,
+        font: heading(0),
+        sizes: [128, 104, 88],
+        fill: theme.text,
+        maxWidth: WIDTH,
+        maxLines: 2,
+        lineHeight: 0.95,
+      }),
+      text(measure, words.why, { font: body(32), fill: COLORS.softOnPaper, maxWidth: WIDTH, maxLines: 4 }),
+    ],
+    14,
+  );
+  return card(measure, words.key, theme, context, words.footnote, [top, paperStats(measure, words.stats)]);
 }
 
 interface TileColors {
@@ -688,6 +907,8 @@ export function cardScene(words: CardWords | SummaryWords, context: SceneContext
       return yearInNumbers(measure, words, context);
     case "busiest-month":
       return busiestMonth(measure, words, context);
+    case "busiest-day":
+      return busiestDay(measure, words, context);
     case "top-builders":
       return topBuilders(measure, words, context);
     case "vintage":
@@ -696,10 +917,20 @@ export function cardScene(words: CardWords | SummaryWords, context: SceneContext
       return mostComplex(measure, words, context);
     case "naming-style":
       return namingStyle(measure, words, context);
+    case "favorite-function":
+      return favoriteFunction(measure, words, context);
+    case "top-tags":
+      return topTags(measure, words, context);
+    case "most-shared":
+      return mostShared(measure, words, context);
+    case "approved":
+      return approved(measure, words, context);
     case "family-grew":
       return familyGrew(measure, words, context);
     case "glow-up":
       return glowUp(measure, words, context);
+    case "archetype":
+      return archetype(measure, words, context);
     case "summary":
     default:
       return summary(measure, words);

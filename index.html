@@ -77,7 +77,14 @@
             </div>
             <button type="button" id="download-all" class="button button-solid">Download all as PNG</button>
           </div>
+          <!-- Fixed links that carry the page's own address and nothing else. The browser goes to either site only when the person clicks. -->
+          <p id="post-links" class="post-links">
+            <a href="https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fbrian-a-au.github.io%2Fsdr-wrapped%2F" target="_blank" rel="noopener noreferrer">Post a link on LinkedIn</a>
+            <a href="https://x.com/intent/post?url=https%3A%2F%2Fbrian-a-au.github.io%2Fsdr-wrapped%2F" target="_blank" rel="noopener noreferrer">Post a link on X</a>
+            <span>Each opens the site with a link to this page, and nothing more. Add a card there yourself: attach its PNG, or paste it if you copied it.</span>
+          </p>
           <div id="card-list" class="card-list"></div>
+          <p id="card-status" class="visually-hidden" role="status"></p>
         </div>
         <div class="ledger">
           <div class="files-head">
@@ -120,7 +127,7 @@
           <ul>
             <li>Read in this browser tab. Nothing is uploaded.</li>
             <li>Gone when you reload the page.</li>
-            <li>Names off by default. No IDs on any card.</li>
+            <li>People's names off by default. No IDs on any card.</li>
           </ul>
         </aside>
       </div>

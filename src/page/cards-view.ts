@@ -1,10 +1,11 @@
 /**
  * Draws the cards: each as an image, with its words as text for people who cannot see it, and
- * a button to download it as a PNG file.
+ * buttons to download it as a PNG file, copy the image, copy its words as alt text, and share it.
  *
  * The person chooses the year, the name on the cards, whether builders are shown by name, and
- * whether a card shows the name of a component. Names are off until the person turns them on,
- * and the image on the page is the image that is downloaded. None of these choices is stored.
+ * whether a card shows the name of a component, or its tags. Names are off until the person
+ * turns them on, and the image on the page is the image that is downloaded. None of these
+ * choices is stored.
  */
 import { buildCards, type Cards } from "../cards/index.ts";
 import { type CardKey, CARDS_WITH_NAMES, cardWords, type CardWords, linesOf, summaryWords, type SummaryWords } from "../cards/text.ts";
@@ -14,13 +15,19 @@ import type { Scene } from "../render/scene.ts";
 import { cardScene } from "../render/scenes.ts";
 import { sceneToSvg } from "../render/svg.ts";
 import { zip } from "../render/zip.ts";
-import { cardsNote, imageName, yearsToTry } from "./describe.ts";
+import { canCopyImage, canCopyText, canSharePng, copyImage, copyText, isNoFailure, sharePng, showDone, stopCopied } from "./copy.ts";
+import { altText, cardsNote, imageName, yearsToTry } from "./describe.ts";
 
 interface Drawn {
   name: string;
   /** The name of its PNG file. It holds the year and the card, and nothing from the files. */
   file: string;
   scene: Scene;
+  /**
+   * Its PNG, once it was asked for. It is kept for this draw only: the next draw makes new images,
+   * so the bytes are always those of the image shown now. A PNG that failed is not kept.
+   */
+  png: Promise<Uint8Array<ArrayBuffer>> | null;
 }
 
 /** What the person chose for the cards on the page. */
@@ -45,6 +52,13 @@ let drawn: Drawn[] = [];
 /** What the cards are made from, or null when there is none. */
 let shown: { model: Model; sample: boolean; onError: () => void } | null = null;
 let choices: Choices = noChoices(0);
+/**
+ * How many times the cards were drawn. A copy or a share whose PNG is made after they were drawn
+ * again hands over nothing, since the image shown now may differ, e.g., with a name hidden. And
+ * one that ends after they were drawn again shows nothing: the button with the same id may show
+ * another image now.
+ */
+let draws = 0;
 
 function element(id: string): HTMLElement {
   const found = document.getElementById(id);
@@ -60,8 +74,8 @@ function make(tag: string, className: string, text: string): HTMLElement {
 }
 
 /** Hands a file to the browser to save. */
-function save(bytes: Uint8Array<ArrayBuffer>, type: string, name: string): void {
-  const url = URL.createObjectURL(new Blob([bytes], { type }));
+function save(file: Blob, name: string): void {
+  const url = URL.createObjectURL(file);
   const link = document.createElement("a");
   link.href = url;
   link.download = name;
@@ -73,8 +87,37 @@ function save(bytes: Uint8Array<ArrayBuffer>, type: string, name: string): void 
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
-async function savePng(image: Drawn): Promise<void> {
-  save(new Uint8Array(await sceneToPng(image.scene)), "image/png", image.file);
+/**
+ * The PNG of a card. The download, the archive, the copy and the share all take it from here, so
+ * each is the image that was shown. It is made once for each draw, on the first click that needs it.
+ */
+function pngBytes(image: Drawn): Promise<Uint8Array<ArrayBuffer>> {
+  if (image.png) return image.png;
+  const made = sceneToPng(image.scene).then((buffer) => new Uint8Array(buffer));
+  image.png = made;
+  // The next click tries again. The caller still gets the failure.
+  made.catch(() => {
+    if (image.png === made) image.png = null;
+  });
+  return made;
+}
+
+/** The PNG of a card as a file, for the download and the copy. */
+async function cardPng(image: Drawn): Promise<Blob> {
+  return new Blob([await pngBytes(image)], { type: "image/png" });
+}
+
+/** The PNG of a card for a copy. It fails when the cards were drawn again before it was made, so the clipboard gets nothing. */
+async function copiedPng(image: Drawn, isShown: () => boolean): Promise<Blob> {
+  const png = await cardPng(image);
+  if (!isShown()) throw new Error("The cards were drawn again.");
+  return png;
+}
+
+/** Saves a card's PNG. When the cards were drawn again before it was made, it saves nothing, since the image shown now may differ. */
+async function savePng(image: Drawn, isShown: () => boolean): Promise<void> {
+  const png = await cardPng(image);
+  if (isShown()) save(png, image.file);
 }
 
 /** Saves every image in one zip file. Returns how many there were. */
@@ -83,22 +126,24 @@ export async function saveAll(): Promise<number> {
   const images = drawn;
   const { year } = choices;
   const files = [];
-  for (const image of images) files.push({ name: image.file, data: await sceneToPng(image.scene) });
-  save(new Uint8Array(zip(files)), "application/zip", `sdr-wrapped-${year}.zip`);
+  for (const image of images) files.push({ name: image.file, data: await pngBytes(image) });
+  save(new Blob([new Uint8Array(zip(files))], { type: "application/zip" }), `sdr-wrapped-${year}.zip`);
   return files.length;
 }
 
-/** True when the card has a component's name that the person can hide. */
+/** True when the card has a component's name, or a tag, that the person can hide. */
 function hasName(cards: Cards, key: CardKey | "summary"): key is CardKey {
   if (key === "vintage") return cards.vintage?.name != null;
   if (key === "most-complex") return cards.mostComplex?.name != null;
+  if (key === "top-tags") return cards.topTags !== null;
+  if (key === "most-shared") return cards.mostShared?.name != null;
   return key === "family-grew" && (cards.familyGrew?.newest.length ?? 0) > 0;
 }
 
-/** A switch on a card that hides the name of its component. */
+/** A switch on a card that hides the name of its component, or its tags. */
 function hideButton(key: CardKey, describedBy: string): HTMLElement {
   const isHidden = choices.hideNames.has(key);
-  const button = make("button", "button button-small", "Hide name");
+  const button = make("button", "button button-small", key === "top-tags" ? "Hide tags" : "Hide name");
   button.id = `hide-${key}`;
   button.setAttribute("type", "button");
   button.setAttribute("aria-pressed", String(isHidden));
@@ -113,7 +158,59 @@ function hideButton(key: CardKey, describedBy: string): HTMLElement {
   return button;
 }
 
-function drawCard(words: CardWords | SummaryWords, image: Drawn, canHide: boolean, onError: () => void): HTMLElement {
+/** A small button on a card, with an id that stays the same when the cards are drawn again. */
+function cardButton(id: string, label: string, ariaLabel: string, onClick: (button: HTMLElement) => void): HTMLElement {
+  const button = make("button", "button button-small", label);
+  button.id = id;
+  button.setAttribute("type", "button");
+  button.setAttribute("aria-label", ariaLabel);
+  button.addEventListener("click", () => onClick(button));
+  return button;
+}
+
+/**
+ * A button that copies or shares, and then says how it went: `done` for a copy that worked, or
+ * `failed`. `run` is told whether the cards are still the ones drawn at the click. Nothing is said
+ * when the cards were drawn again meanwhile, nor for what `quiet` lets pass.
+ */
+function doButton(
+  id: string,
+  label: string,
+  ariaLabel: string,
+  run: (isShown: () => boolean) => Promise<void>,
+  said: { done?: string; failed: string; quiet?: (error: unknown) => boolean },
+): HTMLElement {
+  return cardButton(id, label, ariaLabel, (button) => {
+    const at = draws;
+    const isShown = () => draws === at;
+    let ran: Promise<void>;
+    // A browser can refuse at once, e.g., an image type it does not take. That is a failure too.
+    try {
+      ran = run(isShown);
+    } catch (error) {
+      ran = Promise.reject(error);
+    }
+    ran.then(
+      () => {
+        if (isShown() && said.done) showDone(button, label, said.done);
+      },
+      (error: unknown) => {
+        if (isShown() && !said.quiet?.(error)) showDone(button, label, said.failed);
+      },
+    );
+  });
+}
+
+const COPIED = { done: "Copied", failed: "Not copied" };
+
+/** What the browser can do with a card, asked once for each draw. */
+interface Can {
+  copyImage: boolean;
+  copyText: boolean;
+  share: boolean;
+}
+
+function drawCard(words: CardWords | SummaryWords, image: Drawn, canHide: boolean, can: Can, onError: () => void): HTMLElement {
   const card = document.createElement("article");
   // The summary leads, larger than the other cards.
   card.className = words.key === "summary" ? "card card-featured" : "card";
@@ -126,16 +223,30 @@ function drawCard(words: CardWords | SummaryWords, image: Drawn, canHide: boolea
   svg.setAttribute("class", "card-image");
   svg.setAttribute("aria-hidden", "true");
 
-  const button = make("button", "button button-small", "PNG");
-  button.id = `png-${words.key}`;
-  button.setAttribute("type", "button");
-  button.setAttribute("aria-label", `Download ${words.name} as PNG`);
-  button.addEventListener("click", () => {
-    savePng(image).catch(onError);
-  });
   const buttons = make("div", "card-buttons", "");
   if (canHide && words.key !== "summary") buttons.append(hideButton(words.key, title.id));
-  buttons.append(button);
+  // Safari allows a copy only inside the click, so the PNG is asked for there and not awaited.
+  if (can.copyImage)
+    buttons.append(
+      doButton(`copy-${words.key}`, "Copy", `Copy ${words.name} as an image`, (isShown) => copyImage(copiedPng(image, isShown)), COPIED),
+    );
+  // The alt text is made at the click from the words shown then, so a hidden name is hidden here too.
+  if (can.copyText)
+    buttons.append(doButton(`alt-${words.key}`, "Alt text", `Copy alt text for ${words.name}`, () => copyText(altText(words)), COPIED));
+  // A share that works says nothing here: the share sheet itself is the answer. Closing it is no failure.
+  if (can.share)
+    buttons.append(
+      doButton(`share-${words.key}`, "Share", `Share ${words.name}`, (isShown) => sharePng(image.file, pngBytes(image), isShown), {
+        failed: "Not shared",
+        quiet: isNoFailure,
+      }),
+    );
+  buttons.append(
+    cardButton(`png-${words.key}`, "PNG", `Download ${words.name} as PNG`, () => {
+      const at = draws;
+      savePng(image, () => draws === at).catch(onError);
+    }),
+  );
   const bar = make("div", "card-bar", "");
   bar.append(title, buttons);
 
@@ -147,6 +258,9 @@ function drawCard(words: CardWords | SummaryWords, image: Drawn, canHide: boolea
 
 /** Draws the cards again from what is loaded and what the person chose. */
 function render(): void {
+  // The buttons are drawn again, so a "Copied" on the old ones is over, and a copy that is still running says nothing.
+  stopCopied();
+  draws += 1;
   drawn = [];
   const articles: HTMLElement[] = [];
   let count = 0;
@@ -158,13 +272,14 @@ function render(): void {
     const context = { year, implementation: implementationName };
     const options = { showNames: choices.showNames, hideNames: choices.hideNames };
     const measure = canvasMeasure();
+    const can = { copyImage: canCopyImage(), copyText: canCopyText(), share: canSharePng() };
     const all = cardWords(cards, options);
     count = all.length;
     const summary = summaryWords(cards, { ...options, implementationName, sample });
     for (const [index, words] of [...all, ...(summary ? [summary] : [])].entries()) {
-      const image = { name: words.name, file: imageName(year, words.key, index), scene: cardScene(words, context, measure) };
+      const image = { name: words.name, file: imageName(year, words.key, index), scene: cardScene(words, context, measure), png: null };
       drawn.push(image);
-      const article = drawCard(words, image, CARDS_WITH_NAMES.some((key) => key === words.key) && hasName(cards, words.key), onError);
+      const article = drawCard(words, image, CARDS_WITH_NAMES.some((key) => key === words.key) && hasName(cards, words.key), can, onError);
       // The summary is drawn last, so its file comes last in the archive, but it is shown first.
       if (words.key === "summary") articles.unshift(article);
       else articles.push(article);
@@ -205,7 +320,7 @@ function yearsWithCards(model: Model): number[] {
  * `sample` is true for the page's own sample data, and the summary then says so.
  */
 export function showCards(model: Model | null, sample: boolean, onError: () => void): void {
-  // What the person chose stays while they add files of the same implementation. Another one starts with names off again.
+  // What the person chose stays while they add files of the same implementation. Another one starts with people's names off again.
   const same = shown !== null && model !== null && shown.model.implementation.id === model.implementation.id;
   shown = model ? { model, sample, onError } : null;
   if (!same) choices = noChoices(model?.year ?? 0);

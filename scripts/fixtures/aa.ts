@@ -3,10 +3,11 @@
  * Its numbers differ from the CJA year on purpose, so a card that mixes the two up is caught.
  *
  * AA files have no owner names, only numbers, and no complexity scores. Calculated metrics
- * carry no dates.
+ * carry no dates. Nothing in them says which functions a component uses, who it is shared with,
+ * or whether it is approved.
  */
 import { makeRandom, sum } from "./random.ts";
-import { buildYear, DECEMBER, type Item, itemsAt, modifiedAt, type YearSpec } from "./year.ts";
+import { buildYear, DECEMBER, type Item, itemsAt, modifiedAt, plantedDays, topOf, type YearSpec } from "./year.ts";
 
 const AA_YEAR = 2026;
 const AA_REPORT_SUITE = { id: "sdrwrappedsampleaa", name: "Sample AA report suite" };
@@ -18,6 +19,8 @@ const OLDEST = {
   modified: "2018-06-05T14:22:51Z",
 } as const;
 const NEWEST = ["Subscription plan", "Delivery method"];
+// The weekday is Friday. The busiest day, September 17, is a Thursday.
+const DAYS = { busiest: "2026-09-17", busiestCount: 5, weekday: 5, weekdayCount: 31 };
 const OWNERS: ReadonlyArray<readonly [number, number]> = [
   [900101, 14],
   [900102, 9],
@@ -63,7 +66,25 @@ const SPEC: YearSpec = {
     oldest: OLDEST,
     oldestOtherModified: "2018-09-01T00:00:00Z",
   },
-  naming: { described: 264, tagged: 149, versionEndings: 3, styles: { spaces: 213, snake: 107, pascal: 64, kebab: 42 } },
+  naming: {
+    described: 264,
+    tagged: 149,
+    versionEndings: 3,
+    styles: { spaces: 213, snake: 107, pascal: 64, kebab: 42 },
+    tags: [
+      ["core", 46],
+      ["finance", 31],
+      ["exec", 22],
+      ["web", 17],
+      ["marketing", 14],
+      ["kpi", 12],
+      ["product", 10],
+      ["app", 8],
+      ["qa", 6],
+      ["legacy", 5],
+    ],
+  },
+  days: DAYS,
 };
 
 const MONTH_NAMES = [
@@ -240,6 +261,21 @@ export function aaYear(): { files: Array<[path: string, content: string]>; expec
       separatorsInUse: 3,
       label: "Chaotic Neutral",
     },
+    /** AA files do not say which functions a component uses. */
+    functions: null,
+    /** The tags in the December snapshot, over dimensions, metrics, segments and calculated metrics. */
+    tags: { tagged: naming.tagged, top: topOf(naming.tags) },
+    /** AA files do not say who a component is shared with, or whether it is approved. */
+    shared: null,
+    approved: null,
+    /** Segments only. AA calculated metrics carry no dates. */
+    ...plantedDays(DAYS, ["segment"], MONTH_NAMES),
+    /**
+     * The first rule of the archetype table that the year meets: 5 or more owners created
+     * something. The AA year has 5 builders, as planted before, so it meets the rule exactly.
+     * The architect rule is for CJA only.
+     */
+    archetype: { label: "The collaborator", ownersWhoCreated: OWNERS.length },
   };
   return { files, expected };
 }

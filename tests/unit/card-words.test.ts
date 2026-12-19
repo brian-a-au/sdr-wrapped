@@ -86,6 +86,102 @@ describe("the parts of each card on the CJA year", () => {
   });
 });
 
+describe("the parts of the most shared and approved cards on the CJA year", () => {
+  it("most shared: the component's name and family, how many it is shared with, and a row of how many are shared", () => {
+    expect(word(cjaCards, "most-shared")).toEqual({
+      key: "most-shared",
+      name: "Most shared",
+      lead: "Your most shared build",
+      kind: "SEGMENT",
+      component: cja.shared.top.name,
+      detail: `Shared with ${cja.shared.top.count} people or groups.`,
+      stat: { big: String(cja.shared.shared), label: "segments and calculated metrics shared with others" },
+      footnote: "Segments and calculated metrics, by how many people or groups each is shared with.",
+    });
+  });
+
+  it("approved: the count is the big number, then the share with a bar", () => {
+    const { approved, saying } = cja.approved;
+    expect(word(cjaCards, "approved")).toEqual({
+      key: "approved",
+      name: "Approved",
+      big: String(approved),
+      label: "segments and calculated metrics approved",
+      share: { big: `${approved} of ${saying}`, label: "approved" },
+      part: approved / saying,
+      footnote: "Segments and calculated metrics, by approval, from cja_auto_sdr.",
+    });
+  });
+});
+
+describe("the parts of the busiest day and archetype cards", () => {
+  it("busiest day: the day is the big line, then its weekday and count, then the favorite weekday as a row", () => {
+    expect(word(cjaCards, "busiest-day")).toEqual({
+      key: "busiest-day",
+      name: "Busiest day",
+      lead: "Your busiest day was",
+      day: cja.busiestDay.name,
+      detail: `A ${cja.busiestDay.weekday}, with ${cja.busiestDay.count} creates and edits.`,
+      weekdayLead: "Your favorite weekday",
+      weekdays: { big: `${cja.favoriteWeekday.weekday}s`, label: `${cja.favoriteWeekday.count} creates and edits` },
+      footnote: "Segments and calculated metrics, by created and modified dates. Days in UTC.",
+    });
+  });
+
+  it("archetype: the label is the big line, then why, then two rows of numbers", () => {
+    const { functionsInUse, highestComplexityScore } = cja.archetype;
+    expect(word(cjaCards, "archetype")).toMatchObject({
+      lead: "Your archetype is",
+      label: "The architect",
+      stats: [
+        { big: String(functionsInUse), label: "different functions in use" },
+        { big: String(highestComplexityScore), label: "highest complexity score in the data view, of 100" },
+      ],
+    });
+    expect(word(aaCards, "archetype")).toMatchObject({
+      label: "The collaborator",
+      stats: [
+        { big: String(aa.archetype.ownersWhoCreated), label: "people who created segments" },
+        { big: String(aa.segments.created), label: "segments created" },
+      ],
+    });
+  });
+});
+
+describe("the parts of the ranked cards on the CJA year", () => {
+  it("favorite function: the first function is the big line, and the next two are rows with a share of its count", () => {
+    const [first, second, third] = cja.functions.top;
+    expect(word(cjaCards, "favorite-function")).toEqual({
+      key: "favorite-function",
+      name: "Favorite function",
+      lead: "Your favorite function is",
+      favorite: "Division",
+      detail: `In ${first.components} calculated metrics and derived fields.`,
+      rows: [
+        { rank: "2", name: "Segment filter", count: `${second.components} components`, share: second.components / first.components },
+        { rank: "3", name: "If", count: `${third.components} components`, share: third.components / first.components },
+      ],
+      footnote: "Calculated metrics and derived fields, by the functions they use.",
+    });
+  });
+
+  it("top tags: three rows, each bar a share of the first tag's count", () => {
+    const [first, second, third] = cja.tags.top;
+    expect(word(cjaCards, "top-tags")).toEqual({
+      key: "top-tags",
+      name: "Top tags",
+      title: "Top tags",
+      lead: `${cja.tags.tagged} components have a tag.`,
+      rows: [
+        { rank: "1", name: first.name, count: `${first.components} components`, share: 1 },
+        { rank: "2", name: second.name, count: `${second.components} components`, share: second.components / first.components },
+        { rank: "3", name: third.name, count: `${third.components} components`, share: third.components / first.components },
+      ],
+      footnote: "Dimensions, metrics, segments and calculated metrics, by tag.",
+    });
+  });
+});
+
 function familyWords(card: FamilyGrewCard) {
   return word({ ...cjaCards, familyGrew: card }, "family-grew");
 }
@@ -274,11 +370,16 @@ describe("names on the cards", () => {
   });
 
   it("can be hidden on each card that shows the name of a component", () => {
-    expect(CARDS_WITH_NAMES).toEqual(["vintage", "most-complex", "family-grew"]);
-    const shownNames = [cja.oldest.name, cja.mostComplex.name, ...cja.fields.newest];
+    expect(CARDS_WITH_NAMES).toEqual(["vintage", "most-complex", "top-tags", "most-shared", "family-grew"]);
+    const shownNames = [cja.oldest.name, cja.mostComplex.name, cja.shared.top.name, ...cja.fields.newest];
     for (const name of shownNames) expect(all({})).toContain(name);
     expect(word(cjaCards, "vintage", { hideNames: new Set<CardKey>(["vintage"]) }).component).toBeNull();
     expect(word(cjaCards, "most-complex", { hideNames: new Set<CardKey>(["most-complex"]) }).component).toBeNull();
+    expect(word(cjaCards, "most-shared", { hideNames: new Set<CardKey>(["most-shared"]) })).toMatchObject({
+      component: null,
+      kind: "SEGMENT",
+      detail: `Shared with ${cja.shared.top.count} people or groups.`,
+    });
     expect(word(cjaCards, "family-grew", { hideNames: new Set<CardKey>(["family-grew"]) }).added.label).toBe("added during the year");
     // One switch hides one card's name and no other.
     const one = all({ hideNames: new Set<CardKey>(["vintage"]) });
@@ -289,6 +390,19 @@ describe("names on the cards", () => {
       all({ hideNames: new Set(CARDS_WITH_NAMES) }) +
       JSON.stringify(summaryWords(cjaCards, { implementationName: "Ours", sample: true, hideNames: new Set(CARDS_WITH_NAMES) }));
     for (const name of shownNames) expect(none).not.toContain(name);
+  });
+
+  it("can hide the tags on the top tags card, and keep the counts", () => {
+    const tags: string[] = cja.tags.top.map((tag: { name: string }) => tag.name);
+    expect(word(cjaCards, "top-tags").rows.map((row) => row.name)).toEqual(tags);
+    const hidden = word(cjaCards, "top-tags", { hideNames: new Set<CardKey>(["top-tags"]) });
+    expect(hidden.rows.map((row) => [row.name, row.count])).toEqual(
+      cja.tags.top.map((tag: { components: number }, index: number) => [`Tag ${index + 1}`, `${tag.components} components`]),
+    );
+    expect(hidden.footnote).toBe("Dimensions, metrics, segments and calculated metrics, by tag. Tags hidden.");
+    for (const tag of tags) expect(JSON.stringify(hidden)).not.toContain(`"${tag}"`);
+    // The switch of another card leaves the tags shown.
+    expect(word(cjaCards, "top-tags", { hideNames: new Set<CardKey>(["vintage"]) }).rows[0]?.name).toBe(tags[0]);
   });
 });
 
@@ -369,12 +483,18 @@ describe("the words of the summary", () => {
       year: YEAR,
       yearInNumbers: null,
       busiestMonth: null,
+      busiestDay: null,
       topBuilders: null,
       vintage: null,
       mostComplex: null,
       namingStyle: null,
+      favoriteFunction: null,
+      topTags: null,
+      mostShared: null,
+      approved: null,
       familyGrew: null,
       glowUp: null,
+      archetype: null,
     };
     expect(summaryWords(none, { implementationName: "Ours", sample: false })).toBeNull();
   });
@@ -384,6 +504,7 @@ describe("the words of the summary", () => {
       year: YEAR,
       yearInNumbers: { created: 1, edited: 0, change: null, snapshots: 1, counted: ["segment", "calculatedMetric"] },
       busiestMonth: null,
+      busiestDay: null,
       topBuilders: null,
       vintage: {
         family: "segment",
@@ -395,8 +516,13 @@ describe("the words of the summary", () => {
       },
       mostComplex: null,
       namingStyle: null,
+      favoriteFunction: null,
+      topTags: null,
+      mostShared: null,
+      approved: null,
       familyGrew: null,
       glowUp: null,
+      archetype: null,
     };
     const words = summaryWords(one, { implementationName: "Ours", sample: false });
     expect(words?.footnote).toBe("From 1 snapshot.");

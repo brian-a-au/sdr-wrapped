@@ -22,7 +22,7 @@ test("shows the heading, the drop zone, the privacy notes and the footer", async
   await expect(privacy.getByRole("listitem")).toHaveText([
     "Read in this browser tab. Nothing is uploaded.",
     "Gone when you reload the page.",
-    "Names off by default. No IDs on any card.",
+    "People's names off by default. No IDs on any card.",
   ]);
 
   await expect(page.locator("#how")).toHaveText(

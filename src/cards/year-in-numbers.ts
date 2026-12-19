@@ -43,14 +43,22 @@ function monthOf(snapshot: Snapshot): number {
   return Number(snapshot.takenAt.slice(5, 7)) - 1;
 }
 
-export function yearInNumbers(view: YearView): YearInNumbersCard | null {
-  if (view.counted.length === 0) return null;
+/**
+ * What was created and edited in the year, as this card counts it. The archetype reads the same
+ * numbers, so the two cards agree.
+ */
+export function createdAndEdited(view: YearView): Pick<YearInNumbersCard, "created" | "edited" | "counted"> {
   // Created and edited are counted for the families with created dates. Without any, every change is counted once.
   const known = view.withCreated;
   const created = known.length === 0 ? null : view.created.filter((item) => known.includes(item.family)).length;
   const edited =
     created === null ? view.edits.length : view.edits.filter((edit) => edit.existedBefore && known.includes(edit.item.family)).length;
-  const counted = known.length === 0 ? view.counted : known;
+  return { created, edited, counted: known.length === 0 ? view.counted : known };
+}
+
+export function yearInNumbers(view: YearView): YearInNumbersCard | null {
+  if (view.counted.length === 0) return null;
+  const { created, edited, counted } = createdAndEdited(view);
 
   const first = view.inYear[0];
   const last = view.inYear.at(-1);

@@ -1,8 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { cardsNote, chipsFor, imageName, fileRows, formatDay, summaryLine, yearsToTry } from "../../src/page/describe.ts";
+import { altText, cardsNote, chipsFor, imageName, fileRows, formatDay, summaryLine, yearsToTry } from "../../src/page/describe.ts";
+import { buildCards, type Cards } from "../../src/cards/index.ts";
+import {
+  type BusiestMonthWords,
+  CARDS_WITH_NAMES,
+  cardWords,
+  type CardWords,
+  linesOf,
+  type MostComplexWords,
+  summaryWords,
+  type SummaryWords,
+  type TextOptions,
+  type TopTagsWords,
+  type VintageWords,
+} from "../../src/cards/text.ts";
 import { buildModel } from "../../src/read/build-model.ts";
 import type { Loaded, Model } from "../../src/read/model.ts";
 import { readFile } from "../../src/read/read-file.ts";
+import { loadFixtures, modelOf } from "./helpers/fixtures.ts";
 import { aaSnapshot, cjaOutput, graderOutput, text } from "./helpers/samples.ts";
 
 type Json = Record<string, unknown>;
@@ -196,10 +211,164 @@ describe("cardsNote", () => {
   });
 });
 
+/** A line as the alt text says it: the kind and a tile's label in their own letter case, and "/ 100" as "of 100". */
+function said(words: CardWords | SummaryWords, line: string): { text: string; caseless: boolean } {
+  if ("kind" in words && line === words.kind) return { text: line, caseless: true };
+  if (words.key === "most-complex" && line === `${words.score} ${words.outOf}`)
+    return { text: line.replace("/ 100", "of 100"), caseless: false };
+  if (words.key === "summary" && words.tiles.some((tile) => line.startsWith(`${tile.label}: `))) return { text: line, caseless: true };
+  return { text: line, caseless: false };
+}
+
 describe("imageName", () => {
   it("names a file by the year and the card, with the cards in order", () => {
     expect(imageName(2026, "year-in-numbers", 0)).toBe("sdr-wrapped-2026-1-year-in-numbers.png");
     expect(imageName(2026, "naming-style", 4)).toBe("sdr-wrapped-2026-5-naming-style.png");
     expect(imageName(2025, "summary", 5)).toBe("sdr-wrapped-2025-summary.png");
+  });
+
+  it("names the files of the cards with a tag or a name to hide by the year and the card alone", () => {
+    expect(imageName(2026, "top-tags", 8)).toBe("sdr-wrapped-2026-9-top-tags.png");
+    expect(imageName(2026, "most-shared", 9)).toBe("sdr-wrapped-2026-10-most-shared.png");
+  });
+});
+
+describe("altText", () => {
+  const common = { name: "Card", footnote: "Counted from the files." };
+  const vintage = (component: string | null): VintageWords => ({
+    ...common,
+    key: "vintage",
+    lead: "The vintage award goes to",
+    kind: "SEGMENT",
+    component,
+    year: "2019",
+    detail: "Last changed March 14, 2019. Seven years without a single edit.",
+  });
+  const mostComplex = (component: string): MostComplexWords => ({
+    ...common,
+    key: "most-complex",
+    lead: "Your most complex build this year",
+    component,
+    kind: "CALCULATED METRIC",
+    score: "94",
+    outOf: "/ 100 complexity",
+    share: 0.94,
+    chips: ["If", "Division"],
+  });
+  const summary = (title: string): SummaryWords => ({
+    ...common,
+    key: "summary",
+    eyebrow: "SDR WRAPPED",
+    title,
+    year: "2026",
+    tiles: [
+      { label: "CREATED", big: "148", small: "segments and calc metrics" },
+      { label: "GLOW-UP", big: "C+ to B+", small: "68% to 84%" },
+    ],
+    credit: "Made with sdr-wrapped",
+  });
+
+  it("reads the page's own words as sentences: a lead runs on, a kind and a tile label in sentence case", () => {
+    expect(altText(vintage("Visits from the old mobile app"))).toBe(
+      "The vintage award goes to a segment. Visits from the old mobile app. 2019. Last changed March 14, 2019. Seven years without a single edit.",
+    );
+    expect(altText(vintage(null))).toBe(
+      "The vintage award goes to a segment. 2019. Last changed March 14, 2019. Seven years without a single edit.",
+    );
+    expect(altText(mostComplex("Checkout funnel"))).toBe(
+      "Your most complex build this year. Checkout funnel. Calculated metric. 94 of 100 complexity. If. Division.",
+    );
+    expect(altText(summary("Sample CJA data view"))).toBe(
+      "Sample CJA data view, 2026. Created: 148, segments and calc metrics. Glow-up: C+ to B+, 68% to 84%.",
+    );
+    const month: BusiestMonthWords = {
+      ...common,
+      key: "busiest-month",
+      lead: "Your busiest month was",
+      month: "October",
+      detail: "71 creates and edits.",
+      chartLabel: "Creates and edits by month.",
+      bars: [{ letter: "J", short: "Jan", value: 30, top: true }],
+    };
+    expect(altText(month)).toBe("Your busiest month was October. 71 creates and edits. Creates and edits by month. Jan 30.");
+  });
+
+  it("passes every name from the files through as it is", () => {
+    for (const name of ["PROD: Checkout", "Mobile / Web visits", "SEGMENT", "Visits to"]) {
+      expect(altText(vintage(name))).toBe(
+        `The vintage award goes to a segment. ${name}. 2019. Last changed March 14, 2019. Seven years without a single edit.`,
+      );
+      expect(altText(mostComplex(name))).toContain(`this year. ${name}. Calculated metric.`);
+    }
+    expect(altText(summary("ACME: WEB"))).toMatch(/^ACME: WEB, 2026\. Created: 148/);
+    expect(altText(summary("Builds / Reports"))).toMatch(/^Builds \/ Reports, 2026\. /);
+    const tags: TopTagsWords = {
+      ...common,
+      key: "top-tags",
+      title: "Top tags",
+      lead: "218 components have a tag.",
+      rows: [{ rank: "1", name: "PII / Email", count: "12 components", share: 1 }],
+    };
+    expect(altText(tags)).toBe("Top tags. 218 components have a tag. 1. PII / Email, 12 components.");
+  });
+
+  it("leaves out empty lines, and a lead that runs on into one still ends with a period", () => {
+    const month: BusiestMonthWords = {
+      ...common,
+      key: "busiest-month",
+      lead: "Your busiest month was",
+      month: "",
+      detail: "  ",
+      chartLabel: "",
+      bars: [],
+    };
+    expect(altText(month)).toBe("Your busiest month was.");
+    const tags: TopTagsWords = { ...common, key: "top-tags", title: "Top tags", lead: "", rows: [] };
+    expect(altText(tags)).toBe("Top tags.");
+  });
+
+  describe("says every line of the card, in order", () => {
+    const year = 2026;
+    const cjaCards = buildCards(modelOf(loadFixtures("cja", "grader")), year);
+    const aaCards = buildCards(modelOf(loadFixtures("aa")), year);
+    // The CJA year with names the page could misread: a colon prefix in capitals, a slash, and a name that ends in "to".
+    const odd: Cards = structuredClone(cjaCards);
+    if (odd.vintage) odd.vintage.name = "PROD: Checkout";
+    if (odd.mostComplex) odd.mostComplex.name = "Mobile / Web visits";
+    if (odd.mostShared) odd.mostShared.name = "Visits to";
+    if (odd.familyGrew) odd.familyGrew.newest = ["ACME: WEB", "Builds / Reports", "Return to"];
+    if (odd.topTags)
+      odd.topTags.tags = odd.topTags.tags.map((tag, index) => ({ ...tag, name: ["PII: EMAIL", "A / B", "Opt in to"][index] ?? tag.name }));
+    const optionSets: Array<[string, TextOptions]> = [
+      ["as shown", {}],
+      ["with names and tags hidden", { hideNames: new Set(CARDS_WITH_NAMES) }],
+      ["with names on", { showNames: true }],
+    ];
+
+    for (const [name, cards] of [
+      ["the CJA sample", cjaCards],
+      ["the AA sample", aaCards],
+      ["names the page could misread", odd],
+    ] as const) {
+      for (const [how, options] of optionSets) {
+        it(`on ${name}, ${how}`, () => {
+          const all = [...cardWords(cards, options)];
+          const theSummary = summaryWords(cards, { ...options, implementationName: "ACME: WEB / Reports to", sample: false });
+          const every = theSummary ? [...all, theSummary] : all;
+          expect(every.length).toBeGreaterThan(5);
+          for (const words of every) {
+            const alt = altText(words);
+            let from = 0;
+            for (const line of linesOf(words)) {
+              if (line.trim() === "") continue;
+              const { text: expected, caseless } = said(words, line);
+              const at = caseless ? alt.toLowerCase().indexOf(expected.toLowerCase(), from) : alt.indexOf(expected, from);
+              expect(at, `"${line}" in the alt text of ${words.key}: ${alt}`).toBeGreaterThanOrEqual(from);
+              from = at + expected.length;
+            }
+          }
+        });
+      }
+    }
   });
 });

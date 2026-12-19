@@ -57,6 +57,7 @@ describe("the cards on the CJA year", () => {
       quietest: cja.built.quietestMonth.month - 1,
       total: cja.built.created + cja.built.edited,
       counted: ["segment", "calculatedMetric"],
+      createdKnown: true,
     });
     expect(cards.busiestMonth?.months[cards.busiestMonth.busiest]).toBe(cja.built.busiestMonth.count);
   });
@@ -103,6 +104,55 @@ describe("the cards on the CJA year", () => {
     // The most used style comes first.
     expect(cards.namingStyle?.styles[0]).toBe("spaces");
   });
+
+  it("favorite function, over the families that list a function", () => {
+    expect(cards.favoriteFunction).toEqual({ functions: cja.functions.top, counted: cja.functions.families });
+    // Segments list no function in these files, so they are not counted.
+    expect(cards.favoriteFunction?.counted).not.toContain("segment");
+  });
+
+  it("top tags", () => {
+    expect(cards.topTags).toEqual({
+      tags: cja.tags.top,
+      tagged: cja.tags.tagged,
+      counted: ["dimension", "metric", "segment", "calculatedMetric"],
+    });
+  });
+
+  it("most shared", () => {
+    expect(cards.mostShared).toEqual({
+      family: cja.shared.top.kind,
+      name: cja.shared.top.name,
+      sharedTo: cja.shared.top.count,
+      shared: cja.shared.shared,
+      counted: cja.shared.families,
+    });
+  });
+
+  it("approved", () => {
+    expect(cards.approved).toEqual({ approved: cja.approved.approved, saying: cja.approved.saying, counted: cja.approved.families });
+  });
+
+  it("busiest day, and the favorite weekday", () => {
+    expect(cards.busiestDay).toEqual({
+      day: cja.busiestDay.date,
+      weekday: cja.busiestDay.weekday,
+      count: cja.busiestDay.count,
+      favorite: cja.favoriteWeekday,
+      counted: cja.busiestDay.families,
+      createdKnown: true,
+    });
+  });
+
+  it("archetype: the architect, from the highest score in the snapshot, not the most complex card's", () => {
+    expect(cards.archetype).toMatchObject({
+      label: cja.archetype.label,
+      functionsInUse: cja.archetype.functionsInUse,
+      highestScore: cja.archetype.highestComplexityScore,
+    });
+    expect(cards.archetype).toHaveProperty("counted", expect.arrayContaining(cja.functions.families));
+    expect(cja.archetype.highestComplexityScore).not.toBe(cja.mostComplex.score);
+  });
 });
 
 describe("the history cards on the CJA year", () => {
@@ -146,7 +196,13 @@ describe("the cards on the two grader files alone", () => {
       vintage: null,
       mostComplex: null,
       namingStyle: null,
+      favoriteFunction: null,
+      topTags: null,
+      busiestDay: null,
+      mostShared: null,
+      approved: null,
       familyGrew: null,
+      archetype: null,
     });
   });
 
@@ -247,6 +303,26 @@ describe("the cards on the AA year", () => {
     expect(cards.topBuilders).toEqual({ builders: topThree(aa.builders), ownersAreNames: false, counted: ["segment"] });
   });
 
+  it("busiest day, and the favorite weekday, from segments", () => {
+    expect(cards.busiestDay).toEqual({
+      day: aa.busiestDay.date,
+      weekday: aa.busiestDay.weekday,
+      count: aa.busiestDay.count,
+      favorite: aa.favoriteWeekday,
+      counted: aa.busiestDay.families,
+      createdKnown: true,
+    });
+  });
+
+  it("archetype: the collaborator, from the owners who created something, never named", () => {
+    expect(cards.archetype).toEqual({
+      label: aa.archetype.label,
+      owners: aa.archetype.ownersWhoCreated,
+      created: aa.segments.created,
+      counted: ["segment"],
+    });
+  });
+
   it("vintage award", () => {
     expect(cards.vintage).toMatchObject({
       family: aa.oldest.kind,
@@ -268,6 +344,25 @@ describe("the cards on the AA year", () => {
       versionEndings: aa.naming.versionEndings,
       separators: aa.naming.separatorsInUse,
       label: aa.naming.label,
+    });
+  });
+
+  it("has no favorite function, since AA files list no functions", () => {
+    expect(aa.functions).toBeNull();
+    expect(cards.favoriteFunction).toBeNull();
+  });
+
+  it("has no most shared and no approved, since AA files say neither", () => {
+    expect(aa).toMatchObject({ shared: null, approved: null });
+    expect(cards.mostShared).toBeNull();
+    expect(cards.approved).toBeNull();
+  });
+
+  it("top tags", () => {
+    expect(cards.topTags).toEqual({
+      tags: aa.tags.top,
+      tagged: aa.tags.tagged,
+      counted: ["dimension", "metric", "segment", "calculatedMetric"],
     });
   });
 });

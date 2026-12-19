@@ -20,7 +20,7 @@ export interface MostComplexCard {
 }
 
 /** cja_auto_sdr scores from 0 to 100. A number outside that is not a score the card can show as "of 100". */
-function isScore(value: number | null): value is number {
+export function isScore(value: number | null): value is number {
   return value !== null && value >= 0 && value <= MAX_SCORE;
 }
 

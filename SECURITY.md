@@ -1,6 +1,6 @@
 # Security
 
-sdr-wrapped is a static page. It reads files in your browser tab, sends nothing anywhere, and has no server.
+sdr-wrapped is a static page. It reads files in your browser tab, sends nothing anywhere, and has no server. Besides a link to this repository on GitHub, it has two links to other sites, to post a link to the page on LinkedIn and on X. Each of the two carries the page's own address and nothing else, and the browser goes to a site only when the person clicks its link.
 
 ## Report a problem
 

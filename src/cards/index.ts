@@ -3,12 +3,18 @@
  * the same numbers. A card whose input is missing is null, and the page leaves it out.
  */
 import type { Model } from "../read/model.ts";
+import { approved, type ApprovedCard } from "./approved.ts";
+import { archetype, type ArchetypeCard } from "./archetype.ts";
+import { busiestDay, type BusiestDayCard } from "./busiest-day.ts";
 import { busiestMonth, type BusiestMonthCard } from "./busiest-month.ts";
+import { favoriteFunction, type FavoriteFunctionCard } from "./favorite-function.ts";
 import { familyGrew, type FamilyGrewCard } from "./family-grew.ts";
 import { glowUp, type GlowUpCard } from "./glow-up.ts";
 import { mostComplex, type MostComplexCard } from "./most-complex.ts";
+import { mostShared, type MostSharedCard } from "./most-shared.ts";
 import { namingStyle, type NamingStyleCard } from "./naming-style.ts";
 import { topBuilders, type TopBuildersCard } from "./top-builders.ts";
+import { topTags, type TopTagsCard } from "./top-tags.ts";
 import { vintage, type VintageCard } from "./vintage.ts";
 import { yearInNumbers, type YearInNumbersCard } from "./year-in-numbers.ts";
 import { viewYear } from "./year-view.ts";
@@ -17,12 +23,22 @@ export interface Cards {
   year: number;
   yearInNumbers: YearInNumbersCard | null;
   busiestMonth: BusiestMonthCard | null;
+  busiestDay: BusiestDayCard | null;
   topBuilders: TopBuildersCard | null;
   vintage: VintageCard | null;
   mostComplex: MostComplexCard | null;
   namingStyle: NamingStyleCard | null;
+  favoriteFunction: FavoriteFunctionCard | null;
+  topTags: TopTagsCard | null;
+  mostShared: MostSharedCard | null;
+  approved: ApprovedCard | null;
   familyGrew: FamilyGrewCard | null;
   glowUp: GlowUpCard | null;
+  /**
+   * The last card. Null when no snapshot was taken in or after the year, or when the snapshot
+   * holds no component. The keeper is given only for a year with a snapshot of its own.
+   */
+  archetype: ArchetypeCard | null;
 }
 
 export function buildCards(model: Model, year: number): Cards {
@@ -33,23 +49,35 @@ export function buildCards(model: Model, year: number): Cards {
       year,
       yearInNumbers: null,
       busiestMonth: null,
+      busiestDay: null,
       topBuilders: null,
       vintage: null,
       mostComplex: null,
       namingStyle: null,
+      favoriteFunction: null,
+      topTags: null,
+      mostShared: null,
+      approved: null,
       familyGrew: null,
       glowUp: glowUp(model, year),
+      archetype: null,
     };
   }
   return {
     year,
     yearInNumbers: yearInNumbers(view),
     busiestMonth: busiestMonth(view),
+    busiestDay: busiestDay(view),
     topBuilders: topBuilders(view),
     vintage: vintage(view),
     mostComplex: mostComplex(view),
     namingStyle: namingStyle(view),
+    favoriteFunction: favoriteFunction(view),
+    topTags: topTags(view),
+    mostShared: mostShared(view),
+    approved: approved(view),
     familyGrew: familyGrew(view),
     glowUp: glowUp(model, year),
+    archetype: archetype(view),
   };
 }

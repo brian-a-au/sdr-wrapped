@@ -1,0 +1,77 @@
+/**
+ * Your archetype: one label for the year, from the year's numbers, by the rules in
+ * archetype-rules.ts. The card holds the label and the numbers its rule read, so the words can
+ * say why.
+ *
+ * The architect reads the year's snapshot: every component in it, whenever it was built. The
+ * most complex card reads only what was touched this year, so its score can be lower. The
+ * collaborator counts owners and never holds their names.
+ */
+import type { Platform } from "../read/model.ts";
+import { archetypeFor } from "./archetype-rules.ts";
+import type { FunctionFamily } from "./favorite-function.ts";
+import { isScore } from "./most-complex.ts";
+import { createdAndEdited } from "./year-in-numbers.ts";
+import type { DatedFamily, YearView } from "./year-view.ts";
+
+export type ArchetypeCard =
+  | { label: "The architect"; functionsInUse: number; highestScore: number; counted: FunctionFamily[] }
+  | { label: "The collaborator"; owners: number; created: number; counted: DatedFamily[] }
+  | { label: "The builder"; created: number; edited: number; counted: DatedFamily[] }
+  /** `created` is null when the files give no created dates. `edited` then counts every create and edit. */
+  | { label: "The refiner"; created: number | null; edited: number; counted: DatedFamily[] }
+  /** The components in the year's snapshot, and the snapshots taken in the year: 1 or more. */
+  | { label: "The keeper"; components: number; snapshots: number; platform: Platform };
+
+export function archetype(view: YearView): ArchetypeCard | null {
+  const { reference } = view;
+  const { dimensions, metrics, segments, calculatedMetrics, derivedFields } = reference;
+  const components = dimensions.length + metrics.length + segments.length + calculatedMetrics.length + derivedFields.length;
+  // A snapshot with every list empty holds nothing to label: an empty list is not a count of zero.
+  if (components === 0) return null;
+
+  const families: Array<[FunctionFamily, Array<{ functionsUsed: string[]; complexityScore: number | null }>]> = [
+    ["segment", segments],
+    ["calculatedMetric", calculatedMetrics],
+    ["derivedField", derivedFields],
+  ];
+  const functions = new Set<string>();
+  const scores: number[] = [];
+  const counted: FunctionFamily[] = [];
+  for (const [family, list] of families) {
+    let read = false;
+    for (const { functionsUsed, complexityScore } of list) {
+      for (const name of functionsUsed) functions.add(name);
+      if (isScore(complexityScore)) scores.push(complexityScore);
+      read ||= functionsUsed.length > 0 || isScore(complexityScore);
+    }
+    if (read) counted.push(family);
+  }
+  const highestScore = scores.length === 0 ? null : Math.max(...scores);
+  const owners = new Set(view.created.flatMap(({ component }) => (component.owner === null ? [] : [component.owner]))).size;
+  const { created, edited, counted: dated } = createdAndEdited(view);
+
+  const label = archetypeFor({
+    cja: reference.platform === "cja",
+    functionsInUse: functions.size,
+    highestScore,
+    ownersWhoCreated: owners,
+    created,
+    edited,
+  });
+  switch (label) {
+    case "The architect":
+      return { label, functionsInUse: functions.size, highestScore: highestScore ?? 0, counted };
+    case "The collaborator":
+      return { label, owners, created: created ?? 0, counted: dated };
+    case "The builder":
+      return { label, created: created ?? 0, edited, counted: dated };
+    case "The refiner":
+      return { label, created, edited, counted: dated };
+    case "The keeper":
+    default:
+      // The keeper reads only the year's own snapshots. A year read from a later snapshot has none, so it has no card.
+      if (view.inYear.length === 0) return null;
+      return { label: "The keeper", components, snapshots: view.inYear.length, platform: reference.platform };
+  }
+}

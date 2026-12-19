@@ -20,6 +20,19 @@ function sha256(file: string): string {
     .digest("hex");
 }
 
+/**
+ * The only full addresses of other sites that index.html may hold outside its link preview tags.
+ * Each is a link that the browser follows only when the person clicks it. The page loads none of them.
+ */
+const LINKS = [
+  // "GitHub" in the header: this repository.
+  "https://github.com/brian-a-au/sdr-wrapped",
+  // "Post a link on LinkedIn": LinkedIn's post page, with the page's own address and nothing else.
+  "https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fbrian-a-au.github.io%2Fsdr-wrapped%2F",
+  // "Post a link on X": X's post page, with the page's own address and nothing else.
+  "https://x.com/intent/post?url=https%3A%2F%2Fbrian-a-au.github.io%2Fsdr-wrapped%2F",
+];
+
 const workflows = readdirSync(path.join(root, ".github", "workflows")).map((file) => ({ file, text: read(".github", "workflows", file) }));
 
 describe("the workflows", () => {
@@ -131,8 +144,12 @@ describe("the fonts", () => {
     const page = read("index.html")
       .split("\n")
       .filter((line) => !line.trim().startsWith('<meta property="og:'));
-    const sources = [...page, read("src", "styles.css")].join("\n");
-    expect(sources).not.toMatch(/fonts\.googleapis|fonts\.gstatic|@import|https?:\/\/(?!github\.com\/brian-a-au\/sdr-wrapped")/);
+    // Each allowed link is taken out only as a whole href, so a longer address that starts with one is still found.
+    const sources = LINKS.reduce((text, link) => text.replaceAll(`href="${link}"`, ""), [...page, read("src", "styles.css")].join("\n"));
+    // An address with no scheme, e.g., "//x.com", "//localhost" or "//[::1]", is an address to another site too.
+    const foreign = /fonts\.googleapis|fonts\.gstatic|@import|https?:\/\/|\/\/[\p{L}\p{N}[%_-]/iu;
+    for (const address of ["//x.com", "//localhost", "//127.0.0.1", "//[::1]"]) expect(`url(${address}/a)`).toMatch(foreign);
+    expect(sources).not.toMatch(foreign);
   });
 
   it("point the link preview only at the page's own site, and at an image the build has", () => {
@@ -143,13 +160,13 @@ describe("the fonts", () => {
     for (const address of addresses) expect(address.startsWith("https://brian-a-au.github.io/sdr-wrapped/")).toBe(true);
     const image = /<meta property="og:image" content="https:\/\/brian-a-au\.github\.io\/sdr-wrapped\/([^"]+)"/.exec(page)?.[1];
     expect(image && existsSync(path.join(root, "public", image))).toBe(true);
-    // Outside the preview tags, the only full address is the link to this repository.
+    // Outside the preview tags, the only full addresses are the links above, each once.
     const others = page
       .split("\n")
       .filter((line) => !line.trim().startsWith('<meta property="og:'))
       .join("\n")
       .match(/https?:\/\/[^"\s]+/g);
-    expect(others).toEqual(["https://github.com/brian-a-au/sdr-wrapped"]);
+    expect(others).toEqual(LINKS);
   });
 });
 
