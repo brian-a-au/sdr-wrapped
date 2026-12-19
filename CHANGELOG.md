@@ -10,7 +10,7 @@ All notable changes to sdr-wrapped are listed here. The project follows [semanti
 
 - A "Time zone" select next to the year. It starts on UTC, so the cards are cut in UTC as before unless you choose another zone. Your computer's zone is second in the list. The cards, the years offered, the list of files and the snapshot chip take days, months and years in the zone chosen. The zone is not stored or sent anywhere, and it is forgotten with the other choices.
 - A "Shape" select next to the time zone. It starts on "Square, 1080 × 1080". "Story, 1080 × 1920" draws every card for a phone story: the same card on a taller ground in its own color. "PNG", "Copy", "Share" and "Download all" then hand over the story images, with names that end in "-story.png". The shape is not stored, and it is forgotten with the other choices.
-- The busiest day card shows the year day by day: one small square for each day, brighter for a day with more creates and edits. Days after the files end are left blank, and the card says the day they end. Its words and its alt text say what the squares show.
+- The busiest day card shows the year day by day: one small square for each day, brighter for a day with more creates and edits. Days after the files end are left blank. The card's alt text and its words for a screen reader say what the squares show, and the day the files end.
 
 ### Changed
 
