@@ -127,6 +127,7 @@ function drawCard(words: CardWords | SummaryWords, image: Drawn, canHide: boolea
   svg.setAttribute("aria-hidden", "true");
 
   const button = make("button", "button button-small", "PNG");
+  button.id = `png-${words.key}`;
   button.setAttribute("type", "button");
   button.setAttribute("aria-label", `Download ${words.name} as PNG`);
   button.addEventListener("click", () => {
@@ -179,6 +180,18 @@ function render(): void {
   }
   element("cards").hidden = articles.length === 0;
   element("card-list").replaceChildren(...articles);
+}
+
+/**
+ * Draws the cards again with what the person chose, e.g., when the page's fonts came after the cards
+ * were laid out. The focus on a control of a card goes back to the same control. With no cards, it does nothing.
+ */
+export function redrawCards(): void {
+  if (!shown) return;
+  const focused = document.activeElement;
+  const id = focused instanceof HTMLElement && element("card-list").contains(focused) ? focused.id : "";
+  render();
+  if (id) document.getElementById(id)?.focus();
 }
 
 /** The years that have a card, newest first. */

@@ -11,6 +11,7 @@ All notable changes to sdr-wrapped are listed here. The project follows [semanti
 - The note on an sdr-grader file with a zone name the page does not know now says "grade time". Before, it said "snapshot time".
 - For a year with sdr-grader grades and no snapshot, the summary card now says how many grades it is from, e.g., "From 2 grades.". Before, its footnote was empty.
 - When files of your own take the place of the sample data, the rows of your earlier files that were not read or were left out now stay in the file list. Before, they went with the sample.
+- When the page's fonts come after its ten seconds of waiting, the cards are now drawn again with them. What you chose for the cards stays. Before, the cards kept the layout of the browser's own font, and the page's fonts were squeezed into it.
 
 ## 0.1.1 (2026-12-19)
 

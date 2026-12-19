@@ -43,6 +43,26 @@ function failed(): boolean {
   return [...document.fonts].some((face) => face.status === "error");
 }
 
+/** Asks for every font the cards use. */
+function loadAll(): Promise<FontFace[][]> {
+  return Promise.all(FONTS.map((font) => document.fonts.load(fontCss(font))));
+}
+
+/**
+ * Tries until every font is found and a canvas measures with it, until a font file fails, or until
+ * the time is up. A font request can stall, so each try waits no longer than the time that is left.
+ */
+async function tryFonts(pen: CanvasRenderingContext2D, until: number): Promise<"ready" | "failed" | "late"> {
+  while (performance.now() < until) {
+    const found = await within(loadAll(), until - performance.now());
+    if (found === undefined) return "late";
+    if (found.every((faces) => faces.length > 0) && FONTS.every((font) => inUse(pen, font))) return "ready";
+    if (failed()) return "failed";
+    await pause();
+  }
+  return "late";
+}
+
 /**
  * Loads the page's own font files, so that text is measured and drawn with them and not with a stand-in.
  *
@@ -50,18 +70,24 @@ function failed(): boolean {
  * use, `document.fonts.load` finds no font and resolves at once. And WebKit can go on measuring a canvas
  * with the stand-in for a moment after a font has loaded. So this tries again until every font is found
  * and a canvas measures with it. It stops when a font file fails, and after ten seconds it gives up. The
- * cards then use the stand-in.
+ * cards then use the stand-in. If the fonts come after that and are in use, it calls `onLate` once, so
+ * the page can lay the cards out again.
  */
-export async function loadFonts(): Promise<void> {
+export async function loadFonts(onLate: () => void): Promise<void> {
   const pen = context(document.createElement("canvas"));
-  const until = performance.now() + MOST_WAIT;
-  while (performance.now() < until) {
-    // A font request can stall, so each try waits no longer than the time that is left.
-    const found = await within(Promise.all(FONTS.map((font) => document.fonts.load(fontCss(font)))), until - performance.now());
-    if (found === undefined) return;
-    if (found.every((faces) => faces.length > 0) && FONTS.every((font) => inUse(pen, font))) return;
-    if (failed()) return;
-    await pause();
+  if ((await tryFonts(pen, performance.now() + MOST_WAIT)) === "late") void whenLate(pen, onLate);
+}
+
+/**
+ * Waits for the fonts with no time limit, then until a canvas measures with them. A font that never
+ * comes leaves this waiting, with no timer running. A font file that fails ends it, with no call.
+ */
+async function whenLate(pen: CanvasRenderingContext2D, onLate: () => void): Promise<void> {
+  try {
+    await loadAll();
+    if ((await tryFonts(pen, performance.now() + MOST_WAIT)) === "ready") onLate();
+  } catch {
+    // A font file failed, so the cards keep the stand-in.
   }
 }
 

@@ -5,7 +5,7 @@
 import "./styles.css";
 import { droppedFiles } from "./page/dropped.ts";
 import { sampleSources } from "./page/sample.ts";
-import { saveAll } from "./page/cards-view.ts";
+import { redrawCards, saveAll } from "./page/cards-view.ts";
 import { addReadings, type Held } from "./page/held.ts";
 import { element, showLoaded, showStatus } from "./page/view.ts";
 import { buildModel } from "./read/build-model.ts";
@@ -22,19 +22,29 @@ const buttons = [
   element("download-all"),
 ];
 
-/**
- * The card images are laid out with the page's own fonts, so the fonts are fetched as the page
- * opens. If one does not load, the cards are still drawn, with the browser's stand-in font.
- */
-const fonts = loadFonts().catch(() => {});
-
 let held: Held = { files: [], onlySample: false, sampleFiles: 0 };
 let busy = false;
+/** True when the fonts came late while the page was busy, so the cards are drawn again after. */
+let redrawLater = false;
 
 function setBusy(value: boolean): void {
   busy = value;
   for (const button of buttons) button.toggleAttribute("disabled", value);
+  if (!value && redrawLater) {
+    redrawLater = false;
+    redrawCards();
+  }
 }
+
+/**
+ * The card images are laid out with the page's own fonts, so the fonts are fetched as the page
+ * opens. If one does not load, the cards are still drawn, with the browser's stand-in font. If the
+ * fonts come after the page stopped waiting, the cards are drawn again with them.
+ */
+const fonts = loadFonts(() => {
+  if (busy) redrawLater = true;
+  else redrawCards();
+}).catch(() => {});
 
 /** Reads the files and adds them to the ones the page holds. */
 async function add(getSources: () => Promise<FileSource[]>, sample = false): Promise<void> {
