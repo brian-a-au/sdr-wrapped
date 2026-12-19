@@ -5,6 +5,7 @@
 import { SIZE } from "../render/scene.ts";
 import type { FileReading, Grade, Model, Snapshot } from "../read/model.ts";
 import { type CardWords, linesOf, type SummaryWords } from "../cards/text.ts";
+import { digitsOf } from "../read/time.ts";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -16,7 +17,7 @@ function yearOf(iso: string): string {
   return iso.slice(0, 4);
 }
 
-/** A day in UTC, e.g., "Jan 28, 2026". The times in the model are ISO texts in UTC. */
+/** A day, e.g., "Jan 28, 2026", from the digits of a model time: in UTC for a moment, and as written for a time with no zone. */
 export function formatDay(iso: string): string {
   return `${monthOf(iso)} ${Number(iso.slice(8, 10))}, ${yearOf(iso)}`;
 }
@@ -82,7 +83,7 @@ function describeGrade(grade: Grade): string {
 
 function timeOf(file: FileReading): string {
   if (file.status !== "read") return "";
-  return file.item.kind === "snapshot" ? file.item.takenAt : file.item.generatedAt;
+  return digitsOf(file.item.kind === "snapshot" ? file.item.takenAt : file.item.generatedAt);
 }
 
 const ORDER = { read: 0, skipped: 1, bad: 2 } as const;

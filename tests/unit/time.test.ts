@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseTimestamp } from "../../src/read/time.ts";
+import { digitsOf, millisOf, parseTimestamp } from "../../src/read/time.ts";
 
 describe("parseTimestamp", () => {
   it("reads ISO times with Z, with an offset, and with fractions of a second", () => {
@@ -13,31 +13,33 @@ describe("parseTimestamp", () => {
     expect(parseTimestamp("2026-03-28T06:00:00z")).toEqual({ iso: "2026-03-28T06:00:00.000Z", zoneGuessed: null });
   });
 
-  it("reads a time with no zone, and a date alone, as UTC", () => {
-    expect(parseTimestamp("2026-03-28 13:00")?.iso).toBe("2026-03-28T13:00:00.000Z");
-    expect(parseTimestamp("2026-03-28T13:00:05")?.iso).toBe("2026-03-28T13:00:05.000Z");
-    expect(parseTimestamp("2026-03-28")?.iso).toBe("2026-03-28T00:00:00.000Z");
+  it("keeps a time with no zone, and a date alone, as the file writes it, with no Z", () => {
+    expect(parseTimestamp("2026-03-28 06:00:00")).toEqual({ iso: "2026-03-28T06:00:00.000", zoneGuessed: null });
+    expect(parseTimestamp("2026-03-28 13:00")?.iso).toBe("2026-03-28T13:00:00.000");
+    expect(parseTimestamp("2026-03-28T13:00:05")?.iso).toBe("2026-03-28T13:00:05.000");
+    expect(parseTimestamp("2026-03-28")?.iso).toBe("2026-03-28T00:00:00.000");
     expect(parseTimestamp("  2026-03-28  ")?.zoneGuessed).toBeNull();
   });
 
   it("reads the zone names that cja_auto_sdr writes after the time", () => {
-    expect(parseTimestamp("2026-03-28 06:00:00 PDT")?.iso).toBe("2026-03-28T13:00:00.000Z");
+    expect(parseTimestamp("2026-03-28 06:00:00 PDT")).toEqual({ iso: "2026-03-28T13:00:00.000Z", zoneGuessed: null });
     expect(parseTimestamp("2026-01-28 06:00:00 PST")?.iso).toBe("2026-01-28T14:00:00.000Z");
     expect(parseTimestamp("2026-01-28 06:00:00 UTC")?.iso).toBe("2026-01-28T06:00:00.000Z");
     expect(parseTimestamp("2026-07-01 12:00:00 CEST")?.iso).toBe("2026-07-01T10:00:00.000Z");
     expect(parseTimestamp("2026-01-28 06:00:00 pst")?.zoneGuessed).toBeNull();
   });
 
-  it("reads a time with a zone name it does not know as UTC, and says which name it was", () => {
+  it("keeps a time with a zone name it does not know as the file writes it, and says which name it was", () => {
+    expect(parseTimestamp("2026-03-28 06:00:00 XYZ")).toEqual({ iso: "2026-03-28T06:00:00.000", zoneGuessed: "XYZ" });
     const parsed = parseTimestamp("2026-03-28 06:00:00 CST");
-    expect(parsed?.iso).toBe("2026-03-28T06:00:00.000Z");
+    expect(parsed?.iso).toBe("2026-03-28T06:00:00.000");
     expect(parsed?.zoneGuessed).toBe("CST");
   });
 
-  it("reads a time with a long zone name, as Windows writes it, as UTC, and keeps the name as written", () => {
+  it("keeps a time with a long zone name, as Windows writes it, as the file writes it, and keeps the name as written", () => {
     for (const zone of ["Pacific Daylight Time", "W. Europe Standard Time", "Mitteleuropäische Zeit"]) {
       const parsed = parseTimestamp(`2026-03-28 06:00:00 ${zone}`);
-      expect(parsed?.iso, zone).toBe("2026-03-28T06:00:00.000Z");
+      expect(parsed?.iso, zone).toBe("2026-03-28T06:00:00.000");
       expect(parsed?.zoneGuessed, zone).toBe(zone);
     }
   });
@@ -59,9 +61,9 @@ describe("parseTimestamp", () => {
     expect(parseTimestamp("2026-03-28 06:00:00 GMT-8")).toEqual({ iso: "2026-03-28T14:00:00.000Z", zoneGuessed: null });
   });
 
-  it("reads UTC with a sign and no hours, or with text after the offset, as UTC, and keeps the zone as written", () => {
+  it("keeps UTC with a sign and no hours, or with text after the offset, as the file writes it, and keeps the zone as written", () => {
     for (const zone of ["UTC+", "UTC+2 extra"]) {
-      expect(parseTimestamp(`2026-03-28 06:00:00 ${zone}`), zone).toEqual({ iso: "2026-03-28T06:00:00.000Z", zoneGuessed: zone });
+      expect(parseTimestamp(`2026-03-28 06:00:00 ${zone}`), zone).toEqual({ iso: "2026-03-28T06:00:00.000", zoneGuessed: zone });
     }
   });
 
@@ -103,5 +105,14 @@ describe("parseTimestamp", () => {
   it("gives null for a year far outside the range of a snapshot", () => {
     expect(parseTimestamp("0001-01-01T00:00:00Z")).toBeNull();
     expect(parseTimestamp("9999-12-31T23:59:59Z")).toBeNull();
+  });
+});
+
+describe("digitsOf and millisOf", () => {
+  it("give a moment and a time as written with the same digits the same key and the same count", () => {
+    expect(digitsOf("2026-03-28T06:00:00.000Z")).toBe("2026-03-28T06:00:00.000");
+    expect(digitsOf("2026-03-28T06:00:00.000")).toBe("2026-03-28T06:00:00.000");
+    expect(millisOf("2026-03-28T06:00:00.000")).toBe(millisOf("2026-03-28T06:00:00.000Z"));
+    expect(millisOf("2026-03-28T06:00:30.000") - millisOf("2026-03-28T06:00:00.000Z")).toBe(30_000);
   });
 });

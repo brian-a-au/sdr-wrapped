@@ -151,7 +151,7 @@ describe("fileRows", () => {
 
   it("keeps the notes of a file", () => {
     const rows = fileRows(load([["a.json", cjaAt("2026-01-28 06:00:00 CST")]]).files);
-    expect(rows[0]?.notes).toEqual(['The time zone "CST" is not one this page knows, so the snapshot time was read as UTC.']);
+    expect(rows[0]?.notes).toEqual(['The time zone "CST" is not one this page knows, so the snapshot time is used as the file writes it.']);
   });
 
   it("never shows an ID", () => {

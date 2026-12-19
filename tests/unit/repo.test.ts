@@ -123,6 +123,20 @@ describe("the repository", () => {
     const steps = ["push the tag", "gh release create vX.Y.Z --verify-tag --title vX.Y.Z --generate-notes", "Pages workflow"];
     expectRising(steps.map((step) => version.indexOf(step)));
   });
+
+  it("reads a time as a Date only in time.ts and zone.ts, since a text with no Z is read in the computer's own zone", () => {
+    const allowed = ["read/time.ts", "cards/zone.ts"];
+    const files = readdirSync(path.join(root, "src"), { recursive: true, encoding: "utf8" })
+      .map((file) => file.split(path.sep).join("/"))
+      .filter((file) => file.endsWith(".ts") && !allowed.includes(file));
+    expect(files.length).toBeGreaterThan(10);
+    for (const file of files) {
+      const text = read("src", file);
+      // new Date() with no argument, for now, is allowed.
+      expect(text, file).not.toMatch(/new Date\(\s*[^\s)]/);
+      expect(text, file).not.toContain("Date.parse(");
+    }
+  });
 });
 
 describe("the fonts", () => {

@@ -4,6 +4,10 @@ All notable changes to sdr-wrapped are listed here. The project follows [semanti
 
 ## Unreleased
 
+### Changed
+
+- A time the file gives no zone for is now kept as the file writes it, not read as UTC. This is a time with no zone, a date alone, or a time with a zone name the page does not know. The note on a zone name the page does not know now says the time "is used as the file writes it" in place of "was read as UTC".
+
 ## 0.2.0 (2026-12-19)
 
 ### Added

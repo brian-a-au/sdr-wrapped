@@ -5,7 +5,9 @@
  * All files must be from one implementation. A mixed set stops with a message that names the
  * IDs found, since cards made from two data views would be wrong in ways nobody could see.
  */
+import { localDate } from "../cards/zone.ts";
 import type { FileReading, Grade, Implementation, Loaded, Model, Platform, Snapshot } from "./model.ts";
+import { digitsOf } from "./time.ts";
 
 /** The most IDs the message names. */
 const MAX_IDS_NAMED = 10;
@@ -26,7 +28,8 @@ export function buildModel(readings: readonly FileReading[]): Loaded {
 
   // The first file with a given time is kept. A later one with the same time is a copy. One
   // snapshot can be graded by more than one rubric pack, so a grade is a copy only when its
-  // pack and version are the same too.
+  // pack and version are the same too. A time is keyed by its digits, so a time with no zone
+  // and one with "Z" and the same digits are one time, as the cards count them.
   const snapshots = new Map<string, Snapshot>();
   const grades = new Map<string, Grade>();
   const firstFile = new Map<string, string>();
@@ -35,8 +38,8 @@ export function buildModel(readings: readonly FileReading[]): Loaded {
     const item = file.item;
     const key =
       item.kind === "snapshot"
-        ? `snapshot ${item.takenAt}`
-        : `grade ${JSON.stringify([item.generatedAt, item.rubricPack, item.rubricVersion])}`;
+        ? `snapshot ${digitsOf(item.takenAt)}`
+        : `grade ${JSON.stringify([digitsOf(item.generatedAt), item.rubricPack, item.rubricVersion])}`;
     const first = firstFile.get(key);
     if (first !== undefined) {
       const same = item.kind === "snapshot" ? "the same time" : "the same time and rubric";
@@ -44,15 +47,15 @@ export function buildModel(readings: readonly FileReading[]): Loaded {
       continue;
     }
     firstFile.set(key, file.name);
-    if (item.kind === "snapshot") snapshots.set(item.takenAt, item);
+    if (item.kind === "snapshot") snapshots.set(digitsOf(item.takenAt), item);
     else grades.set(key, item);
   }
 
-  // ISO times in UTC sort as text. Grades of one time go in the order of their pack and version.
+  // The digits of ISO times sort as text. Grades of one time go in the order of their pack and version.
   const sortedSnapshots = [...snapshots.entries()].toSorted(([a], [b]) => a.localeCompare(b)).map(([, snapshot]) => snapshot);
   const sortedGrades = [...grades.values()].toSorted(
     (a, b) =>
-      a.generatedAt.localeCompare(b.generatedAt) ||
+      digitsOf(a.generatedAt).localeCompare(digitsOf(b.generatedAt)) ||
       (a.rubricPack ?? "").localeCompare(b.rubricPack ?? "") ||
       (a.rubricVersion ?? "").localeCompare(b.rubricVersion ?? ""),
   );
@@ -73,7 +76,7 @@ function modelOf(snapshots: Snapshot[], grades: Grade[]): Model | null {
   } else {
     return null;
   }
-  return { implementation, snapshots, grades, year: new Date(newestTime).getUTCFullYear() };
+  return { implementation, snapshots, grades, year: localDate(newestTime, "UTC").year };
 }
 
 /**

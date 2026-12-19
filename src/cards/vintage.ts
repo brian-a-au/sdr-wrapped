@@ -4,6 +4,7 @@
  *
  * The card never says a component is unused. The files cannot show that.
  */
+import { digitsOf } from "../read/time.ts";
 import { datedOf, type DatedFamily, keyOf, type YearView } from "./year-view.ts";
 
 export interface VintageCard {
@@ -20,8 +21,8 @@ export interface VintageCard {
 
 function fullYearsBetween(from: string, to: string): number {
   const years = Number(to.slice(0, 4)) - Number(from.slice(0, 4));
-  // The part after the year, e.g., "-03-14T10:41:07.000Z", sorts as text.
-  return to.slice(4) < from.slice(4) ? years - 1 : years;
+  // The digits after the year, e.g., "-03-14T10:41:07.000", sort as text.
+  return digitsOf(to).slice(4) < digitsOf(from).slice(4) ? years - 1 : years;
 }
 
 export function vintage(view: YearView): VintageCard | null {

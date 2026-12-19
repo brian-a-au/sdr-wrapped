@@ -2,9 +2,11 @@
  * What the model says about one year. Every card reads this, so the cards agree with each other
  * on which snapshots count, and on what "created" and "edited" mean.
  *
- * Only segments and calculated metrics carry dates. A year is a calendar year in UTC.
+ * Only segments and calculated metrics carry dates. A year is a calendar year, read from the
+ * digits of each time: in UTC for a moment, and as written for a time with no zone.
  */
 import type { BuiltComponent, Model, Snapshot } from "../read/model.ts";
+import { millisOf } from "../read/time.ts";
 
 export type DatedFamily = "segment" | "calculatedMetric";
 
@@ -61,7 +63,7 @@ const DECEMBER = 11;
  * would call a creation an edit.
  */
 function sameMoment(a: string, b: string): boolean {
-  return Math.abs(Date.parse(a) - Date.parse(b)) < MINUTE;
+  return Math.abs(millisOf(a) - millisOf(b)) < MINUTE;
 }
 
 function inYear(time: string | null, year: number): boolean {

@@ -67,6 +67,7 @@ Run `npm run check:all` before each push. The pre-push hook (`.githooks/pre-push
 - **A file is untrusted.** Tell its kind from its shape, never from its name. Check the type of every field. Cut every text to a limit from `limits.ts`. An ID over its limit makes the file bad, since a cut ID could match another.
 - **A reader never throws.** A bad file becomes a plain message that says what is wrong and where, e.g., `segments.segments[0].segment_id is missing.` Add a unit test for each new message.
 - **Take the time from inside the file**, never from its name or its date on disk.
+- **A time with no zone stays as the file writes it.** A time with a zone the page knows becomes a moment, an ISO text in UTC that ends in "Z". A time with no zone, a date alone, or a time with a zone name the page does not know becomes the same ISO text with no "Z", and the page never moves it to another zone. Only `src/read/time.ts` and `src/cards/zone.ts` give a model time to `new Date` or `Date.parse`. `localDate` in `src/cards/zone.ts` turns a model time into a calendar date in a zone.
 - **One implementation per load.** Files from more than one report suite or data view stop the page with the IDs named. Do not weaken this. The one exception is the page's own sample: files of the person's own from another implementation take its place (`src/page/held.ts`).
 - **Show text from a file as text.** Use `textContent`. Lint bans `innerHTML`, `outerHTML` and `insertAdjacentHTML`.
 

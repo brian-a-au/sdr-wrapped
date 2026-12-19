@@ -59,6 +59,25 @@ describe("buildModel", () => {
     expect(loaded.ok && loaded.model?.year).toBe(2027);
   });
 
+  it("takes the year from the digits of a newest time that has no zone", () => {
+    const loaded = load([["a.json", cjaAt("2026-12-31 23:30:00")]]);
+    expect(loaded.ok && loaded.model?.snapshots[0]?.takenAt).toBe("2026-12-31T23:30:00.000");
+    expect(loaded.ok && loaded.model?.year).toBe(2026);
+  });
+
+  it("keeps one snapshot, and one grade, when a time with no zone has the same digits as one with Z", () => {
+    const loaded = load([
+      ["with-zone.json", cjaAt("2026-03-28 06:00:00 UTC")],
+      ["no-zone.json", cjaAt("2026-03-28 06:00:00")],
+      ["grade-no-zone.json", gradeAt("2026-03-28T06:00:00")],
+      ["grade-with-zone.json", gradeAt("2026-03-28T06:00:00Z")],
+    ]);
+    if (!loaded.ok || !loaded.model) throw new Error("no model");
+    expect(loaded.model.snapshots.map((s) => s.takenAt)).toEqual(["2026-03-28T06:00:00.000Z"]);
+    expect(loaded.model.grades.map((g) => g.generatedAt)).toEqual(["2026-03-28T06:00:00.000"]);
+    expect(loaded.files.map((file) => file.status)).toEqual(["read", "skipped", "read", "skipped"]);
+  });
+
   it("stops with the IDs named when the snapshots are from more than one implementation", () => {
     const loaded = load([
       ["a.json", cjaAt("2026-01-28 06:00:00 UTC", "dv_test_one")],

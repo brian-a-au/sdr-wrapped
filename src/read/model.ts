@@ -1,6 +1,8 @@
 /**
  * The one model every reader fills: an implementation, its snapshots by date, and its grades by date.
- * Everything in it has been checked. Text is cut to a limit, and a time is an ISO text in UTC.
+ * Everything in it has been checked. Text is cut to a limit. A time is an ISO text: a moment in
+ * UTC that ends in "Z", or a time as the file writes it, with no "Z", when the file gives no zone
+ * the page knows (see time.ts).
  */
 
 export type Platform = "cja" | "aa";
@@ -96,7 +98,7 @@ export interface Model {
   snapshots: Snapshot[];
   /** Oldest first. */
   grades: Grade[];
-  /** The calendar year of the newest snapshot, in UTC. The year the cards start with. */
+  /** The calendar year of the newest snapshot, from its digits: in UTC for a moment. The year the cards start with. */
   year: number;
 }
 

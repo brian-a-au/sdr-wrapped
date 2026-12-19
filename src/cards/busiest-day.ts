@@ -3,18 +3,17 @@
  * year, and the weekday with the most over the whole year.
  *
  * It counts the same times as the busiest month card, so the two never disagree. A day and a
- * weekday are taken in UTC, as the month is, so the card is the same on every computer. It never
- * shows a time of day: the zone of a time is often a guess.
+ * weekday are taken from the digits of each time, as the month is: in UTC for a moment, and as
+ * written for a time with no zone. So the card is the same on every computer. It never shows a
+ * time of day: the zone of a time is often a guess.
  */
 import { changeTimes, type DatedFamily, type YearView } from "./year-view.ts";
+import { localDate } from "./zone.ts";
 
 export type Weekday = "Monday" | "Tuesday" | "Wednesday" | "Thursday" | "Friday" | "Saturday" | "Sunday";
 
 /** Monday first, so a level weekday goes to the earlier one in this list. */
 const WEEKDAYS: readonly Weekday[] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-const DAYS_IN_WEEK = 7;
-/** getUTCDay counts from Sunday. */
-const MONDAY = 1;
 
 export interface BusiestDayCard {
   /** The day, e.g., "2026-10-14". The earlier day when two are level. */
@@ -28,10 +27,9 @@ export interface BusiestDayCard {
   createdKnown: boolean;
 }
 
-/** The weekday of a day such as "2026-10-14", in UTC. */
+/** The weekday of a day such as "2026-10-14". */
 function weekdayOf(day: string): Weekday {
-  const sundayFirst = new Date(`${day}T00:00:00.000Z`).getUTCDay();
-  return WEEKDAYS[(sundayFirst - MONDAY + DAYS_IN_WEEK) % DAYS_IN_WEEK] ?? "Monday";
+  return WEEKDAYS[localDate(day, "UTC").weekday] ?? "Monday";
 }
 
 export function busiestDay(view: YearView): BusiestDayCard | null {

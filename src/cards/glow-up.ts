@@ -7,6 +7,7 @@
  * not go up, there is no card.
  */
 import type { Grade, Model } from "../read/model.ts";
+import { digitsOf } from "../read/time.ts";
 
 /** The most categories the card has room for. */
 const MOST_CATEGORIES = 5;
@@ -57,7 +58,9 @@ function compared(grades: readonly Grade[]): { first: Grade; last: Grade; count:
     if (!first || !last || first === last || Math.round(last.overallPct) <= Math.round(first.overallPct)) return [];
     return [{ key, first, last, count: list.length }];
   });
-  const chosen = rises.toSorted((a, b) => b.last.generatedAt.localeCompare(a.last.generatedAt) || (a.key < b.key ? -1 : 1))[0];
+  const chosen = rises.toSorted(
+    (a, b) => digitsOf(b.last.generatedAt).localeCompare(digitsOf(a.last.generatedAt)) || (a.key < b.key ? -1 : 1),
+  )[0];
   return chosen ? { first: chosen.first, last: chosen.last, count: chosen.count } : null;
 }
 

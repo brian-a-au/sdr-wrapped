@@ -102,6 +102,16 @@ describe("your year in numbers", () => {
     expect(cards.busiestMonth?.months.slice(0, 3)).toEqual([0, 1, 2]);
   });
 
+  it("calls a modified time with no zone the creation when its digits match a created time with Z", () => {
+    const cards = buildCards(
+      modelOf(
+        snapshot("2026-03-31", { segments: [built("new", { created: "2026-03-01T09:00:41.000Z", modified: "2026-03-01T09:00:41.000" })] }),
+      ),
+      YEAR,
+    );
+    expect(cards.yearInNumbers).toMatchObject({ created: 1, edited: 0 });
+  });
+
   it("is missing when no segment or calculated metric has a date, or nothing happened", () => {
     expect(buildCards(modelOf(snapshot("2026-06-30", { segments: [built("a")] })), YEAR).yearInNumbers).toBeNull();
     expect(
@@ -323,6 +333,15 @@ describe("vintage award", () => {
       fullYears: 6,
       counted: ["segment", "calculatedMetric"],
     });
+  });
+
+  it("counts a whole year when the snapshot time has no zone and the last change has Z, with the same digits after the year", () => {
+    const taken = { takenAt: "2026-04-30T12:00:00.000" };
+    const cards = buildCards(
+      modelOf(snapshot("2026-04-30", { ...taken, segments: [built("s", { created: "2019-04-30T12:00:00.000Z" })] })),
+      YEAR,
+    );
+    expect(cards.vintage?.fullYears).toBe(7);
   });
 
   it("is missing when everything was changed this year", () => {
