@@ -10,9 +10,9 @@ All notable changes to sdr-wrapped are listed here. The project follows [semanti
 
 ### Fixed
 
-- When the files give no created dates and both segments and calculated metrics are counted, the summary's "CHANGES" tile now says "created or edited", as the busiest month tile beside it does, so it is drawn whole. Before, it was cut to "segments and calc metrics, created…". With one family it still names it, e.g., "segments, created or edited".
+- When the files give no created dates, the summary's "CHANGES" tile is now drawn whole, whatever families are counted. It says "created or edited", as the busiest month tile beside it does, and names the family only for segments alone, e.g., "segments, created or edited". Before, it could be cut, e.g., to "segments and calc metrics, created…".
 - After a load that goes wrong, the status now says "Something went wrong while reading. Try again, or reload the page." Before, it told you to reload the page, which is no longer needed and loses what was loaded.
-- A first load that goes wrong no longer leaves an empty "What was read" section and the small heading. A load that goes wrong now leaves the page as it was, also a message about files from more than one implementation.
+- A first load that goes wrong no longer leaves an empty "What was read" section and the small heading. A load that goes wrong now leaves the page as it was, and a message about files from more than one implementation stays.
 
 ## 0.3.1 (2026-12-19)
 

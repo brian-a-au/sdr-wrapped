@@ -443,6 +443,17 @@ describe("the words for files with no created dates", () => {
       small: "segment, created or edited",
     });
   });
+
+  it("name no family on the tile for changes with calculated metrics alone", () => {
+    for (const edited of [1, 4]) {
+      const metrics = { ...cards, yearInNumbers: { ...counts, edited, counted: ["calculatedMetric" as const] } };
+      expect(summaryWords(metrics, { implementationName: "Ours", sample: false })?.tiles[0]).toEqual({
+        label: "CHANGES",
+        big: String(edited),
+        small: "created or edited",
+      });
+    }
+  });
 });
 
 describe("names on the cards", () => {

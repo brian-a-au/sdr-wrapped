@@ -852,9 +852,11 @@ export function summaryWords(cards: Cards, options: SummaryOptions): SummaryWord
           ? "segment or calc metric"
           : "segments and calc metrics"
         : families(yearInNumbers.counted, count);
-    // With both families, "created or edited" names none, as the busiest month tile beside it does, so it fits. The card names them.
+    // Only "segments, created or edited" fits the tile. Any other family's name is too long, so the
+    // line names none, as the busiest month tile beside it does. The year in numbers card names them.
     if (yearInNumbers.created === null) {
-      const small = yearInNumbers.counted.length > 1 ? "created or edited" : `${counted}, created or edited`;
+      const segmentsAlone = yearInNumbers.counted.length === 1 && yearInNumbers.counted[0] === "segment";
+      const small = segmentsAlone ? `${counted}, created or edited` : "created or edited";
       tiles.push({ label: "CHANGES", big: number(count), small });
     } else tiles.push({ label: "CREATED", big: number(count), small: counted });
   }

@@ -1110,6 +1110,16 @@ describe("scenes with words that are hard to fit", () => {
     expect(words(scene)).not.toContain("…");
   });
 
+  it("draw the changes tile with calculated metrics alone and no created dates whole, with nothing cut", () => {
+    const fixtureCards = buildCards(modelOf(loadFixtures("cja", "grader")), YEAR);
+    const yearInNumbers = { created: null, edited: 1_234_567, change: null, snapshots: 2, counted: ["calculatedMetric" as const] };
+    const summary = summaryWords({ ...fixtureCards, yearInNumbers }, { implementationName: "Ours", sample: false });
+    if (!summary) throw new Error("There is no summary.");
+    const scene = cardScene(summary, { year: YEAR, implementation: "Ours", shape: "square" }, measure);
+    expect(words(scene)).toContain("CHANGES 1,234,567 created or edited");
+    expect(words(scene)).not.toContain("…");
+  });
+
   it("put a short score on one line of its tile, also a score of 100", () => {
     const summary = hard.at(-1) as SummaryWords;
     const scene = cardScene({ ...summary, title: "Ours" }, { year: YEAR, implementation: "Ours", shape: "square" }, measure);
