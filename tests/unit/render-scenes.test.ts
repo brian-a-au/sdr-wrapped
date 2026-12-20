@@ -165,10 +165,10 @@ function chipsOf(label: string) {
   return ARCHETYPE_LABELS.map((chip) => ({ label: chip, lit: chip === label }));
 }
 
-/** The archetype's chips on a scene: the five labels as body text at 24, and their pills, which have a border. */
+/** The archetype's chips on a scene: the five labels as body text at 22, and their pills, which have a border. */
 function chipsIn(scene: Scene): { texts: TextItem[]; pills: ShapeItem[] } {
   return {
-    texts: texts(scene).filter((item) => item.font.size === 24 && (ARCHETYPE_LABELS as readonly string[]).includes(item.text)),
+    texts: texts(scene).filter((item) => item.font.size === 22 && (ARCHETYPE_LABELS as readonly string[]).includes(item.text)),
     pills: shapes(scene).filter((item) => item.stroke !== null && item.strokeWidth === 2),
   };
 }
@@ -617,7 +617,7 @@ describe("the scenes of the CJA year", () => {
             what,
           ).toEqual(ARCHETYPE_LABELS);
           expect(pills, what).toHaveLength(5);
-          expect(new Set(pills.map((pill) => pill.height)), what).toEqual(new Set([52.8]));
+          expect(new Set(pills.map((pill) => pill.height)), what).toEqual(new Set([50.4]));
           const lit = chips.filter((chip) => chip.fill === COLORS.lime);
           expect(
             lit.map((chip) => [chip.text, chip.font.weight]),

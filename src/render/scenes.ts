@@ -767,14 +767,18 @@ const ARCHETYPE_LINE = 0.95;
 /** The space between the lead, the label and the sentence of the archetype. */
 const ARCHETYPE_INNER = 14;
 
-/** The five labels as chips, the year's lit: ink with lime text, and the others quiet. All the same height. */
+/**
+ * The five labels as chips, the year's lit: ink with lime text, and the others quiet. All the same
+ * height. Their size lets all five sit on one row with the real fonts, with room to spare.
+ */
 function archetypeChips(measure: Measure, chips: ArchetypeWords["chips"]): Block {
-  const padX = 20;
+  const padX = 14;
   const border = 2;
+  const gap = 12;
   const blocks = chips.map((chip) =>
     boxed(
       text(measure, chip.label, {
-        font: body(24, chip.lit ? 600 : 400),
+        font: body(22, chip.lit ? 600 : 400),
         fill: chip.lit ? COLORS.lime : COLORS.onPaper,
         maxWidth: WIDTH - 2 * (padX + border),
         maxLines: 1,
@@ -789,7 +793,7 @@ function archetypeChips(measure: Measure, chips: ArchetypeWords["chips"]): Block
       },
     ),
   );
-  return flow(blocks, WIDTH, 12, 12, 2);
+  return flow(blocks, WIDTH, gap, gap, 2);
 }
 
 function archetypeGroups(measure: Measure, words: ArchetypeWords, context: SceneContext): Block[] {

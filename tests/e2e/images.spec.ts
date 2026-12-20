@@ -307,6 +307,42 @@ for (const [sample, cards] of [
   });
 }
 
+for (const [sample, cards] of [
+  ["CJA", 15],
+  ["AA", 10],
+] as const) {
+  test(`with the real fonts, the five archetypes of the ${sample} image sit on one row inside the margins`, async ({ page }) => {
+    await loadSample(page, sample, cards);
+    const image = page.getByRole("article", { name: "Your archetype", exact: true }).locator("svg");
+    const { chips, pills } = await image.evaluate((svg) => {
+      const texts = [...svg.querySelectorAll("text")];
+      // The chips come after the label, which may itself read "The architect".
+      const first = texts.map((text) => text.textContent).lastIndexOf("The architect");
+      return {
+        chips: texts.slice(first, first + 5).map((text) => ({
+          text: text.textContent,
+          y: Number(text.getAttribute("y")),
+          left: Number(text.getAttribute("x")),
+          right: text.getNumberOfChars() === 0 ? 0 : text.getEndPositionOfChar(text.getNumberOfChars() - 1).x,
+        })),
+        // The pills are the only shapes with a border of 2.
+        pills: [...svg.querySelectorAll("path[stroke-width='2']")].map((path) => {
+          const box = (path as SVGPathElement).getBBox();
+          return { y: box.y, left: box.x, right: box.x + box.width };
+        }),
+      };
+    });
+    expect(chips.map((chip) => chip.text)).toEqual(["The architect", "The collaborator", "The builder", "The refiner", "The keeper"]);
+    expect(new Set(chips.map((chip) => chip.y)).size, "the chips' lines").toBe(1);
+    expect(pills).toHaveLength(5);
+    expect(new Set(pills.map((pill) => pill.y)).size, "the pills' rows").toBe(1);
+    for (const one of [...chips, ...pills]) {
+      expect(one.left).toBeGreaterThanOrEqual(88);
+      expect(one.right).toBeLessThanOrEqual(1080 - 88);
+    }
+  });
+}
+
 test("a wide-set name full of letter pairs that a font tucks together stays inside the margin", async ({ page }) => {
   await loadSample(page, "CJA", 15);
   // Pairs such as "AV", "AW", "TA" and "YA" are set closer than their letters' widths.
