@@ -1244,7 +1244,8 @@ html.is-playing {
 
 /*
  * In a forced colors mode, e.g., Windows high contrast, the system paints every ground alike. A
- * pressed toggle takes the system's highlight, and a switch keeps a line around its track and a knob.
+ * pressed toggle takes the system's highlight, a switch keeps a line around its track and a knob,
+ * and a badge keeps its dot.
  */
 @media (forced-colors: active) {
   .button-small[aria-pressed="true"],
@@ -1259,7 +1260,10 @@ html.is-playing {
     border: 1px solid CanvasText;
   }
 
-  .switch-knob {
+  .switch-knob,
+  .file-label::before,
+  .file-read .file-label::before,
+  .file-bad .file-label::before {
     forced-color-adjust: none;
     background: CanvasText;
   }
