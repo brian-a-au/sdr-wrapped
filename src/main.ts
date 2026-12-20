@@ -20,6 +20,8 @@ const buttons = [
   element("try-sample-aa"),
   element("start-over"),
   element("download-all"),
+  // The player is not opened while the page is busy, so nothing in it draws the cards again then.
+  element("play"),
 ];
 
 let held: Held = { files: [], onlySample: false, sampleFiles: 0 };
@@ -100,7 +102,7 @@ async function add(getSources: () => Promise<FileSource[]>, sample = false): Pro
         : "These files cannot be used together.",
     );
   } catch {
-    showStatus("Something went wrong while reading. Reload the page and try again.");
+    showStatus("Something went wrong while reading. Try again, or reload the page.");
   } finally {
     setBusy(false);
   }

@@ -425,7 +425,34 @@ describe("the words for files with no created dates", () => {
 
   it("give the summary a tile for changes, not for what was created", () => {
     const summary = summaryWords(cards, { implementationName: "Ours", sample: false });
-    expect(summary?.tiles[0]).toEqual({ label: "CHANGES", big: "4", small: "segments and calc metrics, created or edited" });
+    // With both families the tile names none, as the busiest month tile beside it. The card names them.
+    expect(summary?.tiles[0]).toEqual({ label: "CHANGES", big: "4", small: "created or edited" });
+  });
+
+  it("name the one family counted on the tile for changes", () => {
+    const segments = { ...cards, yearInNumbers: { ...counts, counted: ["segment" as const] } };
+    expect(summaryWords(segments, { implementationName: "Ours", sample: false })?.tiles[0]).toEqual({
+      label: "CHANGES",
+      big: "4",
+      small: "segments, created or edited",
+    });
+    const one = { ...cards, yearInNumbers: { ...counts, edited: 1, counted: ["segment" as const] } };
+    expect(summaryWords(one, { implementationName: "Ours", sample: false })?.tiles[0]).toEqual({
+      label: "CHANGES",
+      big: "1",
+      small: "segment, created or edited",
+    });
+  });
+
+  it("name no family on the tile for changes with calculated metrics alone", () => {
+    for (const edited of [1, 4]) {
+      const metrics = { ...cards, yearInNumbers: { ...counts, edited, counted: ["calculatedMetric" as const] } };
+      expect(summaryWords(metrics, { implementationName: "Ours", sample: false })?.tiles[0]).toEqual({
+        label: "CHANGES",
+        big: String(edited),
+        small: "created or edited",
+      });
+    }
   });
 });
 

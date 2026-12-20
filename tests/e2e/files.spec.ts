@@ -74,11 +74,39 @@ test("a load that fails while it is shown leaves the files held before it, and t
     });
   });
   await chooseFiles(page, [fixture("cja", "cja-sdr-2026-01.json")]);
-  await expect(page.locator("#status")).toHaveText("Something went wrong while reading. Reload the page and try again.");
+  await expect(page.locator("#status")).toHaveText("Something went wrong while reading. Try again, or reload the page.");
+  // Nothing was loaded, so the page is as it was: no "What was read" section, and the large heading.
+  await expect(page.locator("#loaded")).toBeHidden();
+  await expect(page.locator("#page")).not.toHaveClass(/is-loaded/);
 
   await chooseFiles(page, [fixture("cja", "cja-sdr-2026-02.json")]);
   await expect(page.locator("#status")).toHaveText("Done. 1 of 1 read.");
+  await expect(page.locator("#loaded")).toBeVisible();
+  await expect(page.locator("#page")).toHaveClass(/is-loaded/);
   await expect(page.locator("#chips > *").nth(2)).toHaveText("1 snapshot, Feb 2026");
+});
+
+test("a load that fails after files from more than one implementation leaves their message", async ({ page }) => {
+  await page.goto("./");
+  await chooseFiles(page, [fixture("cja", "cja-sdr-2026-01.json"), fixture("aa", "aa-snapshot-2026-01.json")]);
+  const message = `These files are from more than one implementation: ${cja.implementation.id}, ${aa.implementation.id}. Load the files of one report suite or one data view at a time.`;
+  await expect(page.getByRole("alert")).toHaveText(message);
+  // The test, not the page, makes the browser fail once while the page shows the next file.
+  await page.evaluate(() => {
+    Object.defineProperty(HTMLElement.prototype, "replaceChildren", {
+      configurable: true,
+      value() {
+        Reflect.deleteProperty(HTMLElement.prototype, "replaceChildren");
+        throw new Error("A failure made by the test.");
+      },
+    });
+  });
+  await chooseFiles(page, [fixture("cja", "cja-sdr-2026-02.json")]);
+  await expect(page.locator("#status")).toHaveText("Something went wrong while reading. Try again, or reload the page.");
+  await expect(page.getByRole("alert")).toHaveText(message);
+  await expect(page.locator("#loaded")).toBeVisible();
+  await expect(page.locator("#page")).toHaveClass(/is-loaded/);
+  await expect(page.locator("#files .file")).toHaveCount(2);
 });
 
 test("after a load that fails, a change of the zone or the year draws the files held, never the failed ones", async ({ page }) => {
@@ -97,7 +125,7 @@ test("after a load that fails, a change of the zone or the year draws the files 
     });
   });
   await chooseFiles(page, [fixture("cja", "cja-sdr-2026-02.json")]);
-  await expect(page.locator("#status")).toHaveText("Something went wrong while reading. Reload the page and try again.");
+  await expect(page.locator("#status")).toHaveText("Something went wrong while reading. Try again, or reload the page.");
   // The cards, and so "Download all", are those of the files held.
   await expect(page.locator("#card-list article")).toHaveCount(cards);
 
@@ -138,7 +166,7 @@ test("after a load of another implementation that fails while its cards are draw
   });
   // Files of the person's own from another implementation take the sample's place.
   await chooseFiles(page, [fixture("cja", "cja-sdr-2026-01.json")]);
-  await expect(page.locator("#status")).toHaveText("Something went wrong while reading. Reload the page and try again.");
+  await expect(page.locator("#status")).toHaveText("Something went wrong while reading. Try again, or reload the page.");
 
   await expect(field).toHaveValue("Orbit Lab");
   await expect.poll(async () => (await summary.allTextContents()).join(" ")).toContain("Orbit Lab, ");

@@ -18,6 +18,7 @@ import { sceneToSvg } from "../render/svg.ts";
 import { zip } from "../render/zip.ts";
 import { canCopyImage, canCopyText, canSharePng, copyImage, copyText, isNoFailure, sharePng, showDone, stopCopied } from "./copy.ts";
 import { altText, cardsNote, imageName, yearsToTry } from "./describe.ts";
+import { type PlayerCard, setPlayerCards } from "./player.ts";
 import { homeZone, zoneList } from "./zones.ts";
 
 interface Drawn {
@@ -152,11 +153,14 @@ function hasName(cards: Cards, key: CardKey | "summary"): key is CardKey {
   return key === "family-grew" && (cards.familyGrew?.newest.length ?? 0) > 0;
 }
 
-/** A switch on a card that hides the name of its component, or its tags. */
-function hideButton(key: CardKey, describedBy: string): HTMLElement {
+/**
+ * A switch on a card that hides the name of its component, or its tags. The same choice holds on
+ * the page and in the player, so a name hidden in one is hidden in the other.
+ */
+function hideButton(key: CardKey, describedBy: string, prefix: string): HTMLElement {
   const isHidden = choices.hideNames.has(key);
   const button = make("button", "button button-small", key === "top-tags" ? "Hide tags" : "Hide name");
-  button.id = `hide-${key}`;
+  button.id = `${prefix}hide-${key}`;
   button.setAttribute("type", "button");
   button.setAttribute("aria-pressed", String(isHidden));
   button.setAttribute("aria-describedby", describedBy);
@@ -164,7 +168,7 @@ function hideButton(key: CardKey, describedBy: string): HTMLElement {
     if (isHidden) choices.hideNames.delete(key);
     else choices.hideNames.add(key);
     render();
-    // The cards were drawn again, so the focus goes back to the new button.
+    // The cards were drawn again, so the focus goes back to the new button: the player's own when it was in the player.
     document.getElementById(button.id)?.focus();
   });
   return button;
@@ -222,12 +226,24 @@ interface Can {
   share: boolean;
 }
 
-function drawCard(words: CardWords | SummaryWords, image: Drawn, canHide: boolean, can: Can, onError: () => void): HTMLElement {
+/**
+ * Draws a card with its buttons. `prefix` goes before every id it sets: "" on the page, and
+ * "player-" in the player, so no id is in the document twice. Both take the PNG from the same
+ * `Drawn`, so a card's PNG, copy and share are the same in either place.
+ */
+function drawCard(
+  words: CardWords | SummaryWords,
+  image: Drawn,
+  canHide: boolean,
+  can: Can,
+  onError: () => void,
+  prefix: string,
+): HTMLElement {
   const card = document.createElement("article");
-  // The summary leads, larger than the other cards.
-  card.className = words.key === "summary" ? "card card-featured" : "card";
+  // On the page, the summary leads, larger than the other cards. In the player, every card is one size.
+  card.className = words.key === "summary" && prefix === "" ? "card card-featured" : "card";
   const title = make("h3", "card-name", words.name);
-  title.id = `card-${words.key}`;
+  title.id = `${prefix}card-${words.key}`;
   card.setAttribute("aria-labelledby", title.id);
 
   // A screen reader skips the image and reads the same words as text below.
@@ -236,25 +252,33 @@ function drawCard(words: CardWords | SummaryWords, image: Drawn, canHide: boolea
   svg.setAttribute("aria-hidden", "true");
 
   const buttons = make("div", "card-buttons", "");
-  if (canHide && words.key !== "summary") buttons.append(hideButton(words.key, title.id));
+  if (canHide && words.key !== "summary") buttons.append(hideButton(words.key, title.id, prefix));
   // Safari allows a copy only inside the click, so the PNG is asked for there and not awaited.
   if (can.copyImage)
     buttons.append(
-      doButton(`copy-${words.key}`, "Copy", `Copy ${words.name} as an image`, (isShown) => copyImage(copiedPng(image, isShown)), COPIED),
+      doButton(
+        `${prefix}copy-${words.key}`,
+        "Copy",
+        `Copy ${words.name} as an image`,
+        (isShown) => copyImage(copiedPng(image, isShown)),
+        COPIED,
+      ),
     );
   // The alt text is made at the click from the words shown then, so a hidden name is hidden here too.
   if (can.copyText)
-    buttons.append(doButton(`alt-${words.key}`, "Alt text", `Copy alt text for ${words.name}`, () => copyText(altText(words)), COPIED));
+    buttons.append(
+      doButton(`${prefix}alt-${words.key}`, "Alt text", `Copy alt text for ${words.name}`, () => copyText(altText(words)), COPIED),
+    );
   // A share that works says nothing here: the share sheet itself is the answer. Closing it is no failure.
   if (can.share)
     buttons.append(
-      doButton(`share-${words.key}`, "Share", `Share ${words.name}`, (isShown) => sharePng(image.file, pngBytes(image), isShown), {
+      doButton(`${prefix}share-${words.key}`, "Share", `Share ${words.name}`, (isShown) => sharePng(image.file, pngBytes(image), isShown), {
         failed: "Not shared",
         quiet: isNoFailure,
       }),
     );
   buttons.append(
-    cardButton(`png-${words.key}`, "PNG", `Download ${words.name} as PNG`, () => {
+    cardButton(`${prefix}png-${words.key}`, "PNG", `Download ${words.name} as PNG`, () => {
       const at = draws;
       savePng(image, () => draws === at).catch(onError);
     }),
@@ -275,6 +299,8 @@ function render(): void {
   draws += 1;
   drawn = [];
   const articles: HTMLElement[] = [];
+  // The same cards for the player, in the order of the files: the summary last, as the recap.
+  const playerCards: PlayerCard[] = [];
   let count = 0;
   if (shown) {
     const { model, sample, onError } = shown;
@@ -296,7 +322,9 @@ function render(): void {
         png: null,
       };
       drawn.push(image);
-      const article = drawCard(words, image, CARDS_WITH_NAMES.some((key) => key === words.key) && hasName(cards, words.key), can, onError);
+      const canHide = CARDS_WITH_NAMES.some((key) => key === words.key) && hasName(cards, words.key);
+      const article = drawCard(words, image, canHide, can, onError, "");
+      playerCards.push({ name: words.name, draw: () => drawCard(words, image, canHide, can, onError, "player-") });
       // The summary is drawn last, so its file comes last in the archive, but it is shown first.
       if (words.key === "summary") articles.unshift(article);
       else articles.push(article);
@@ -312,16 +340,20 @@ function render(): void {
   }
   element("cards").hidden = articles.length === 0;
   element("card-list").replaceChildren(...articles);
+  // An open player draws its card again from these, and shuts when there is none.
+  setPlayerCards(playerCards);
 }
 
 /**
  * Draws the cards again with what the person chose, e.g., when the page's fonts came after the cards
- * were laid out. The focus on a control of a card goes back to the same control. With no cards, it does nothing.
+ * were laid out. The focus on a control of a card, on the page or in the player, goes back to the
+ * same control. With no cards, it does nothing.
  */
 export function redrawCards(): void {
   if (!shown) return;
   const focused = document.activeElement;
-  const id = focused instanceof HTMLElement && element("card-list").contains(focused) ? focused.id : "";
+  const onCard = focused instanceof HTMLElement && (element("card-list").contains(focused) || element("player-stage").contains(focused));
+  const id = onCard ? focused.id : "";
   render();
   if (id) document.getElementById(id)?.focus();
 }

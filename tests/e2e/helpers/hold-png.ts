@@ -45,6 +45,12 @@ export async function holdPng(page: Page): Promise<void> {
   });
 }
 
+/**
+ * How long a PNG may take to arrive once nothing holds it. Headless Chromium makes a canvas's PNG
+ * when it is idle, and on a busy computer it can wait about seven seconds for that.
+ */
+export const MAKING_PNG = { timeout: 15_000 };
+
 /** Lets every held PNG go. */
 export async function releasePng(page: Page): Promise<void> {
   await page.evaluate(() => (globalThis as unknown as { held: Held }).held.release());

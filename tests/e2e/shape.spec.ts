@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import type { Download, Page } from "@playwright/test";
 import { expected } from "./helpers/files.ts";
 import { cardsInPageFonts } from "./helpers/fonts.ts";
-import { holdPng, pngsRead, releasePng } from "./helpers/hold-png.ts";
+import { holdPng, MAKING_PNG, pngsRead, releasePng } from "./helpers/hold-png.ts";
 import { layoutProblems } from "./helpers/layout.ts";
 import { isPng, readPng, readZip } from "./helpers/png.ts";
 import { expect, test } from "./helpers/test.ts";
@@ -125,7 +125,7 @@ test("a PNG made after a change of shape is not saved", async ({ page }) => {
   // Once the page has the PNG's bytes, it decides before the test can look.
   await expect.poll(async () => pngsRead(page)).toBe(1);
   await png.click();
-  await expect.poll(() => downloads.length).toBeGreaterThanOrEqual(1);
+  await expect.poll(() => downloads.length, MAKING_PNG).toBeGreaterThanOrEqual(1);
   const [only] = downloads;
   expect(downloads.map((file) => file.suggestedFilename())).toEqual([`sdr-wrapped-${cja.year}-5-vintage-story.png`]);
   if (only) expect(readPng(await saved(only)).height).toBe(1920);

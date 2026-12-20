@@ -4,6 +4,28 @@ All notable changes to sdr-wrapped are listed here. The project follows [semanti
 
 ## Unreleased
 
+## 0.4.0 (2026-12-19)
+
+### Added
+
+- A "Play" button next to "Download all as PNG" shows your cards one at a time, large, in a player over the page, with the summary last. A rail on top and a count, e.g., "4 of 15", say where you are.
+- In the player, "Previous" and "Next" and the left and right arrow keys move between the cards, and Space shows the next. Space moves only when the focus is not on a button. On a button, it presses that button.
+- A swipe to the left on the image shows the next card, and a swipe to the right the card before. A tap on the right half of the image shows the next card, and a tap on the left half the card before. Both work with a finger or a mouse.
+- Escape, "Close" or a click on the dark ground around the player closes it.
+- An "Auto-play" switch shows each card for six seconds, while its part of the rail fills, then the next. It is off each time the player opens.
+- "Auto-play" turns off after the last card's six seconds, on a move by hand, on a press of a card's button, on "Replay", when the player closes, and when the tab is hidden.
+- The last card has "Replay", which goes back to the first card, and "Download all as PNG", which closes the player and saves every image in one zip file, as the button on the page does.
+- Each card in the player has its usual buttons: "Hide name" or "Hide tags", "Copy", "Alt text", "Share" and "PNG". They hand over the same PNG as on the page. A name or tags hidden in the player are hidden on the page too, and the other way round.
+- The image in the player is in the shape chosen on the page, square or story, and it fits in the browser window.
+- With reduced motion set on your computer, the rail does not fill by degrees: the part for the card shown is full at once. "Auto-play" still changes the card every six seconds.
+- Nothing you do in the player is stored, "Auto-play" included.
+
+### Fixed
+
+- When the files give no created dates, the summary's "CHANGES" tile now says "created or edited", as the busiest month tile beside it does, and names the family only for segments alone, e.g., "segments, created or edited". Before, it named every family counted, and that longer line did not always fit the tile.
+- After a load that goes wrong, the status now says "Something went wrong while reading. Try again, or reload the page." Before, it told you to reload the page, which is no longer needed and loses what was loaded.
+- A first load that goes wrong no longer leaves an empty "What was read" section and the page's heading made smaller. A load that goes wrong now leaves the page as it was, and a message about files from more than one implementation stays.
+
 ## 0.3.1 (2026-12-19)
 
 ### Fixed
