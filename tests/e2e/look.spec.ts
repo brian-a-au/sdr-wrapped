@@ -545,6 +545,8 @@ for (const where of ["page", "player"] as const) {
     const plainHover = await looksOf(page, selector);
     await hide.click();
     await expect(page.locator(selector)).toHaveAttribute("aria-pressed", "true");
+    // At once, with the pointer still on the button.
+    const clicked = await looksOf(page, selector);
     await page.mouse.move(0, 0);
     await page.locator(selector).blur();
     const pressed = await looksOf(page, selector);
@@ -565,6 +567,121 @@ for (const where of ["page", "player"] as const) {
     expect(plainHover.ground, "hover differs from rest, not pressed").not.toBe(plain.ground);
     expect(pressedHover.ground, "hover differs from rest, pressed").not.toBe(pressed.ground);
     expect(pressedFocus.outline, "a focus ring when pressed").toBe("solid 3px");
+    // Four looks a person can tell apart, and a click shows a plain change under the pointer.
+    expect(plainHover.ground, "hover, not pressed, differs from pressed").not.toBe(pressed.ground);
+    expect(new Set([plain.ground, plainHover.ground, pressed.ground, pressedHover.ground]).size).toBe(4);
+    expect(clicked.ground).toBe(pressedHover.ground);
+    expect(contrastOf(clicked.ground, plainHover.ground), "the click is plain to see").toBeGreaterThanOrEqual(3);
+    for (const look of [plainHover, pressed, pressedHover]) expect(contrastOf(look.text, look.ground)).toBeGreaterThanOrEqual(4.5);
+  });
+}
+
+/** The contrast of two colors given as "rgb(r, g, b)". */
+function contrastOf(a: string, b: string): number {
+  const [light, dark] = [a, b]
+    .map((color) => {
+      const [red = 0, green = 0, blue = 0] = (color.match(/\d+/g) ?? []).map((part) => {
+        const value = Number(part) / 255;
+        return value <= 0.039_28 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+    })
+    .toSorted((x, y) => y - x);
+  return ((light ?? 0) + 0.05) / ((dark ?? 0) + 0.05);
+}
+
+for (const pageWidth of [1280, 1024, 768]) {
+  test(`at ${pageWidth} wide with AA files, the controls leave no hole where "People" was`, async ({ page }) => {
+    await page.setViewportSize({ width: pageWidth, height: 900 });
+    await page.goto("./");
+    await page.getByRole("button", { name: "Try with sample AA SDR data" }).click();
+    await expect(page.locator("#status")).toHaveText(/^Done\./);
+    const inside = await panel(page);
+    const placed = (await controls(page)).filter((one) => one.id !== "names-switch");
+    const last = placed.at(-1);
+    expect(last?.id).toBe("card-name");
+    expect(Math.abs((last?.control.right ?? 0) - inside.right), "the last control ends at the panel's inner right").toBeLessThan(1);
+  });
+}
+
+test('after a load, "Choose files" looks and behaves as the other outline buttons', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await loadSample(page);
+  await page.mouse.move(0, 0);
+  const [rest, playRest] = [await looksOf(page, "#choose-files"), await looksOf(page, "#play")];
+  await page.locator("#play").hover();
+  const playHover = await looksOf(page, "#play");
+  await page.locator("#choose-files").hover();
+  const hover = await looksOf(page, "#choose-files");
+  expect(rest).toEqual(playRest);
+  expect(hover).toEqual(playHover);
+});
+
+test('at 1280 wide, the drop zone\'s words keep "sdr-grader" on one line', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("./");
+  const lines = await page.locator(".drop-text").evaluate((element) => {
+    const text = element.firstChild;
+    const at = text?.textContent?.indexOf("sdr-grader") ?? -1;
+    if (!text || at < 0) return -1;
+    const range = document.createRange();
+    range.setStart(text, at);
+    range.setEnd(text, at + "sdr-grader".length);
+    return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+  });
+  expect(lines).toBe(1);
+});
+
+test("under dragged files, the drop zone is not lighter than at rest", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("./");
+  const zone = page.locator("#drop-zone");
+  const ground = () => zone.evaluate((element) => getComputedStyle(element).backgroundColor);
+  const rest = await ground();
+  const transfer = await page.evaluateHandle(() => {
+    const data = new DataTransfer();
+    data.items.add(new File(["{}"], "a.json", { type: "application/json" }));
+    return data;
+  });
+  await zone.dispatchEvent("dragenter", { dataTransfer: transfer });
+  await expect(zone).toHaveClass(/is-over/);
+  const over = await ground();
+  // A darker ground has a higher contrast against white.
+  expect(contrastOf(over, "rgb(255, 255, 255)")).toBeGreaterThan(contrastOf(rest, "rgb(255, 255, 255)"));
+  await expect(zone).toHaveCSS("border-top-style", "solid");
+});
+
+for (const where of ["page", "player"] as const) {
+  test(`on the ${where}, Tab goes from a card's hide button to "Copy", "Alt text", "Share" and "PNG"`, async ({ page, browserName }) => {
+    // The share sheet is made available, as the share tests do.
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "canShare", { value: () => true, configurable: true });
+      Object.defineProperty(navigator, "share", { value: async () => {}, configurable: true });
+    });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await loadSample(page);
+    const prefix = where === "page" ? "" : "player-";
+    if (where === "player") {
+      await page.getByRole("button", { name: "Play", exact: true }).click();
+      for (let step = 0; step < 15 && !(await page.locator("#player-hide-vintage").count()); step += 1)
+        await page.keyboard.press("ArrowRight");
+    }
+    const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+    await page.locator(`#${prefix}hide-vintage`).focus();
+    const ids: string[] = [];
+    for (let step = 0; step < 4; step += 1) {
+      await page.keyboard.press(tab);
+      ids.push(await page.evaluate(() => document.activeElement?.id ?? ""));
+    }
+    const shown = await page
+      .locator(`#${prefix}hide-vintage`)
+      .locator("xpath=..")
+      .locator("button")
+      .evaluateAll((buttons) => buttons.map((button) => button.id));
+    // "Copy" only where the browser can put an image on the clipboard.
+    const expected = ["copy", "alt", "share", "png"].map((key) => `${prefix}${key}-vintage`).filter((id) => shown.includes(id));
+    expect(expected.length).toBeGreaterThanOrEqual(3);
+    expect(ids.slice(0, expected.length)).toEqual(expected);
   });
 }
 

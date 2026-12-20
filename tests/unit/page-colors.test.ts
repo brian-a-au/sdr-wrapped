@@ -51,9 +51,14 @@ describe("the colors of the page", () => {
     ["text-note", "problem-bg"],
     // The heading of the dark panel.
     ["on-ink-soft", "ink"],
-    // A pressed hide button, and a pressed one under the pointer.
+    // A hide button on, and on under the pointer (off under the pointer is ink on chip, above). A solid button under the pointer.
     ["#ffffff", "ink"],
+    ["#ffffff", "text-soft"],
     ["#ffffff", "ink-hover"],
+    // The drop zone under dragged files: its title, words and sample line.
+    ["ink", "line"],
+    ["text-soft", "line"],
+    ["text-note", "line"],
   ])("text in %s on %s is 4.5 to 1 or more", (text, ground) => {
     expect(contrast(text, ground)).toBeGreaterThanOrEqual(4.5);
   });

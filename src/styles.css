@@ -207,9 +207,15 @@ h1 {
   gap: 14px;
 }
 
-.page.is-loaded #choose-files:not(:hover) {
+.page.is-loaded #choose-files {
   background: transparent;
   color: var(--ink);
+}
+
+.page.is-loaded #choose-files:hover {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #ffffff;
 }
 
 .page.is-loaded .privacy {
@@ -241,10 +247,11 @@ h1 {
   text-align: center;
 }
 
+/* Under dragged files: a solid line and a ground a step deeper than at rest. */
 .drop-zone.is-over {
   border-style: solid;
   border-color: var(--ink);
-  background: var(--panel);
+  background: var(--line);
 }
 
 /* The icon in a small tile. */
@@ -265,7 +272,7 @@ h1 {
 
 .drop-text {
   margin: 0;
-  max-width: 500px;
+  max-width: 560px;
   font-size: 15px;
   color: var(--text-soft);
 }
@@ -342,14 +349,23 @@ h1 {
 }
 
 /* A pressed toggle, e.g., "Hide name": the ink ground, as a solid button. */
+/*
+ * A toggle, e.g., "Hide name", has four looks. Off: outline, and a light ground under the pointer.
+ * On: the ink ground, the only dark one, and a softer dark ground under the pointer.
+ */
+.button-small[aria-pressed="false"]:hover {
+  background: var(--chip);
+  color: var(--ink);
+}
+
 .button-small[aria-pressed="true"] {
   background: var(--ink);
   color: #ffffff;
 }
 
 .button-small[aria-pressed="true"]:hover {
-  border-color: var(--ink-hover);
-  background: var(--ink-hover);
+  border-color: var(--text-soft);
+  background: var(--text-soft);
 }
 
 .button-link {
@@ -522,6 +538,13 @@ h1 {
   grid-template-columns: 112px minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1.35fr) auto;
   gap: 16px;
   align-items: end;
+}
+
+/* With no names switch, four columns, so "Name on the cards" ends where the panel does. */
+@media (min-width: 901px) {
+  .controls-grid:has(> .control > [hidden]) {
+    grid-template-columns: 112px minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1.35fr);
+  }
 }
 
 .control {
@@ -1077,9 +1100,13 @@ html.is-playing {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  /* "Name on the cards" takes two columns. */
+  /* "Name on the cards" takes two columns, or the whole line when there is no names switch. */
   .control:nth-child(4) {
     grid-column: span 2;
+  }
+
+  .controls-grid:has(> .control > [hidden]) > :nth-child(4) {
+    grid-column: 1 / -1;
   }
 }
 
