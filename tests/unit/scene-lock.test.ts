@@ -30,10 +30,11 @@ const MISSING =
 const LOCKED_OUT: readonly string[] = ["top-builders", "top-tags", "favorite-function", "approved", "archetype"];
 
 /**
- * 8 combinations × 2 measures, so 16 for each card of a sample and year:
- * CJA 2026, 10 cards: 160. CJA 2025, 8 cards: 128. AA 2026, 7 cards: 112. AA 2025, 6 cards: 96.
+ * 8 combinations × 2 measures, so 16 for each card of a sample and year. The summary counts twice,
+ * as the sample and as a person's own files (summary-own):
+ * CJA 2026, 11: 176. CJA 2025, 9: 144. AA 2026, 8: 128. AA 2025, 7: 112.
  */
-const LOCK_ENTRIES = 496;
+const LOCK_ENTRIES = 560;
 
 const NARROW = new Set(["i", "l", ".", ",", ":", ";", "'", "|", " "]);
 const WIDE = new Set(["m", "w", "M", "W", "@"]);
@@ -77,14 +78,21 @@ function hashes(): Record<string, string> {
       for (const zone of ZONES) {
         const cards = buildCards(model, year, zone);
         for (const [optionName, options] of OPTION_SETS) {
+          // The summary is drawn twice: as the sample, whose footnote is "Sample data.", and as a
+          // person's own files, whose footnote says where its tiles are from. No other card reads sample.
           const summary = summaryWords(cards, { ...options, implementationName: sample.implementation, sample: true });
-          const words: Array<CardWords | SummaryWords> = [...cardWords(cards, options), ...(summary ? [summary] : [])];
+          const own = summaryWords(cards, { ...options, implementationName: sample.implementation, sample: false });
+          const words: Array<[string, CardWords | SummaryWords]> = [
+            ...cardWords(cards, options).map((one): [string, CardWords] => [one.key, one]),
+            ...(summary ? [["summary", summary] as [string, SummaryWords]] : []),
+            ...(own ? [["summary-own", own] as [string, SummaryWords]] : []),
+          ];
           for (const shape of SHAPES) {
             for (const [measureName, measure] of MEASURES) {
-              for (const one of words) {
+              for (const [name, one] of words) {
                 if (LOCKED_OUT.includes(one.key)) continue;
                 const scene = cardScene(one, { year, implementation: sample.implementation, shape }, measure);
-                all[`${sample.name} ${year} ${zone} ${optionName} ${shape} ${measureName} ${scene.key}`] = createHash("sha256")
+                all[`${sample.name} ${year} ${zone} ${optionName} ${shape} ${measureName} ${name}`] = createHash("sha256")
                   .update(JSON.stringify(scene))
                   .digest("hex");
               }
