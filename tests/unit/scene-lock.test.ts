@@ -1,9 +1,13 @@
 /**
  * The lock: a hash of the scene of every card that 0.6.0 leaves alone, and of the summary, on both
- * samples. A change to one of these scenes, by even a pixel, fails here.
+ * samples, in every year the page offers for them. A change to one of these scenes, by even a pixel,
+ * fails here.
  *
- * The lock file is written only by this command, and only when a step of the plan says so:
- * SCENE_LOCK_WRITE=1 npx vitest run tests/unit/scene-lock.test.ts -u
+ * The lock holds scenes, so it does not see what only svg.ts, canvas.ts, a font file or the alt text
+ * carries.
+ *
+ * The lock file is written again only on purpose, when a release means to change a locked card, by
+ * this command: SCENE_LOCK_WRITE=1 npx vitest run tests/unit/scene-lock.test.ts -u
  */
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
@@ -12,11 +16,11 @@ import { describe, expect, it } from "vitest";
 import { buildCards } from "../../src/cards/index.ts";
 import { CARDS_WITH_NAMES, cardWords, type CardWords, summaryWords, type SummaryWords, type TextOptions } from "../../src/cards/text.ts";
 import type { Measure, Shape } from "../../src/render/scene.ts";
+import { yearsToTry } from "../../src/page/describe.ts";
 import { cardScene } from "../../src/render/scenes.ts";
 import { expectedCounts, loadFixtures, modelOf } from "./helpers/fixtures.ts";
 import { measure as even } from "./helpers/measure.ts";
 
-const YEAR = 2026;
 const WRITING = process.env.SCENE_LOCK_WRITE === "1";
 const lockPath = path.join(import.meta.dirname, "scene-lock.json");
 const MISSING =
@@ -25,8 +29,11 @@ const MISSING =
 /** The cards that 0.6.0 changes. They are not locked. */
 const LOCKED_OUT: readonly string[] = ["top-builders", "top-tags", "favorite-function", "approved", "archetype"];
 
-/** 8 combinations × 2 measures × (10 CJA + 7 AA). */
-const LOCK_ENTRIES = 272;
+/**
+ * 8 combinations × 2 measures, so 16 for each card of a sample and year:
+ * CJA 2026, 10 cards: 160. CJA 2025, 8 cards: 128. AA 2026, 7 cards: 112. AA 2025, 6 cards: 96.
+ */
+const LOCK_ENTRIES = 496;
 
 const NARROW = new Set(["i", "l", ".", ",", ":", ";", "'", "|", " "]);
 const WIDE = new Set(["m", "w", "M", "W", "@"]);
@@ -46,9 +53,10 @@ const varied: Measure = (text, font) => {
 };
 
 const { cja, aa } = expectedCounts();
+/** The years the page offers for each sample, newest first. A test checks them against the page's own list. */
 const SAMPLES = [
-  { name: "cja", folders: ["cja", "grader"], implementation: cja.implementation.name as string },
-  { name: "aa", folders: ["aa"], implementation: aa.implementation.name as string },
+  { name: "cja", folders: ["cja", "grader"], implementation: cja.implementation.name as string, years: [2026, 2025] },
+  { name: "aa", folders: ["aa"], implementation: aa.implementation.name as string, years: [2026, 2025] },
 ];
 const ZONES = ["UTC", "Asia/Tokyo"];
 const OPTION_SETS: ReadonlyArray<[string, TextOptions]> = [
@@ -65,19 +73,21 @@ function hashes(): Record<string, string> {
   const all: Record<string, string> = {};
   for (const sample of SAMPLES) {
     const model = modelOf(loadFixtures(...sample.folders));
-    for (const zone of ZONES) {
-      const cards = buildCards(model, YEAR, zone);
-      for (const [optionName, options] of OPTION_SETS) {
-        const summary = summaryWords(cards, { ...options, implementationName: sample.implementation, sample: true });
-        const words: Array<CardWords | SummaryWords> = [...cardWords(cards, options), ...(summary ? [summary] : [])];
-        for (const shape of SHAPES) {
-          for (const [measureName, measure] of MEASURES) {
-            for (const one of words) {
-              if (LOCKED_OUT.includes(one.key)) continue;
-              const scene = cardScene(one, { year: YEAR, implementation: sample.implementation, shape }, measure);
-              all[`${sample.name} ${zone} ${optionName} ${shape} ${measureName} ${scene.key}`] = createHash("sha256")
-                .update(JSON.stringify(scene))
-                .digest("hex");
+    for (const year of sample.years) {
+      for (const zone of ZONES) {
+        const cards = buildCards(model, year, zone);
+        for (const [optionName, options] of OPTION_SETS) {
+          const summary = summaryWords(cards, { ...options, implementationName: sample.implementation, sample: true });
+          const words: Array<CardWords | SummaryWords> = [...cardWords(cards, options), ...(summary ? [summary] : [])];
+          for (const shape of SHAPES) {
+            for (const [measureName, measure] of MEASURES) {
+              for (const one of words) {
+                if (LOCKED_OUT.includes(one.key)) continue;
+                const scene = cardScene(one, { year, implementation: sample.implementation, shape }, measure);
+                all[`${sample.name} ${year} ${zone} ${optionName} ${shape} ${measureName} ${scene.key}`] = createHash("sha256")
+                  .update(JSON.stringify(scene))
+                  .digest("hex");
+              }
             }
           }
         }
@@ -100,6 +110,17 @@ describe("the scene lock", () => {
   it.skipIf(WRITING)("has its lock file, with every entry", () => {
     expect(existsSync(lockPath), MISSING).toBe(true);
     expect(Object.keys(JSON.parse(readFileSync(lockPath, "utf8")) as object)).toHaveLength(LOCK_ENTRIES);
+  });
+
+  it("locks every year the page offers for each sample, in each zone", () => {
+    for (const sample of SAMPLES) {
+      const model = modelOf(loadFixtures(...sample.folders));
+      for (const zone of ZONES) {
+        // As chooseYear in src/page/cards-view.ts fills the "Year" select.
+        const offered = yearsToTry(model, zone).filter((year) => cardWords(buildCards(model, year, zone)).length > 0);
+        expect(offered, `${sample.name} in ${zone}`).toEqual(sample.years);
+      }
+    }
   });
 
   it.skipIf(WRITING)("draws the nine cards that 0.6.0 leaves alone, and the summary, as before", () => {
