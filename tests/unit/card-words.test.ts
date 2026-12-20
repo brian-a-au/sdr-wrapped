@@ -229,7 +229,7 @@ describe("the parts of the busiest day and archetype cards", () => {
     ]);
   });
 
-  it("archetype: five chips for every label, with only that label lit, and the sentence and the numbers as before", () => {
+  it("archetype: five chips for every label, with only that label lit, and the sentence and the numbers of that label", () => {
     const archetypes: Array<NonNullable<Cards["archetype"]>> = [
       { label: "The architect", functionsInUse: 8, highestScore: 80, counted: ["calculatedMetric"] },
       { label: "The collaborator", owners: 5, created: 5, counted: ["segment"] },

@@ -1012,7 +1012,7 @@ export function linesOf(words: CardWords | SummaryWords): string[] {
         ...words.stats.map(rowLine),
       ];
     case "favorite-function":
-      // The image draws no rank on the next two rows, so their lines have none either.
+      // The image draws no rank on the next rows, up to four, so their lines have none either.
       return [words.lead, words.favorite, words.detail, ...words.rows.map((row) => `${row.name}, ${row.count}`)];
     case "top-tags":
       return [words.title, words.lead, ...words.rows.map(rankedLine)];

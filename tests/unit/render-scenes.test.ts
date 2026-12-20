@@ -611,6 +611,8 @@ describe("the scenes of the CJA year", () => {
         for (const [name, scale] of [
           ["the test's", measure],
           ["a wider", wide],
+          // So wide the chips take four rows: none is left out.
+          ["a far wider", (text: string, font: { size: number }) => Array.from(text).length * font.size * 1.5],
         ] as const) {
           const scene = cardScene(one, { year: YEAR, implementation: "Ours", shape }, scale);
           const what = `${archetype.label}, ${shape}, ${name} measure`;
@@ -927,14 +929,23 @@ function detailLines(scene: Scene): TextItem[] {
   );
 }
 
-/** What a test of a fuller card is called. */
+/** "1 row" or "2 rows". */
+function counted(count: number, one: string, many: string): string {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
+/** What a test of a fuller card is called: true of the card, and its own. */
 function called(one: CardWords): string {
-  if (one.key === "approved")
-    return `approved (${one.big}) with ${one.split.length} families and ${one.thisYear === "" ? "no" : "a"} line of the year`;
+  if (one.key === "approved") {
+    // The split is empty when one family has an approved one.
+    const families = counted(Math.max(1, one.split.length), "family", "families");
+    const line = one.thisYear === "" ? "no line of the year" : `a line of the year of ${one.thisYear.length} characters`;
+    return `approved (${one.big}) with ${families} and ${line}`;
+  }
   if (one.key === "archetype")
-    return `archetype (${one.label}) with ${one.stats.length} numbers of ${one.stats[0]?.big.length ?? 0} characters`;
-  const favorite = one.key === "favorite-function" ? ` (${one.favorite.slice(0, 12)})` : "";
-  return `${one.key}${favorite} with ${"rows" in one ? one.rows.length : 0} rows`;
+    return `archetype (${one.label}) with ${counted(one.stats.length, "number", "numbers")} of ${counted(one.stats[0]?.big.length ?? 0, "character", "characters")}`;
+  const favorite = one.key === "favorite-function" ? ` (${one.favorite.slice(0, 12).trim()})` : "";
+  return `${one.key}${favorite} with ${counted("rows" in one ? one.rows.length : 0, "row", "rows")}`;
 }
 
 /** Rows of top tags with these names and the longest counts. */
@@ -1352,7 +1363,7 @@ describe("scenes with words that are hard to fit", () => {
     },
   ];
 
-  // The cards 0.6.0 made fuller, with the most they can hold. Each is checked on its own below.
+  // Top builders, favorite function, top tags, approved and the archetype, with the most they can hold. Each is checked on its own below.
   const builders = "1,234,567 people created 1,234,567 segments and calculated metrics this year.";
   const tags = "1,234,567 components carry 1,234,567 different tags.";
   const fuller: CardWords[] = [
@@ -1613,7 +1624,7 @@ describe("scenes with words that are hard to fit", () => {
       };
     };
 
-    it("stays on one line whenever a size fits it there, so a short name is drawn as before", () => {
+    it("stays on one line whenever a size fits it there, so a short name takes one line", () => {
       for (const favorite of ["Division", "If", "Segment filter"]) {
         const { lines } = drawn({ ...sample, favorite }, square);
         expect(lines).toHaveLength(1);

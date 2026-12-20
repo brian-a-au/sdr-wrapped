@@ -24,6 +24,8 @@ const WRITING = process.env.SCENE_LOCK_WRITE === "1";
 const lockPath = path.join(import.meta.dirname, "scene-lock.json");
 const MISSING =
   "tests/unit/scene-lock.json is missing. It is written only by SCENE_LOCK_WRITE=1 npx vitest run tests/unit/scene-lock.test.ts -u";
+const MOVED =
+  "A card's scene moved. If the change means to move it, write the lock again with SCENE_LOCK_WRITE=1 npx vitest run tests/unit/scene-lock.test.ts -u, and name the cards that moved in the commit message. If it does not, find what moved it.";
 
 /**
  * 8 combinations × 2 measures, so 16 for each card of a sample and year. The summary counts twice,
@@ -56,6 +58,7 @@ const SAMPLES = [
   { name: "aa", folders: ["aa"], implementation: aa.implementation.name as string, years: [2026, 2025] },
 ];
 const ZONES = ["UTC", "Asia/Tokyo"];
+/** "names": people's names on, and every component name and tag hidden. */
 const OPTION_SETS: ReadonlyArray<[string, TextOptions]> = [
   ["default", {}],
   ["names", { showNames: true, hideNames: new Set(CARDS_WITH_NAMES) }],
@@ -129,7 +132,7 @@ describe("the scene lock", () => {
   it.skipIf(WRITING)("draws every card and the summary as the lock holds them", () => {
     const text = lockText();
     expect(existsSync(lockPath), MISSING).toBe(true);
-    expect(text).toBe(readFileSync(lockPath, "utf8"));
+    expect(text, MOVED).toBe(readFileSync(lockPath, "utf8"));
   });
 
   it.runIf(WRITING)("writes the lock", async () => {

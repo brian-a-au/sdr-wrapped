@@ -4,10 +4,10 @@
  * the year.
  *
  * The card celebrates what was approved. It counts only the components whose file says yes or
- * no, and never how many say either. A year with nothing approved gets no card, so the card
- * never points at what was not. Only CJA files say.
+ * no, and never shows how many say yes or no in all, nor a share of them. A year with nothing
+ * approved gets no card, so the card never points at what was not. Only CJA files say.
  */
-import { changedKeys, datedOf, type DatedFamily, keyOf, type YearView } from "./year-view.ts";
+import { changedKeys, datedOf, type DatedFamily, FAMILIES, keyOf, type YearView } from "./year-view.ts";
 
 export interface ApprovedCard {
   approved: number;
@@ -21,8 +21,6 @@ export interface ApprovedCard {
   /** The families that say yes or no, in the order segments, calculated metrics. */
   counted: DatedFamily[];
 }
-
-const FAMILIES: readonly DatedFamily[] = ["segment", "calculatedMetric"];
 
 export function approved(view: YearView): ApprovedCard | null {
   const changed = changedKeys(view);

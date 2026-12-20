@@ -114,7 +114,7 @@ function card(measure: Measure, key: string, theme: Theme, context: SceneContext
 
 /** The least space between the groups of a card, top to bottom. */
 const GROUP_GAP = 24;
-/** The least space between the groups of a card that 0.6.0 made fuller, on the samples. */
+/** The least space between the groups of top builders, favorite function, top tags, approved and the archetype, on the samples. */
 const LEAST_GAP = 40;
 
 /**
@@ -370,7 +370,7 @@ interface RankSizes {
   rowGap: number;
 }
 
-/** Up to three rows, as the cards had them before there were five. */
+/** One to three rows, at the larger sizes. */
 const FEW_ROWS: RankSizes = { name: 48, track: TRACK, nameGap: 10, disc: 84, rank: 44, rowGap: RANK_GAP };
 /** Four or five rows are a little smaller, so the card keeps room between its groups. */
 const MANY_ROWS: RankSizes = { name: 44, track: 16, nameGap: 8, disc: 72, rank: 38, rowGap: 20 };
@@ -445,13 +445,16 @@ function titled(measure: Measure, theme: Theme, title: string, lead: string): Bl
   );
 }
 
-function topBuildersGroups(measure: Measure, words: TopBuildersWords, context: SceneContext): Block[] {
+function topBuildersGroups(measure: Measure, words: TopBuildersWords, context: SceneContext): Grouped {
   const theme = LIME;
   const rows = words.rows.map((line) => ({ ...line, name: line.builder }));
-  return cardBlocks(measure, theme, context, words.footnote, [
-    titled(measure, theme, words.title, words.lead),
-    ranked(measure, rows, RANK_ON_LIME, true),
-  ]);
+  return {
+    theme,
+    groups: cardBlocks(measure, theme, context, words.footnote, [
+      titled(measure, theme, words.title, words.lead),
+      ranked(measure, rows, RANK_ON_LIME, true),
+    ]),
+  };
 }
 
 /** The sizes of the favorite function, largest first. It is drawn at the largest that leaves the least gap. */
@@ -509,7 +512,7 @@ function roomForTwo(functionsAt: (sizes: readonly number[]) => Block, used: (fun
  * smaller first, then the space between the groups goes down, to no less than 16. Only when that
  * is not enough is the name cut. No row is ever dropped, since the alt text says every row.
  */
-function favoriteFunctionGroups(measure: Measure, words: FavoriteFunctionWords, context: SceneContext): Block[] {
+function favoriteFunctionGroups(measure: Measure, words: FavoriteFunctionWords, context: SceneContext): Grouped {
   const theme = INK;
   const head = header(measure, theme, context);
   const foot = footer(measure, theme, words.footnote, CREDIT, WIDTH);
@@ -522,7 +525,7 @@ function favoriteFunctionGroups(measure: Measure, words: FavoriteFunctionWords, 
     const next = words.rows.length === 0 ? [] : [ranked(measure, words.rows, RANK_ON_INK, false)];
     return column([first, ...next], RANK_GAP);
   };
-  const groups = (favorite: Block, functions: Block) => [head, column([lead, favorite], LEAD_GAP), functions, foot];
+  const groups = (favorite: Block, functions: Block) => ({ theme, groups: [head, column([lead, favorite], LEAD_GAP), functions, foot] });
   // The height of everything but the favorite, with the gap between the lead and the favorite.
   const used = (functions: Block) => head.height + lead.height + LEAD_GAP + functions.height + foot.height;
 
@@ -558,12 +561,15 @@ function favoriteFunctionGroups(measure: Measure, words: FavoriteFunctionWords, 
   return groups(favorite, functions);
 }
 
-function topTagsGroups(measure: Measure, words: TopTagsWords, context: SceneContext): Block[] {
+function topTagsGroups(measure: Measure, words: TopTagsWords, context: SceneContext): Grouped {
   const theme = PAPER;
-  return cardBlocks(measure, theme, context, words.footnote, [
-    titled(measure, theme, words.title, words.lead),
-    ranked(measure, words.rows, RANK_ON_PAPER, true),
-  ]);
+  return {
+    theme,
+    groups: cardBlocks(measure, theme, context, words.footnote, [
+      titled(measure, theme, words.title, words.lead),
+      ranked(measure, words.rows, RANK_ON_PAPER, true),
+    ]),
+  };
 }
 
 /**
@@ -653,7 +659,7 @@ function mostShared(measure: Measure, words: MostSharedWords, context: SceneCont
 /** The colors of each family's approved count on the ink ground. */
 const APPROVED_STATS: StatColors = { rule: COLORS.ruleOnInk, big: COLORS.paper, label: COLORS.onInk };
 
-function approvedGroups(measure: Measure, words: ApprovedWords, context: SceneContext): Block[] {
+function approvedGroups(measure: Measure, words: ApprovedWords, context: SceneContext): Grouped {
   const theme = INK;
   const top = column(
     [
@@ -674,7 +680,7 @@ function approvedGroups(measure: Measure, words: ApprovedWords, context: SceneCo
   const split = words.split.length === 0 ? [] : [statsRow(measure, words.split, APPROVED_STATS, [96, 72, 60, 48])];
   const line =
     words.thisYear === "" ? [] : [text(measure, words.thisYear, { font: body(32), fill: theme.text, maxWidth: WIDTH, maxLines: 2 })];
-  return cardBlocks(measure, theme, context, words.footnote, [top, ...split, ...line]);
+  return { theme, groups: cardBlocks(measure, theme, context, words.footnote, [top, ...split, ...line]) };
 }
 
 function mostComplex(measure: Measure, words: MostComplexWords, context: SceneContext): Scene {
@@ -848,10 +854,11 @@ function archetypeChips(measure: Measure, chips: ArchetypeWords["chips"]): Block
       },
     ),
   );
-  return flow(blocks, WIDTH, gap, gap, 2);
+  // As many rows as chips, so no chip is ever left out.
+  return flow(blocks, WIDTH, gap, gap, blocks.length);
 }
 
-function archetypeGroups(measure: Measure, words: ArchetypeWords, context: SceneContext): Block[] {
+function archetypeGroups(measure: Measure, words: ArchetypeWords, context: SceneContext): Grouped {
   const theme = PAPER;
   const head = header(measure, theme, context);
   const foot = footer(measure, theme, words.footnote, CREDIT, WIDTH);
@@ -871,7 +878,7 @@ function archetypeGroups(measure: Measure, words: ArchetypeWords, context: Scene
     lineHeight: ARCHETYPE_LINE,
     maxHeight: roomLeft(used, 5),
   });
-  return [head, column([lead, label, why], ARCHETYPE_INNER), chips, stats, foot];
+  return { theme, groups: [head, column([lead, label, why], ARCHETYPE_INNER), chips, stats, foot] };
 }
 
 interface TileColors {
@@ -1098,11 +1105,19 @@ function glowUp(measure: Measure, words: GlowUpWords, context: SceneContext): Sc
   return card(measure, words.key, theme, context, words.footnote, scores.height === 0 ? [top] : [top, scores]);
 }
 
-/**
- * The blocks a card that 0.6.0 made fuller spreads from top to bottom, its header and footer
- * included. Its scene is built from exactly these. Null for every other card and the summary.
- */
-export function cardGroups(measure: Measure, words: CardWords | SummaryWords, context: SceneContext): Block[] | null {
+/** A card whose groups are spread from top to bottom: its theme, and its groups with the header and footer. */
+interface Grouped {
+  theme: Theme;
+  groups: Block[];
+}
+
+/** The words of top builders, favorite function, top tags, approved and the archetype. */
+type GroupedWords = TopBuildersWords | FavoriteFunctionWords | TopTagsWords | ApprovedWords | ArchetypeWords;
+
+/** The theme and the groups of top builders, favorite function, top tags, approved and the archetype. Null for every other card. */
+function grouped(measure: Measure, words: GroupedWords, context: SceneContext): Grouped;
+function grouped(measure: Measure, words: CardWords | SummaryWords, context: SceneContext): Grouped | null;
+function grouped(measure: Measure, words: CardWords | SummaryWords, context: SceneContext): Grouped | null {
   switch (words.key) {
     case "top-builders":
       return topBuildersGroups(measure, words, context);
@@ -1119,6 +1134,15 @@ export function cardGroups(measure: Measure, words: CardWords | SummaryWords, co
   }
 }
 
+/**
+ * The blocks that top builders, favorite function, top tags, approved and the archetype spread
+ * from top to bottom, their header and footer included. Their scenes are built from exactly
+ * these. Null for every other card and the summary.
+ */
+export function cardGroups(measure: Measure, words: CardWords | SummaryWords, context: SceneContext): Block[] | null {
+  return grouped(measure, words, context)?.groups ?? null;
+}
+
 /** The scene of one card, or of the summary. */
 export function cardScene(words: CardWords | SummaryWords, context: SceneContext, measure: Measure): Scene {
   switch (words.key) {
@@ -1128,30 +1152,24 @@ export function cardScene(words: CardWords | SummaryWords, context: SceneContext
       return busiestMonth(measure, words, context);
     case "busiest-day":
       return busiestDay(measure, words, context);
-    case "top-builders":
-      return scene(words.key, LIME, PAD, context.shape, topBuildersGroups(measure, words, context));
     case "vintage":
       return vintage(measure, words, context);
     case "most-complex":
       return mostComplex(measure, words, context);
     case "naming-style":
       return namingStyle(measure, words, context);
-    case "favorite-function":
-      return scene(words.key, INK, PAD, context.shape, favoriteFunctionGroups(measure, words, context));
-    case "top-tags":
-      return scene(words.key, PAPER, PAD, context.shape, topTagsGroups(measure, words, context));
     case "most-shared":
       return mostShared(measure, words, context);
-    case "approved":
-      return scene(words.key, INK, PAD, context.shape, approvedGroups(measure, words, context));
     case "family-grew":
       return familyGrew(measure, words, context);
     case "glow-up":
       return glowUp(measure, words, context);
-    case "archetype":
-      return scene(words.key, PAPER, PAD, context.shape, archetypeGroups(measure, words, context));
     case "summary":
-    default:
       return summary(measure, words, context.shape);
+    default: {
+      // Top builders, favorite function, top tags, approved and the archetype: every other key is above.
+      const { theme, groups } = grouped(measure, words, context);
+      return scene(words.key, theme, PAD, context.shape, groups);
+    }
   }
 }

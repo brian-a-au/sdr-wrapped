@@ -11,8 +11,8 @@ import { byDate, cutIn, type LocalDate } from "../read/zone.ts";
 
 export type DatedFamily = "segment" | "calculatedMetric";
 
-/** In this order wherever families are listed. */
-const FAMILIES: readonly DatedFamily[] = ["segment", "calculatedMetric"];
+/** The families that carry dates, in this order wherever they are listed. */
+export const FAMILIES: readonly DatedFamily[] = ["segment", "calculatedMetric"];
 
 /** A segment or a calculated metric, as the newest snapshot that has it shows it. */
 export interface Dated {
