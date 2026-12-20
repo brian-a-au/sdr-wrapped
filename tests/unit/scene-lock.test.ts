@@ -1,12 +1,11 @@
 /**
- * The lock: a hash of the scene of every card that 0.6.0 leaves alone, and of the summary, on both
- * samples, in every year the page offers for them. A change to one of these scenes, by even a pixel,
- * fails here.
+ * The lock: a hash of the scene of every card and of the summary, on both samples, in every year
+ * the page offers for them. A change to one of these scenes, by even a pixel, fails here.
  *
  * The lock holds scenes, so it does not see what only svg.ts, canvas.ts, a font file or the alt text
  * carries.
  *
- * The lock file is written again only on purpose, when a release means to change a locked card, by
+ * The lock file is written again only on purpose, when a change means to move a card's scene, by
  * this command: SCENE_LOCK_WRITE=1 npx vitest run tests/unit/scene-lock.test.ts -u
  */
 import { createHash } from "node:crypto";
@@ -26,15 +25,12 @@ const lockPath = path.join(import.meta.dirname, "scene-lock.json");
 const MISSING =
   "tests/unit/scene-lock.json is missing. It is written only by SCENE_LOCK_WRITE=1 npx vitest run tests/unit/scene-lock.test.ts -u";
 
-/** The cards that 0.6.0 changes. They are not locked. */
-const LOCKED_OUT: readonly string[] = ["top-builders", "top-tags", "favorite-function", "approved", "archetype"];
-
 /**
  * 8 combinations × 2 measures, so 16 for each card of a sample and year. The summary counts twice,
  * as the sample and as a person's own files (summary-own):
- * CJA 2026, 11: 176. CJA 2025, 9: 144. AA 2026, 8: 128. AA 2025, 7: 112.
+ * CJA 2026, 16: 256. CJA 2025, 14: 224. AA 2026, 11: 176. AA 2025, 10: 160.
  */
-const LOCK_ENTRIES = 560;
+const LOCK_ENTRIES = 816;
 
 const NARROW = new Set(["i", "l", ".", ",", ":", ";", "'", "|", " "]);
 const WIDE = new Set(["m", "w", "M", "W", "@"]);
@@ -90,7 +86,6 @@ function hashes(): Record<string, string> {
           for (const shape of SHAPES) {
             for (const [measureName, measure] of MEASURES) {
               for (const [name, one] of words) {
-                if (LOCKED_OUT.includes(one.key)) continue;
                 const scene = cardScene(one, { year, implementation: sample.implementation, shape }, measure);
                 all[`${sample.name} ${year} ${zone} ${optionName} ${shape} ${measureName} ${name}`] = createHash("sha256")
                   .update(JSON.stringify(scene))
@@ -131,7 +126,7 @@ describe("the scene lock", () => {
     }
   });
 
-  it.skipIf(WRITING)("draws the nine cards that 0.6.0 leaves alone, and the summary, as before", () => {
+  it.skipIf(WRITING)("draws every card and the summary as the lock holds them", () => {
     const text = lockText();
     expect(existsSync(lockPath), MISSING).toBe(true);
     expect(text).toBe(readFileSync(lockPath, "utf8"));
