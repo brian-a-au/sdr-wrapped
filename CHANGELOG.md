@@ -8,7 +8,7 @@ All notable changes to sdr-wrapped are listed here. The project follows [semanti
 
 ### Fixed
 
-- In a forced colors mode, e.g., Windows high contrast, each badge in the list of files shows its dot again, in the color of its word. Before, the dot took the color of its pill and could not be seen.
+- In a forced colors mode, e.g., Windows high contrast, each badge in the list of files shows its dot, in the color of its word. Before, the dot took the color of its pill and could not be seen.
 - After a load, the drop zone's dashed line is the same color as before a load. Before, it turned lighter, and was hard to see against the zone's own ground.
 - No card image changed.
 
