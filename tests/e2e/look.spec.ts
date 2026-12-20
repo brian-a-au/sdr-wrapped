@@ -165,3 +165,166 @@ for (const [pageWidth, pageHeight] of [
     }
   });
 }
+
+/** The five controls, each by its control's id and its label's words. "People" is the label of the names switch. */
+const CONTROLS = [
+  ["year-select", "Year"],
+  ["zone-select", "Time zone"],
+  ["shape-select", "Shape"],
+  ["card-name", "Name on the cards"],
+  ["names-switch", "People"],
+] as const;
+
+interface Placed {
+  id: string;
+  label: Box | null;
+  control: Box;
+}
+
+/** Where each control and its label are. A label is the one tied to the control by "for", or the "People" text above the switch. */
+async function controls(page: Page): Promise<Placed[]> {
+  return page.evaluate(
+    (list) =>
+      list.map(([id, words]) => {
+        const label =
+          document.querySelector(`label[for="${id}"]`) ??
+          [...document.querySelectorAll(".controls *")].find(
+            (element) => element.childElementCount === 0 && element.textContent.trim() === words,
+          ) ??
+          null;
+        const [labelBox, controlBox] = [label, document.getElementById(id)].map((element) => {
+          if (!element) return null;
+          const { left, top, right, bottom } = element.getBoundingClientRect();
+          return { left, top, right, bottom };
+        });
+        return { id, label: labelBox ?? null, control: controlBox ?? { left: -1, top: -1, right: -1, bottom: -1 } };
+      }),
+    CONTROLS,
+  );
+}
+
+/** The panel's content box: inside its padding. */
+async function panel(page: Page): Promise<Box> {
+  return page.locator(".controls").evaluate((element) => {
+    const { left, top, right, bottom } = element.getBoundingClientRect();
+    const style = getComputedStyle(element);
+    const inset = (side: string) =>
+      Number.parseFloat(style.getPropertyValue(`padding-${side}`)) + Number.parseFloat(style.getPropertyValue(`border-${side}-width`));
+    return { left: left + inset("left"), top: top + inset("top"), right: right - inset("right"), bottom: bottom - inset("bottom") };
+  });
+}
+
+function labelAbove({ id, label, control }: Placed): void {
+  expect(label, `${id}: has a label`).not.toBeNull();
+  if (!label) return;
+  expect(label.bottom, `${id}: the label is above the control`).toBeLessThanOrEqual(control.top + 1);
+  expect(Math.abs(label.left - control.left), `${id}: the label starts where the control starts`).toBeLessThan(1);
+  expect(control.top - label.bottom, `${id}: the label is close to its control`).toBeLessThan(16);
+}
+
+test("at 1280 wide, the five controls share one line in one panel, each with its label above it", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await loadSample(page);
+  const placed = await controls(page);
+  const inside = await panel(page);
+  const [first] = placed;
+  for (const one of placed) {
+    labelAbove(one);
+    expect(Math.abs(one.control.top - (first?.control.top ?? 0)), `${one.id}: on the line of the others`).toBeLessThan(1);
+    expect(Math.abs((one.label?.top ?? 0) - (first?.label?.top ?? 0)), `${one.id}: its label on the line of the others`).toBeLessThan(1);
+    expect(one.control.left, `${one.id}: inside the panel`).toBeGreaterThanOrEqual(inside.left - 1);
+    expect(one.control.right, `${one.id}: inside the panel`).toBeLessThanOrEqual(inside.right + 1);
+  }
+  // The note about the zone is in the panel too, under the controls.
+  const note = await page.locator("#zone-note").boundingBox();
+  expect(note?.y ?? 0).toBeGreaterThan(first?.control.bottom ?? 0);
+  expect((note?.y ?? 0) + (note?.height ?? 0)).toBeLessThanOrEqual(inside.bottom + 1);
+});
+
+for (const pageWidth of [390, 320]) {
+  test(`at ${pageWidth} wide, every control is the full width of the panel, with its label above it`, async ({ page }) => {
+    await page.setViewportSize({ width: pageWidth, height: 900 });
+    await loadSample(page);
+    const inside = await panel(page);
+    for (const one of await controls(page)) {
+      labelAbove(one);
+      expect(Math.abs(one.control.left - inside.left), `${one.id}: from the panel's left`).toBeLessThan(1);
+      expect(Math.abs(one.control.right - inside.right), `${one.id}: to the panel's right`).toBeLessThan(1);
+    }
+  });
+}
+
+test("with the AA sample, the names switch and its label are both hidden, and come back with CJA files", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("./");
+  await page.getByRole("button", { name: "Try with sample AA SDR data" }).click();
+  await expect(page.locator("#status")).toHaveText(/^Done\./);
+  await expect(page.locator("#names-switch")).toBeHidden();
+  await expect(page.locator(".controls").getByText("People", { exact: true })).toBeHidden();
+  // The other four still share one line, each with its label above it.
+  const placed = (await controls(page)).filter((one) => one.id !== "names-switch");
+  for (const one of placed) {
+    labelAbove(one);
+    expect(Math.abs(one.control.top - (placed[0]?.control.top ?? 0))).toBeLessThan(1);
+  }
+  await page.getByRole("button", { name: "Start over" }).click();
+  await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
+  await expect(page.locator("#status")).toHaveText(/^Done\./);
+  await expect(page.locator(".controls").getByText("People", { exact: true })).toBeVisible();
+  // The switch keeps its own name.
+  await expect(page.locator("#names-switch")).toHaveAccessibleName("Show names");
+});
+
+test("every note has the one size and the one color", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await loadSample(page);
+  await page.getByRole("button", { name: "What was read" }).click();
+  const notes = ["#status", "#zone-note", "#cards-note", "#post-links > span", "#files-summary", ".file-detail", "#how"];
+  const styles = await page.evaluate(
+    (selectors) =>
+      selectors.map((selector) => {
+        const element = document.querySelector(selector);
+        const style = element ? getComputedStyle(element) : null;
+        return { selector, size: style?.fontSize ?? "", color: style?.color ?? "", style: style?.fontStyle ?? "" };
+      }),
+    notes,
+  );
+  const [first] = styles;
+  expect(first?.size).not.toBe("");
+  for (const one of styles) expect({ ...one, selector: first?.selector }, one.selector).toEqual(first);
+});
+
+test("the drop zone is smaller after a load, and as large as before after Start over", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("./");
+  const before = await page.locator("#drop-zone").boundingBox();
+  await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
+  await expect(page.locator("#status")).toHaveText(/^Done\./);
+  const after = await page.locator("#drop-zone").boundingBox();
+  expect(after?.height ?? 0).toBeLessThan((before?.height ?? 0) * 0.85);
+  await page.getByRole("button", { name: "Start over" }).click();
+  await expect(page.locator("#loaded")).toBeHidden();
+  const again = await page.locator("#drop-zone").boundingBox();
+  expect(Math.abs((again?.height ?? 0) - (before?.height ?? 0))).toBeLessThan(1);
+  expect(Math.abs((again?.width ?? 0) - (before?.width ?? 0))).toBeLessThan(1);
+});
+
+test("the Tab key goes through the controls in the order of 0.4.0", async ({ page, browserName }) => {
+  // WebKit on a Mac moves to buttons with Alt and Tab.
+  const key = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await loadSample(page);
+  const walk = async (from: string, steps: number) => {
+    await page.locator(from).focus();
+    const ids: string[] = [];
+    for (let step = 0; step < steps; step += 1) {
+      await page.keyboard.press(key);
+      ids.push(await page.evaluate(() => document.activeElement?.id ?? ""));
+    }
+    return ids;
+  };
+  expect(await walk("#year-select", 6)).toEqual(["zone-select", "shape-select", "card-name", "names-switch", "play", "download-all"]);
+  // The last card's last button, then what was read and the drop zone.
+  const last = await page.locator("#card-list article").last().locator("button").last().getAttribute("id");
+  expect(await walk(`#${last ?? ""}`, 5)).toEqual(["files-toggle", "start-over", "choose-files", "try-sample-aa", "try-sample-cja"]);
+});

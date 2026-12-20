@@ -35,6 +35,8 @@
   --text-soft: #4f525a;
   --text-note: #595c63;
   --chip: #e4e4dc;
+  /* A hairline around a chip or a badge. It is not a control's border, so it needs no contrast. */
+  --hairline: rgb(20 24 38 / 0.14);
   --on-ink-soft: #e6e6e6;
   --problem-bg: #ffe3dc;
   --problem-line: #b3341a;
@@ -93,7 +95,7 @@ select:focus-visible {
   align-items: center;
   justify-content: space-between;
   /* The line runs the full width, and the content lines up with the page below. */
-  padding: 16px max(40px, calc((100% - var(--wrap)) / 2));
+  padding: 20px max(40px, calc((100% - var(--wrap)) / 2));
   border-bottom: 1px solid var(--line);
 }
 
@@ -131,7 +133,7 @@ select:focus-visible {
   gap: 40px;
   max-width: calc(var(--wrap) + 80px);
   margin: 0 auto;
-  padding: 72px 40px 40px;
+  padding: 72px 40px 56px;
 }
 
 .hero {
@@ -174,6 +176,49 @@ h1 {
 
 .page.is-loaded .lede {
   display: none;
+}
+
+/* The status line sits close to the chips it tells about. */
+.page.is-loaded .status {
+  margin-bottom: -24px;
+}
+
+/* After a load the cards are the page, so the drop zone and the dark panel beside it are quieter. */
+.page.is-loaded .drop-zone {
+  padding: 24px;
+  border: 1px dashed var(--control);
+}
+
+.page.is-loaded .drop-zone > svg {
+  display: none;
+}
+
+.page.is-loaded .drop-title {
+  margin: 0;
+  font-size: 17px;
+}
+
+.page.is-loaded .drop-text {
+  font-size: 14px;
+  color: var(--text-soft);
+}
+
+.page.is-loaded .buttons {
+  margin-top: 4px;
+}
+
+.page.is-loaded .privacy {
+  gap: 14px;
+  padding: 24px;
+  font-size: 14px;
+}
+
+.page.is-loaded .privacy-title {
+  font-size: 19px;
+}
+
+.page.is-loaded .privacy ul {
+  gap: 8px;
 }
 
 .drop-zone {
@@ -228,8 +273,7 @@ h1 {
 }
 
 .sample-label {
-  margin-left: 4px;
-  font-size: 15px;
+  font-size: 14px;
   color: var(--text-note);
 }
 
@@ -298,11 +342,23 @@ h1 {
   color: var(--text-soft);
 }
 
-.status {
+/* One style for every small note: one size and one color. */
+.status,
+.controls-note,
+.cards-note,
+.post-links > span,
+.files-summary,
+.file-detail,
+.file-note,
+.footnote {
   margin: 0;
-  min-height: 1.5em;
-  font-size: 14px;
+  font-size: 13px;
+  line-height: 1.5;
   color: var(--text-note);
+}
+
+.status {
+  min-height: 1.5em;
 }
 
 .privacy {
@@ -367,16 +423,17 @@ h1 {
 
 .chips-label {
   margin-right: 4px;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
 }
 
 .chip {
   max-width: 100%;
-  padding: 6px 12px;
+  padding: 5px 12px;
+  border: 1px solid var(--hairline);
   border-radius: 8px;
   background: var(--chip);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
   overflow-wrap: anywhere;
 }
@@ -416,31 +473,46 @@ h1 {
 }
 
 .cards-note {
-  margin: 4px 0 0;
-  font-size: 14px;
-  color: var(--text-note);
+  margin-top: 4px;
 }
 
+/* The controls: one panel, each label above its control, in one line on a wide window. */
 .controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px 24px;
-  align-items: center;
-  padding-bottom: 24px;
-  border-bottom: 1px solid var(--line);
-  font-size: 15px;
+  padding: 20px 24px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+}
+
+.controls-grid {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1.35fr) auto;
+  gap: 16px;
+  align-items: end;
 }
 
 .control {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px 10px;
-  align-items: center;
-  white-space: nowrap;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* The label, or the "People" text above the names switch. */
+.control > :first-child {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-soft);
+}
+
+/* With no builders to name, the switch is hidden, and "People" with it. */
+.control:has(> [hidden]) {
+  display: none;
 }
 
 .field {
-  min-height: 40px;
+  width: 100%;
+  height: 44px;
   padding: 0 12px;
   border: 1px solid var(--control);
   border-radius: 8px;
@@ -449,16 +521,11 @@ h1 {
   font: 400 14px var(--body);
 }
 
-.field-text {
-  width: min(100%, 280px);
-}
-
-/* The line about the time zone, on a line of its own under the controls. */
+/* The line about the time zone, under a hairline in the panel. */
 .controls-note {
-  flex-basis: 100%;
-  margin: 0;
-  font-size: 14px;
-  color: var(--text-note);
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
 }
 
 .switch {
@@ -466,7 +533,6 @@ h1 {
   gap: 10px;
   align-items: center;
   min-height: 44px;
-  margin-left: auto;
   padding: 0;
   border: 0;
   background: transparent;
@@ -516,7 +582,7 @@ h1 {
   gap: 10px;
 }
 
-/* The links to post the page, in the small text of the cards' note. */
+/* The links to post the page, and a note under them. */
 .post-links {
   display: flex;
   flex-wrap: wrap;
@@ -524,7 +590,10 @@ h1 {
   align-items: baseline;
   margin: 0;
   font-size: 14px;
-  color: var(--text-note);
+}
+
+.post-links > span {
+  flex-basis: 100%;
 }
 
 /*
@@ -797,26 +866,33 @@ html.is-playing {
   min-width: 0;
 }
 
-/* What was read: one line, folded shut. It opens by itself when a file was not read. */
+/* What was read: one line, folded shut, under a hairline. It opens by itself when a file was not read. */
 .ledger {
   margin-top: 16px;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: var(--panel);
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
 }
 
 .files-head {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 12px;
   align-items: center;
-  padding: 8px 14px 8px 8px;
+}
+
+/* Under the title, in line with its words. */
+.files-summary {
+  margin-top: -8px;
+  padding-left: 26px;
+}
+
+#start-over {
+  grid-area: 1 / 2 / 3;
 }
 
 .files-title {
   margin: 0;
-  font: 600 16px var(--body);
+  font: 500 16px var(--body);
 }
 
 .files-toggle {
@@ -824,9 +900,9 @@ html.is-playing {
   gap: 10px;
   align-items: center;
   min-height: 44px;
-  padding: 0 12px;
+  padding: 0 8px 0 0;
   border: 0;
-  border-radius: 10px;
+  border-radius: 8px;
   background: transparent;
   color: var(--ink);
   font: inherit;
@@ -841,20 +917,10 @@ html.is-playing {
   transform: rotate(90deg);
 }
 
-.files-summary {
-  flex: 1 1 auto;
-  margin: 0;
-  font-size: 14px;
-  color: var(--text-note);
-}
-
 .files {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0 22px;
+  margin: 12px 0 0;
+  padding: 0;
   border-top: 1px solid var(--line);
-  background: var(--paper);
   list-style: none;
 }
 
@@ -871,23 +937,24 @@ html.is-playing {
 
 .file-name {
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 500;
   overflow-wrap: anywhere;
 }
 
 .file-label {
   grid-row: span 2;
   align-self: center;
-  padding: 4px 10px;
+  padding: 3px 8px;
+  border: 1px solid var(--hairline);
   border-radius: 6px;
   background: var(--chip);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   white-space: nowrap;
 }
 
 .file-read .file-label {
-  background: var(--lime);
+  background: #ffffff;
 }
 
 .file-bad .file-label {
@@ -898,22 +965,13 @@ html.is-playing {
 .file-detail,
 .file-note {
   grid-column: 1;
-  margin: 0;
-  font-size: 13px;
-  color: var(--text-note);
   overflow-wrap: anywhere;
 }
 
-.file-note {
-  font-style: italic;
-}
-
 .footnote {
-  margin: 0;
+  margin-top: 24px;
   padding-top: 32px;
   border-top: 1px solid var(--line);
-  font-size: 14px;
-  color: var(--text-note);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -941,6 +999,15 @@ html.is-playing {
 
   .card-featured {
     grid-row: auto;
+  }
+
+  .controls-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  /* "Name on the cards" takes two columns. */
+  .control:nth-child(4) {
+    grid-column: span 2;
   }
 }
 
@@ -971,8 +1038,21 @@ html.is-playing {
     padding: 28px 24px;
   }
 
-  .switch {
-    margin-left: 0;
+  .controls {
+    padding: 16px;
+  }
+
+  /* On a phone, the words take a line, and "AA" and "CJA" stay together under them. */
+  .sample-label {
+    flex-basis: 100%;
+  }
+
+  .controls-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .control:nth-child(4) {
+    grid-column: auto;
   }
 
   .card-list {

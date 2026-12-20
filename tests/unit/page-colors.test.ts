@@ -1,0 +1,59 @@
+/**
+ * The colors of the page around the cards, from the custom properties in src/styles.css. Every text
+ * has a contrast of 4.5 to 1 or more against what is under it, and every border of a control 3 to 1
+ * or more.
+ */
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+
+const css = readFileSync(path.join(import.meta.dirname, "..", "..", "src", "styles.css"), "utf8");
+
+/** The value of a custom property in :root, e.g., "#595c63", or a plain color as it is. */
+function color(name: string): string {
+  if (name.startsWith("#")) return name;
+  const value = new RegExp(`--${name}:\\s*(#[0-9a-f]{6});`, "i").exec(css)?.[1];
+  if (!value) throw new Error(`--${name} is not a color of six digits in styles.css.`);
+  return value;
+}
+
+function luminance(hex: string): number {
+  const channel = (index: number) => {
+    const value = Number.parseInt(hex.slice(1 + index * 2, 3 + index * 2), 16) / 255;
+    return value <= 0.039_28 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(0) + 0.7152 * channel(1) + 0.0722 * channel(2);
+}
+
+function contrast(a: string, b: string): number {
+  const [light, dark] = [luminance(color(a)), luminance(color(b))].toSorted((x, y) => y - x);
+  return ((light ?? 0) + 0.05) / ((dark ?? 0) + 0.05);
+}
+
+describe("the colors of the page", () => {
+  it.each([
+    // A note, on the page and in the controls panel.
+    ["text-note", "paper"],
+    ["text-note", "panel"],
+    // A control's label in the panel, and the words of the quieter drop zone after a load.
+    ["text-soft", "panel"],
+    ["text-soft", "paper"],
+    // The "Read" badge, and the chips on their three grounds.
+    ["ink", "#ffffff"],
+    ["ink", "chip"],
+    ["ink", "lime"],
+    ["ink", "coral"],
+    // "Not read".
+    ["#7a1f0c", "problem-bg"],
+  ])("text in %s on %s is 4.5 to 1 or more", (text, ground) => {
+    expect(contrast(text, ground)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each([
+    // A field or a switch in the controls panel, and the quieter drop zone's dashed line.
+    ["control", "panel"],
+    ["control", "paper"],
+  ])("a border in %s on %s is 3 to 1 or more", (line, ground) => {
+    expect(contrast(line, ground)).toBeGreaterThanOrEqual(3);
+  });
+});
