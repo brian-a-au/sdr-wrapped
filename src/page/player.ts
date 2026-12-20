@@ -5,7 +5,7 @@
  * a time, and none while it is shut. Nothing the person does here is stored.
  */
 import { playerCount, playerSays } from "./describe.ts";
-import { AUTO_MS, move, type Step, stepForKey, stepForPointer } from "./steps.ts";
+import { AUTO_MS, isTap, move, type Step, stepForKey, stepForPointer } from "./steps.ts";
 
 export interface PlayerCard {
   name: string;
@@ -93,6 +93,8 @@ function show(at: number, andSay: boolean): void {
   const card = cards[at];
   if (!card) return;
   index = at;
+  // A press on the card that leaves is no tap or swipe on the next one.
+  forgetPointer();
   stage.replaceChildren(card.draw());
   count.textContent = playerCount(index, cards.length);
   rail.replaceChildren(
@@ -200,25 +202,56 @@ document.addEventListener("visibilitychange", () => {
 
 /**
  * A swipe or a tap on the image. Only a pointer that goes down on the image is followed, so the
- * card's buttons stay buttons. The move is made on the pointer's way up, once: the mouse events
- * and the click that a touch also gives are not listened to.
+ * card's buttons stay buttons. A swipe moves when the pointer comes up. A tap moves on the click
+ * that follows it, on the image, while the card is still there: a move on the way up would change
+ * what is under the finger, and the click that a touch sends after it would press a button of the
+ * next card. Every pointer, a mouse, a finger or a pen, sends that click after a tap. No click is
+ * ever held back, so a button pressed after a move always works.
  */
-let down: { id: number; x: number; y: number; at: number; width: number } | null = null;
+interface Down {
+  id: number;
+  x: number;
+  y: number;
+  at: number;
+  width: number;
+}
+/** The pointer that went down on the image, until it comes up, is cancelled, or the card changes. */
+let down: Down | null = null;
+/** The move a tap asks for, until the click on the image that follows it, another press, or a new card. */
+let tapped: Step | null = null;
+
+/** Forgets a press on the image, e.g., when the card it was on is gone. */
+function forgetPointer(): void {
+  down = null;
+  tapped = null;
+}
+
 stage.addEventListener("pointerdown", (event) => {
+  forgetPointer();
   const image = event.target instanceof Element ? event.target.closest(".card-image") : null;
   if (!image || !event.isPrimary || event.button !== 0) return;
   const box = image.getBoundingClientRect();
   down = { id: event.pointerId, x: event.clientX, y: event.clientY, at: event.clientX - box.left, width: box.width };
 });
+// A press on the image takes no focus and starts no text selection: the focus stays where it was.
+stage.addEventListener("mousedown", (event) => {
+  if (event.target instanceof Element && event.target.closest(".card-image")) event.preventDefault();
+});
 dialog.addEventListener("pointerup", (event) => {
   if (!down || event.pointerId !== down.id) return;
-  const to = stepForPointer(event.clientX - down.x, event.clientY - down.y, down.at, down.width);
+  const dx = event.clientX - down.x;
+  const dy = event.clientY - down.y;
+  const to = stepForPointer(dx, dy, down.at, down.width);
   down = null;
-  if (to) stepByHand(to);
+  if (to && isTap(dx, dy)) tapped = to;
+  else if (to) stepByHand(to);
 });
 // The browser took the pointer, e.g., for a scroll up or down.
-dialog.addEventListener("pointercancel", () => {
-  down = null;
+dialog.addEventListener("pointercancel", forgetPointer);
+stage.addEventListener("click", (event) => {
+  const to = tapped;
+  tapped = null;
+  if (to && event.target instanceof Element && event.target.closest(".card-image")) stepByHand(to);
 });
 
 document.addEventListener("keydown", (event) => {
@@ -245,7 +278,7 @@ dialog.addEventListener("click", (event) => {
 // Escape, "Close" and a click on the ground all end here.
 dialog.addEventListener("close", () => {
   stopAuto();
-  down = null;
+  forgetPointer();
   stage.replaceChildren();
   rail.replaceChildren();
   count.textContent = "";

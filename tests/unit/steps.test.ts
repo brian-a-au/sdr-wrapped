@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { AUTO_MS, move, stepForKey, stepForPointer } from "../../src/page/steps.ts";
+import { AUTO_MS, isTap, move, stepForKey, stepForPointer } from "../../src/page/steps.ts";
 
 describe("stepForKey", () => {
   it("goes to the next card on the right arrow, on a button or not", () => {
@@ -85,6 +85,16 @@ describe("stepForPointer", () => {
     expect(stepForPointer(0, 10, 100, width)).toBeNull();
     expect(stepForPointer(-10, 0, 300, width)).toBeNull();
     expect(stepForPointer(25, 5, 300, width)).toBeNull();
+  });
+});
+
+describe("isTap", () => {
+  it("is a move of less than 10 pixels each way", () => {
+    expect(isTap(0, 0)).toBe(true);
+    expect(isTap(9, -9)).toBe(true);
+    expect(isTap(10, 0)).toBe(false);
+    expect(isTap(0, -10)).toBe(false);
+    expect(isTap(-60, 0)).toBe(false);
   });
 });
 

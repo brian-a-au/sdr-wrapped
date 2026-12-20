@@ -541,24 +541,32 @@ test.describe("auto-play", () => {
     await loadOnClock(page);
     await openPlayer(page);
     await turnAutoOn(page);
-    // The fill runs on the browser's own time, not the test's clock, so the test moves it near its end.
-    const before = await page.locator("#player-rail > .is-shown").evaluate((segment) => {
+    // The fill runs on the browser's own time, not the test's clock. The test keeps the first
+    // card's fill, and moves it near its end, so a fill that went on would be far along.
+    const before = await page.locator("#player-rail > .is-shown").evaluate(async (segment) => {
       const [fill] = segment.getAnimations();
-      if (!fill) return -1;
+      if (!fill) return null;
+      await fill.ready;
       fill.currentTime = 5_500;
-      return fill.currentTime;
+      Object.assign(globalThis, { firstFill: fill, firstSegment: segment });
+      return fill.startTime;
     });
-    expect(before).toBe(5_500);
+    expect(before).not.toBeNull();
     await page.clock.runFor(6_000);
     await expect(page.locator("#player-count")).toHaveText(/^2 of /);
-    const after = await page
-      .locator("#player-rail > .is-shown")
-      .evaluate((segment) =>
-        segment.getAnimations().map((fill) => ({ name: (fill as CSSAnimation).animationName, time: Number(fill.currentTime) })),
-      );
-    expect(after).toHaveLength(1);
-    expect(after[0]?.name).toBe("player-fill");
-    expect(after[0]?.time).toBeLessThan(2_000);
+    const after = await page.locator("#player-rail > .is-shown").evaluate(async (segment) => {
+      const { firstFill, firstSegment } = globalThis as unknown as { firstFill: Animation; firstSegment: Element };
+      const fills = segment.getAnimations();
+      await Promise.all(fills.map((fill) => fill.ready));
+      return {
+        names: fills.map((fill) => (fill as CSSAnimation).animationName),
+        another: fills.every((fill) => fill !== firstFill),
+        newSegment: segment !== firstSegment && !firstSegment.isConnected,
+        // A fill started later than the first card's has a later start on the page's timeline.
+        later: fills.every((fill) => Number(fill.startTime) > Number(firstFill.startTime)),
+      };
+    });
+    expect(after).toEqual({ names: ["player-fill"], another: true, newSegment: true, later: true });
   });
 
   for (const how of ["Next", "the right arrow", "a swipe", "a tap"] as const) {
@@ -786,5 +794,156 @@ test.describe("the last card", () => {
     const names = [...readZip(await saved(fromPlayer)).keys()];
     expect(names).toHaveLength(order.length);
     expect(names).toEqual([...readZip(await saved(fromPage)).keys()]);
+  });
+});
+
+/** Notes every click that reaches a button in the page, and every text put on the clipboard, from now on. */
+async function notePresses(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const pressed: string[] = [];
+    const copied: string[] = [];
+    Object.assign(globalThis, { pressed, copied });
+    document.addEventListener(
+      "click",
+      (event) => {
+        const button = event.target instanceof Element ? event.target.closest("button") : null;
+        if (button) pressed.push(button.id);
+      },
+      true,
+    );
+    Object.defineProperty(navigator.clipboard, "writeText", { value: async (text: string) => void copied.push(text) });
+    Object.defineProperty(navigator.clipboard, "write", { value: async () => void copied.push("an image") });
+  });
+}
+
+async function presses(page: Page): Promise<{ pressed: string[]; copied: string[] }> {
+  return page.evaluate(() => {
+    const { pressed, copied } = globalThis as unknown as { pressed: string[]; copied: string[] };
+    return { pressed: [...pressed], copied: [...copied] };
+  });
+}
+
+test.describe("one gesture on the image is one move, and presses nothing else", () => {
+  test.describe("with a touch screen", () => {
+    test.use({ hasTouch: true });
+
+    for (const shape of ["square", "story"] as const) {
+      test(`at 390 by 844, a tap low on the ${shape} image of the card before the last gives the last card and presses none of its buttons`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await notePresses(page);
+        const downloads: string[] = [];
+        page.on("download", (download) => downloads.push(download.suggestedFilename()));
+        await loadSample(page);
+        await page.getByLabel("Shape", { exact: true }).selectOption(shape);
+        const order = await playerOrder(page);
+        await openPlayer(page);
+        await goTo(page, order.at(-2) ?? "");
+        const before = await presses(page);
+        const box = await page.locator("#player-stage svg").boundingBox();
+        if (!box) throw new Error("No image in the player.");
+        // On the last card the image moves up, to make room for "Replay" and "Download all as PNG".
+        // A tap 4 pixels above its bottom edge lands, after the move, on the last card's buttons.
+        await page.touchscreen.tap(box.x + box.width * 0.75, box.y + box.height - 4);
+        await expect(page.locator("#player-count")).toHaveText(`${order.length} of ${order.length}`);
+        await expect(player(page)).toBeVisible();
+        expect(await presses(page)).toEqual(before);
+        // Right after it, one press of "Previous" works.
+        await page.locator("#player-previous").click();
+        await expect(page.locator("#player-count")).toHaveText(`${order.length - 1} of ${order.length}`);
+        const after = await presses(page);
+        expect(after.pressed).toEqual([...before.pressed, "player-previous"]);
+        expect(after.copied).toEqual([]);
+        expect(downloads).toEqual([]);
+      });
+    }
+  });
+
+  test("a mouse swipe that ends on a button or on the dark ground moves once, and presses nothing", async ({ page }) => {
+    await notePresses(page);
+    await loadSample(page);
+    const order = await playerOrder(page);
+    await openPlayer(page);
+    await goTo(page, order[1] ?? "");
+    const before = await presses(page);
+    // From the image's right edge, low, to the middle of "Previous", below it on the left.
+    const start = await onImage(page, 0.9, 0.97);
+    const target = await page.locator("#player-previous").boundingBox();
+    if (!target) throw new Error("No Previous.");
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 8 });
+    await page.mouse.up();
+    await expect(page.locator("#player-count")).toHaveText(`3 of ${order.length}`);
+    // From the image to the dark ground on the left of the dialog.
+    const from = await onImage(page, 0.8);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(4, from.y, { steps: 8 });
+    await page.mouse.up();
+    await expect(page.locator("#player-count")).toHaveText(`4 of ${order.length}`);
+    await expect(player(page)).toBeVisible();
+    expect(await presses(page)).toEqual(before);
+    // No text was selected on the way, and "Next" still works at once.
+    expect(await page.evaluate(() => String(getSelection()))).toBe("");
+    await page.locator("#player-next").click();
+    await expect(page.locator("#player-count")).toHaveText(`5 of ${order.length}`);
+  });
+
+  test("a press on the image that a key moves past is no tap when it is let go", async ({ page }) => {
+    await loadSample(page);
+    const order = await playerOrder(page);
+    await openPlayer(page);
+    const { x, y } = await onImage(page, 0.75);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.keyboard.press("ArrowRight");
+    await expect(page.locator("#player-count")).toHaveText(`2 of ${order.length}`);
+    await page.mouse.up();
+    await expect(page.locator("#player-count")).toHaveText(`2 of ${order.length}`);
+    // The next tap is a tap again.
+    await page.mouse.click(x, y);
+    await expect(page.locator("#player-count")).toHaveText(`3 of ${order.length}`);
+  });
+
+  test("a press on the image that the auto-play timer moves past is no tap when it is let go", async ({ page }) => {
+    await loadOnClock(page);
+    const order = await playerOrder(page);
+    await openPlayer(page);
+    await turnAutoOn(page);
+    const { x, y } = await onImage(page, 0.75);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.clock.runFor(6_000);
+    await expect(page.locator("#player-count")).toHaveText(`2 of ${order.length}`);
+    await page.mouse.up();
+    await expect(page.locator("#player-count")).toHaveText(`2 of ${order.length}`);
+  });
+
+  test("a mouse tap on the image keeps the focus on Next", async ({ page }) => {
+    await loadSample(page);
+    const order = await playerOrder(page);
+    await openPlayer(page);
+    await expect(page.locator("#player-next")).toBeFocused();
+    const { x, y } = await onImage(page, 0.75);
+    await page.mouse.click(x, y);
+    await expect(page.locator("#player-count")).toHaveText(`2 of ${order.length}`);
+    await expect(page.locator("#player-next")).toBeFocused();
+  });
+
+  test("a mouse swipe from the image out onto the dialog selects no text", async ({ page }) => {
+    await loadSample(page);
+    await openPlayer(page);
+    await goTo(page, (await playerOrder(page))[1] ?? "");
+    const from = await onImage(page, 0.2, 0.5);
+    const count = await page.locator("#player-count").boundingBox();
+    if (!count) throw new Error("No count.");
+    // From the image up to the count, over the heading that only a screen reader reads.
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(count.x + 2, count.y + count.height / 2, { steps: 10 });
+    await page.mouse.up();
+    expect(await page.evaluate(() => String(getSelection()))).toBe("");
   });
 });

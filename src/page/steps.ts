@@ -40,6 +40,11 @@ export function move(index: number, total: number, step: Step): number {
  */
 export function stepForPointer(dx: number, dy: number, x: number, width: number): Step | null {
   if (Math.abs(dx) >= SWIPE && Math.abs(dx) > Math.abs(dy)) return dx < 0 ? "next" : "previous";
-  if (Math.abs(dx) < TAP && Math.abs(dy) < TAP) return x < width / 2 ? "previous" : "next";
+  if (isTap(dx, dy)) return x < width / 2 ? "previous" : "next";
   return null;
+}
+
+/** True when a pointer moved less than 10 pixels each way from down to up: a tap, not a swipe. */
+export function isTap(dx: number, dy: number): boolean {
+  return Math.abs(dx) < TAP && Math.abs(dy) < TAP;
 }
