@@ -251,8 +251,11 @@ function drawCard(
   svg.setAttribute("class", "card-image");
   svg.setAttribute("aria-hidden", "true");
 
+  // Line one: the name, and the hide button where the card has one. Line two: the other buttons.
+  const bar = make("div", "card-bar", "");
+  bar.append(title);
+  if (canHide && words.key !== "summary") bar.append(hideButton(words.key, title.id, prefix));
   const buttons = make("div", "card-buttons", "");
-  if (canHide && words.key !== "summary") buttons.append(hideButton(words.key, title.id, prefix));
   // Safari allows a copy only inside the click, so the PNG is asked for there and not awaited.
   if (can.copyImage)
     buttons.append(
@@ -283,8 +286,7 @@ function drawCard(
       savePng(image, () => draws === at).catch(onError);
     }),
   );
-  const bar = make("div", "card-bar", "");
-  bar.append(title, buttons);
+  bar.append(buttons);
 
   const text = make("div", "visually-hidden", "");
   text.append(...linesOf(words).map((line) => make("p", "card-line", line)), make("p", "card-footnote", words.footnote));

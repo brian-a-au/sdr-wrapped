@@ -35,6 +35,11 @@
   --text-soft: #4f525a;
   --text-note: #595c63;
   --chip: #e4e4dc;
+  /* The dots of the badges in "What was read": 3 to 1 or more on their pills. */
+  --dot-read: #6f9a12;
+  --dot-bad: #e5532f;
+  /* A hairline around a chip or a badge. It is not a control's border, so it needs no contrast. */
+  --hairline: rgb(20 24 38 / 0.14);
   --on-ink-soft: #e6e6e6;
   --problem-bg: #ffe3dc;
   --problem-line: #b3341a;
@@ -77,9 +82,16 @@ a:hover {
 button:focus-visible,
 a:focus-visible,
 input:focus-visible,
-select:focus-visible {
+select:focus-visible,
+h1:focus-visible {
   outline: 3px solid var(--ink);
   outline-offset: 2px;
+}
+
+/* The heading takes the focus after a load. Its ring hugs the words and clears the letters. */
+h1:focus-visible {
+  outline-offset: 8px;
+  border-radius: 4px;
 }
 
 [hidden] {
@@ -93,7 +105,7 @@ select:focus-visible {
   align-items: center;
   justify-content: space-between;
   /* The line runs the full width, and the content lines up with the page below. */
-  padding: 16px max(40px, calc((100% - var(--wrap)) / 2));
+  padding: 20px max(40px, calc((100% - var(--wrap)) / 2));
   border-bottom: 1px solid var(--line);
 }
 
@@ -131,7 +143,7 @@ select:focus-visible {
   gap: 40px;
   max-width: calc(var(--wrap) + 80px);
   margin: 0 auto;
-  padding: 72px 40px 40px;
+  padding: 72px 40px 56px;
 }
 
 .hero {
@@ -142,6 +154,7 @@ select:focus-visible {
 }
 
 h1 {
+  align-self: flex-start;
   margin: 0;
   font-family: var(--heading);
   font-size: clamp(36px, 5vw, 64px);
@@ -176,46 +189,113 @@ h1 {
   display: none;
 }
 
+/* The status line sits close to the chips it tells about. */
+.page.is-loaded .status {
+  margin-bottom: -24px;
+}
+
+/*
+ * After a load the cards are the page, so the drop zone is compact: the title, "Choose files" as
+ * an outline button, and the sample line. The dark panel beside it is quieter too.
+ */
+.page.is-loaded .drop-zone {
+  padding: 24px;
+  border-color: var(--control);
+}
+
+.page.is-loaded .drop-zone > svg,
+.page.is-loaded .drop-text {
+  display: none;
+}
+
+.page.is-loaded .drop-title {
+  margin: 0;
+  font-size: 20px;
+}
+
+.page.is-loaded .buttons {
+  margin-top: 4px;
+  gap: 14px;
+}
+
+.page.is-loaded #choose-files {
+  background: transparent;
+  color: var(--ink);
+}
+
+.page.is-loaded #choose-files:hover {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #ffffff;
+}
+
+.page.is-loaded .privacy {
+  gap: 14px;
+  padding: 24px;
+  font-size: 14px;
+}
+
+.page.is-loaded .privacy-title {
+  font-size: 19px;
+}
+
+.page.is-loaded .privacy ul {
+  gap: 8px;
+}
+
+/* The drop zone: everything centered, on a ground a little deeper than the page. */
 .drop-zone {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  align-items: flex-start;
+  align-items: center;
   justify-content: center;
   min-width: 0;
   padding: 48px 40px;
-  border: 2px dashed var(--line-strong);
+  border: 1px dashed var(--line-strong);
   border-radius: 18px;
+  background: var(--chip);
+  text-align: center;
 }
 
-.drop-zone.is-over {
+/*
+ * Under dragged files: a solid line and a ground a step deeper than at rest. ".page" makes it as
+ * strong as ".page.is-loaded .drop-zone", and it comes after that rule, so it wins after a load too.
+ */
+.page .drop-zone.is-over {
   border-style: solid;
   border-color: var(--ink);
-  background: var(--panel);
+  background: var(--line);
 }
 
+/* The icon in a small tile. */
 .drop-zone > svg {
-  width: 32px;
-  height: 32px;
+  width: 52px;
+  height: 52px;
+  padding: 13px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
 }
 
 .drop-title {
-  margin: 10px 0 0;
-  font-family: var(--body);
-  font-size: 20px;
-  line-height: 1.3;
-  font-weight: 600;
+  margin: 8px 0 0;
+  font: 500 28px/1.2 var(--heading);
+  letter-spacing: -0.02em;
 }
 
 .drop-text {
   margin: 0;
   max-width: 560px;
+  font-size: 15px;
+  color: var(--text-soft);
 }
 
+/* "Choose files", and the sample line under it. */
 .buttons {
   display: flex;
-  flex-wrap: wrap;
-  gap: 14px;
+  flex-direction: column;
+  gap: 18px;
   align-items: center;
   margin-top: 16px;
 }
@@ -223,22 +303,35 @@ h1 {
 .sample {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 8px;
   align-items: center;
+  justify-content: center;
 }
 
 .sample-label {
-  margin-left: 4px;
-  font-size: 15px;
+  font-size: 14px;
   color: var(--text-note);
 }
 
+/*
+ * One family of buttons in two sizes. Regular: 44 high, for the main buttons of the page and the
+ * player. Small: 32 high, for the buttons of a card and the lesser ones. Outline by default, and
+ * solid for the one main action of a group.
+ */
 .button {
-  min-height: 46px;
-  padding: 0 20px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--ink);
   border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
   font: 500 15px var(--body);
   cursor: pointer;
+}
+
+.button:hover:not(:disabled, [aria-disabled="true"], .button-link) {
+  background: var(--ink);
+  color: #ffffff;
 }
 
 .button:disabled {
@@ -253,61 +346,78 @@ h1 {
 }
 
 .button-solid {
-  border: 1px solid var(--ink);
   background: var(--ink);
   color: #ffffff;
 }
 
 .button-solid:hover:not(:disabled, [aria-disabled="true"]) {
+  border-color: var(--ink-hover);
   background: var(--ink-hover);
-}
-
-.button-outline {
-  min-height: 44px;
-  padding: 0 16px;
-  border: 1px solid var(--ink);
-  background: transparent;
-  color: var(--ink);
-}
-
-.button-outline:hover:not(:disabled, [aria-disabled="true"]),
-.button-small:hover:not(:disabled) {
-  background: var(--ink);
-  color: #ffffff;
 }
 
 .button-small {
   min-height: 32px;
   padding: 0 10px;
-  border: 1px solid var(--ink);
   border-radius: 6px;
-  background: transparent;
-  color: var(--ink);
   font-size: 13px;
 }
 
+/*
+ * A toggle, e.g., "Hide name", has four looks. Off: outline, and a light ground under the pointer.
+ * On: the ink ground, the only dark one, and a softer dark ground under the pointer.
+ */
+.button-small[aria-pressed="false"]:hover {
+  background: var(--chip);
+  color: var(--ink);
+}
+
+.button-small[aria-pressed="true"] {
+  background: var(--ink);
+  color: #ffffff;
+}
+
+.button-small[aria-pressed="true"]:hover {
+  border-color: var(--text-soft);
+  background: var(--text-soft);
+}
+
 .button-link {
-  min-height: 44px;
   padding: 0 4px;
   border: 0;
-  background: none;
-  color: var(--ink);
-  font-size: 14px;
+  font-size: 13px;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
-.status {
+.button-link:hover {
+  color: var(--text-soft);
+}
+
+/*
+ * One style for every small note: one size and one color. The rules for one note further down,
+ * e.g., ".cards-note", set only its margin or its line, and win over "margin: 0" by coming after.
+ */
+.status,
+.controls-note,
+.cards-note,
+.post-links > span,
+.files-summary,
+.file-detail,
+.file-note,
+.footnote {
   margin: 0;
-  min-height: 1.5em;
-  font-size: 14px;
+  font-size: 13px;
+  line-height: 1.5;
   color: var(--text-note);
+}
+
+.status {
+  min-height: 1.5em;
 }
 
 .privacy {
   display: flex;
   flex-direction: column;
-  justify-content: center;
   gap: 24px;
   min-width: 0;
   padding: 36px 30px;
@@ -319,11 +429,22 @@ h1 {
 .privacy-title {
   margin: 0;
   font-family: var(--heading);
-  font-size: 23px;
+  font-size: 24px;
   line-height: 1.2;
   font-weight: 500;
   letter-spacing: -0.01em;
-  color: var(--lime);
+  color: var(--on-ink-soft);
+}
+
+/* A short lime bar above the heading. */
+.privacy-title::before {
+  content: "";
+  display: block;
+  width: 36px;
+  height: 4px;
+  margin-bottom: 22px;
+  border-radius: 2px;
+  background: var(--lime);
 }
 
 .privacy ul {
@@ -366,16 +487,17 @@ h1 {
 
 .chips-label {
   margin-right: 4px;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
 }
 
 .chip {
   max-width: 100%;
-  padding: 6px 12px;
+  padding: 5px 12px;
+  border: 1px solid var(--hairline);
   border-radius: 8px;
   background: var(--chip);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
   overflow-wrap: anywhere;
 }
@@ -389,11 +511,12 @@ h1 {
   background: var(--coral);
 }
 
+/* The message that stops a mixed set: the same soft ground and left edge as a file that was not read. */
 .problem {
   margin: 0;
   padding: 16px 20px;
-  border: 1px solid var(--problem-line);
-  border-radius: 16px;
+  border-left: 3px solid var(--problem-line);
+  border-radius: 8px;
   background: var(--problem-bg);
   font-weight: 500;
   overflow-wrap: anywhere;
@@ -414,32 +537,55 @@ h1 {
   letter-spacing: -0.02em;
 }
 
+/* After the one note rule, so this margin wins. */
 .cards-note {
-  margin: 4px 0 0;
-  font-size: 14px;
-  color: var(--text-note);
+  margin-top: 4px;
 }
 
+/* The controls: one panel, each label above its control, in one line on a wide window. */
 .controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px 24px;
-  align-items: center;
-  padding-bottom: 24px;
-  border-bottom: 1px solid var(--line);
-  font-size: 15px;
+  padding: 20px 24px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+}
+
+.controls-grid {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1.35fr) auto;
+  gap: 16px;
+  align-items: end;
+}
+
+/* With no names switch, four columns, so "Name on the cards" ends where the panel does. */
+@media (min-width: 901px) {
+  .controls-grid:has(> .control > [hidden]) {
+    grid-template-columns: 112px minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1.35fr);
+  }
 }
 
 .control {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px 10px;
-  align-items: center;
-  white-space: nowrap;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* The label, or the "People" text above the names switch. */
+.control > :first-child {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-soft);
+}
+
+/* With no builders to name, the switch is hidden, and "People" with it. */
+.control:has(> [hidden]) {
+  display: none;
 }
 
 .field {
-  min-height: 40px;
+  width: 100%;
+  height: 44px;
   padding: 0 12px;
   border: 1px solid var(--control);
   border-radius: 8px;
@@ -448,16 +594,11 @@ h1 {
   font: 400 14px var(--body);
 }
 
-.field-text {
-  width: min(100%, 280px);
-}
-
-/* The line about the time zone, on a line of its own under the controls. */
+/* The line about the time zone, under a hairline in the panel. After the one note rule, so its margin wins. */
 .controls-note {
-  flex-basis: 100%;
-  margin: 0;
-  font-size: 14px;
-  color: var(--text-note);
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
 }
 
 .switch {
@@ -465,7 +606,6 @@ h1 {
   gap: 10px;
   align-items: center;
   min-height: 44px;
-  margin-left: auto;
   padding: 0;
   border: 0;
   background: transparent;
@@ -515,7 +655,7 @@ h1 {
   gap: 10px;
 }
 
-/* The links to post the page, in the small text of the cards' note. */
+/* The links to post the page, and a note under them. */
 .post-links {
   display: flex;
   flex-wrap: wrap;
@@ -523,7 +663,10 @@ h1 {
   align-items: baseline;
   margin: 0;
   font-size: 14px;
-  color: var(--text-note);
+}
+
+.post-links > span {
+  flex-basis: 100%;
 }
 
 /*
@@ -570,13 +713,17 @@ h1 {
   aspect-ratio: 1080 / 1920;
 }
 
-/* The name and the buttons share a line while they fit. Else the buttons go below, and wrap too. */
+/*
+ * The row under a card is two lines on every card. Line one: the name, cut with three dots, and the
+ * hide button where the card has one. It is as high as a small button, so a card without one lines
+ * up. Line two: the other buttons, equal in width, filling the line.
+ */
 .card-bar {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: 32px auto;
   gap: 8px;
   align-items: center;
-  justify-content: space-between;
 }
 
 .card-name {
@@ -596,13 +743,34 @@ h1 {
 .card-buttons {
   display: flex;
   flex-wrap: wrap;
+  grid-column: 1 / -1;
   gap: 6px;
-  justify-content: flex-end;
-  margin-left: auto;
 }
 
-.button-small[aria-pressed="true"] {
-  background: var(--chip);
+/* A label never wraps. The longest, "Not shared", fits a button of a quarter of a row 331 wide. */
+.card-buttons .button {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 4px;
+  white-space: nowrap;
+}
+
+/*
+ * Four buttons in a row under 331 wide: two by two, so no label is cut and the row keeps its height.
+ * The middle term, times 9999, is very large when the row is even a little under 331 wide, so the
+ * basis is the most, a half, and it is zero or less from 331, so the basis is the least, a quarter.
+ * The "- 6px" is the gap of 6 between the buttons: with a gap of 8 four quarters only just fit, and
+ * with 10 they go 3 and 1, so change both together. Five buttons would need a new rule: they would
+ * go 4 and 1, or 2, 2 and 1, with the fifth stretched across its whole line. No container query:
+ * in Safari one moves the page when the cards are drawn again.
+ */
+.card-buttons:has(> :nth-child(4)) > .button {
+  flex-basis: clamp(25% - 6px, (331px - 100%) * 9999, 50% - 6px);
+}
+
+/* One button alone, e.g., "PNG" with no clipboard, is as wide as one of three, at the line's start. */
+.card-buttons > :only-child {
+  flex: 0 0 calc((100% - 12px) / 3);
 }
 
 /* Text for screen readers: on the page, but not drawn. */
@@ -757,6 +925,26 @@ html.is-playing {
   user-select: none;
 }
 
+/* In a window with little height, e.g., a phone held sideways, the row is one line, so the image keeps its room. */
+@media (max-height: 500px) {
+  .player-stage .card-bar {
+    display: flex;
+  }
+
+  .player-stage .card-name {
+    flex: 1 1 0;
+  }
+
+  /*
+   * The same width and place on every card, with a hide button or without, and room for four labels.
+   * The buttons never wrap here, whatever the width, so the row stays one line and the image keeps its room.
+   */
+  .player-stage .card-buttons {
+    flex: 0 0 max(60%, 331px);
+    flex-wrap: nowrap;
+  }
+}
+
 .player-moves {
   display: flex;
   gap: 10px;
@@ -780,26 +968,36 @@ html.is-playing {
   min-width: 0;
 }
 
-/* What was read: one line, folded shut. It opens by itself when a file was not read. */
+/* What was read: one line, folded shut, under a hairline. It opens by itself when a file was not read. */
 .ledger {
   margin-top: 16px;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: var(--panel);
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
 }
 
 .files-head {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 12px;
   align-items: center;
-  padding: 8px 14px 8px 8px;
+}
+
+/* Under the title, in line with its words. After the one note rule, so its margin wins. */
+.files-summary {
+  margin-top: -8px;
+  padding-left: 26px;
+}
+
+/* On the title's line, its words ending where the badges end (the button has 4 px of padding). */
+#start-over {
+  grid-area: 1 / 2;
+  margin-right: 10px;
 }
 
 .files-title {
   margin: 0;
-  font: 600 16px var(--body);
+  font: 500 20px var(--heading);
+  letter-spacing: -0.02em;
 }
 
 .files-toggle {
@@ -807,9 +1005,9 @@ html.is-playing {
   gap: 10px;
   align-items: center;
   min-height: 44px;
-  padding: 0 12px;
+  padding: 0 8px 0 0;
   border: 0;
-  border-radius: 10px;
+  border-radius: 8px;
   background: transparent;
   color: var(--ink);
   font: inherit;
@@ -824,20 +1022,10 @@ html.is-playing {
   transform: rotate(90deg);
 }
 
-.files-summary {
-  flex: 1 1 auto;
-  margin: 0;
-  font-size: 14px;
-  color: var(--text-note);
-}
-
 .files {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0 22px;
+  margin: 12px 0 0;
+  padding: 0;
   border-top: 1px solid var(--line);
-  background: var(--paper);
   list-style: none;
 }
 
@@ -845,58 +1033,80 @@ html.is-playing {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 2px 24px;
-  padding: 12px 0;
+  /* A file's name starts where the title's words do, past the chevron. */
+  padding: 12px 14px 12px 26px;
 }
 
 .file + .file {
   border-top: 1px solid var(--line);
 }
 
+/* A file not read: easy to spot, and no alarm. */
+.file.file-bad {
+  margin: 4px 0;
+  padding-left: 23px;
+  border: 0;
+  border-left: 3px solid var(--problem-line);
+  border-radius: 8px;
+  background: var(--problem-bg);
+}
+
 .file-name {
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 500;
   overflow-wrap: anywhere;
 }
 
+/* A badge: a small pill with a dot, lime for "Read", grey for "Left out", coral for "Not read". */
 .file-label {
+  display: inline-flex;
   grid-row: span 2;
+  gap: 6px;
+  align-items: center;
   align-self: center;
-  padding: 4px 10px;
-  border-radius: 6px;
+  padding: 3px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
   background: var(--chip);
+  color: var(--text-soft);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   white-space: nowrap;
 }
 
-.file-read .file-label {
-  background: var(--lime);
+.file-label::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--line-strong);
 }
 
+.file-read .file-label,
 .file-bad .file-label {
-  background: var(--problem-bg);
-  color: #7a1f0c;
+  background: #ffffff;
+  color: var(--ink);
+}
+
+.file-read .file-label::before {
+  background: var(--dot-read);
+}
+
+.file-bad .file-label::before {
+  background: var(--dot-bad);
 }
 
 .file-detail,
 .file-note {
   grid-column: 1;
-  margin: 0;
-  font-size: 13px;
-  color: var(--text-note);
   overflow-wrap: anywhere;
 }
 
-.file-note {
-  font-style: italic;
-}
-
+/* After the one note rule, so its margin wins. */
 .footnote {
-  margin: 0;
+  margin-top: 24px;
   padding-top: 32px;
   border-top: 1px solid var(--line);
-  font-size: 14px;
-  color: var(--text-note);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -925,6 +1135,19 @@ html.is-playing {
   .card-featured {
     grid-row: auto;
   }
+
+  .controls-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  /* "Name on the cards" takes two columns, or the whole line when there is no names switch. */
+  .control:nth-child(4) {
+    grid-column: span 2;
+  }
+
+  .controls-grid:has(> .control > [hidden]) > :nth-child(4) {
+    grid-column: 1 / -1;
+  }
 }
 
 @media (max-width: 640px) {
@@ -950,12 +1173,34 @@ html.is-playing {
     padding: 32px 22px;
   }
 
+  .drop-title {
+    font-size: 24px;
+  }
+
   .privacy {
     padding: 28px 24px;
   }
 
-  .switch {
-    margin-left: 0;
+  .controls {
+    padding: 16px;
+  }
+
+  /* "Year" and "Time zone" share a line, and the others take a line each. */
+  .controls-grid {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+
+  .control:nth-child(n + 3) {
+    grid-column: 1 / -1;
+  }
+
+  /* "Play", and "Download all as PNG" filling the rest of the line. */
+  .cards-head-buttons {
+    flex: 1 1 100%;
+  }
+
+  #download-all {
+    flex: 1;
   }
 
   .card-list {
@@ -987,5 +1232,35 @@ html.is-playing {
   .file-label {
     grid-row: auto;
     justify-self: start;
+  }
+}
+
+/* On a narrow phone, the sample's words take a line, and "AA" and "CJA" stay together under them. */
+@media (max-width: 360px) {
+  .sample-label {
+    flex-basis: 100%;
+  }
+}
+
+/*
+ * In a forced colors mode, e.g., Windows high contrast, the system paints every ground alike. A
+ * pressed toggle takes the system's highlight, and a switch keeps a line around its track and a knob.
+ */
+@media (forced-colors: active) {
+  .button-small[aria-pressed="true"],
+  .button-small[aria-pressed="true"]:hover,
+  .switch[aria-pressed="true"] .switch-track {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .switch-track {
+    border: 1px solid CanvasText;
+  }
+
+  .switch-knob {
+    forced-color-adjust: none;
+    background: CanvasText;
   }
 }

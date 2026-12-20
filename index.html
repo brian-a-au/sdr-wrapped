@@ -46,7 +46,7 @@
 
     <main id="page" class="page">
       <div class="hero">
-        <h1>Your <span id="year">2026</span> implementation, wrapped.</h1>
+        <h1 tabindex="-1">Your <span id="year">2026</span> implementation, wrapped.</h1>
         <p class="lede">Drop the Adobe Analytics (AA) or Customer Journey Analytics (CJA) SDR snapshots you already save. Get a set of cards about your team's year, ready to share.</p>
       </div>
 
@@ -57,29 +57,35 @@
         <p id="problem" class="problem" role="alert" hidden></p>
         <div id="cards" class="cards" hidden>
           <div class="controls">
-            <div class="control">
-              <label for="year-select">Year</label>
-              <select id="year-select" class="field"></select>
+            <div class="controls-grid">
+              <div class="control">
+                <label for="year-select">Year</label>
+                <select id="year-select" class="field"></select>
+              </div>
+              <div class="control">
+                <label for="zone-select">Time zone</label>
+                <select id="zone-select" class="field" aria-describedby="zone-note"></select>
+              </div>
+              <div class="control">
+                <label for="shape-select">Shape</label>
+                <select id="shape-select" class="field">
+                  <option value="square">Square, 1080 × 1080</option>
+                  <option value="story">Story, 1080 × 1920</option>
+                </select>
+              </div>
+              <div class="control">
+                <label for="card-name">Name on the cards</label>
+                <input type="text" id="card-name" class="field" maxlength="60" autocomplete="off" spellcheck="false" />
+              </div>
+              <!-- "People" is shown and hidden with the switch, by the stylesheet. It is not part of the switch's name. -->
+              <div class="control">
+                <span>People</span>
+                <button type="button" id="names-switch" class="switch" aria-pressed="false" hidden>
+                  <span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
+                  <span>Show names</span>
+                </button>
+              </div>
             </div>
-            <div class="control">
-              <label for="zone-select">Time zone</label>
-              <select id="zone-select" class="field" aria-describedby="zone-note"></select>
-            </div>
-            <div class="control">
-              <label for="shape-select">Shape</label>
-              <select id="shape-select" class="field">
-                <option value="square">Square, 1080 × 1080</option>
-                <option value="story">Story, 1080 × 1920</option>
-              </select>
-            </div>
-            <div class="control">
-              <label for="card-name">Name on the cards</label>
-              <input type="text" id="card-name" class="field field-text" maxlength="60" autocomplete="off" spellcheck="false" />
-            </div>
-            <button type="button" id="names-switch" class="switch" aria-pressed="false" hidden>
-              <span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
-              <span>Show names</span>
-            </button>
             <p id="zone-note" class="controls-note">Days, months and years are cut in this zone. A card that shows a day names it. A time the file gives no zone for stays as written.</p>
           </div>
           <div class="cards-head">
@@ -88,7 +94,7 @@
               <p id="cards-note" class="cards-note"></p>
             </div>
             <div class="cards-head-buttons">
-              <button type="button" id="play" class="button button-outline">Play</button>
+              <button type="button" id="play" class="button">Play</button>
               <button type="button" id="download-all" class="button button-solid">Download all as PNG</button>
             </div>
           </div>
@@ -130,8 +136,8 @@
             <button type="button" id="choose-files" class="button button-solid">Choose files</button>
             <div class="sample" role="group" aria-labelledby="sample-label">
               <span id="sample-label" class="sample-label">Try with sample SDR data</span>
-              <button type="button" id="try-sample-aa" class="button button-outline" aria-label="Try with sample AA SDR data">AA</button>
-              <button type="button" id="try-sample-cja" class="button button-outline" aria-label="Try with sample CJA SDR data">CJA</button>
+              <button type="button" id="try-sample-aa" class="button button-small" aria-label="Try with sample AA SDR data">AA</button>
+              <button type="button" id="try-sample-cja" class="button button-small" aria-label="Try with sample CJA SDR data">CJA</button>
             </div>
           </div>
           <input type="file" id="file-input" multiple hidden />
@@ -172,11 +178,11 @@
         </div>
         <div id="player-stage" class="player-stage"></div>
         <div class="player-moves">
-          <button type="button" id="player-previous" class="button button-outline">Previous</button>
+          <button type="button" id="player-previous" class="button">Previous</button>
           <!-- On the last card only. -->
           <div id="player-end" class="player-end" hidden>
-            <button type="button" id="player-replay" class="button button-outline">Replay</button>
-            <button type="button" id="player-download" class="button button-outline">Download all as PNG</button>
+            <button type="button" id="player-replay" class="button">Replay</button>
+            <button type="button" id="player-download" class="button">Download all as PNG</button>
           </div>
           <button type="button" id="player-next" class="button button-solid">Next</button>
         </div>

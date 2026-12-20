@@ -13,6 +13,7 @@ import { type FileSource, readSources } from "./read/read-all.ts";
 import { loadFonts } from "./render/canvas.ts";
 
 const dropZone = element("drop-zone");
+const heading = element("page").querySelector("h1");
 const fileInput = element("file-input");
 const buttons = [
   element("choose-files"),
@@ -75,10 +76,25 @@ const fonts = loadFonts(() => {
   else redrawCards();
 }).catch(() => {});
 
+/**
+ * After a load is shown, the page is at its top with the focus on its heading. What was loaded is
+ * above the drop zone, so the button that was pressed is far down, and a browser keeps it in view.
+ * The heading is focused by script only. The next Tab is the first control of what was loaded.
+ * It runs in add's finally, before setBusy, which then gives no focus back, since the heading has it.
+ */
+function toTop(): void {
+  heading?.focus({ preventScroll: true });
+  // A jump, since the stylesheet sets no smooth scrolling. With numbers, no browser can throw here.
+  window.scrollTo(0, 0);
+}
+
 /** Reads the files and adds them to the ones the page holds. */
 async function add(getSources: () => Promise<FileSource[]>, sample = false): Promise<void> {
   if (busy) return;
   setBusy(true);
+  // True once the load is shown and held. The page then goes to its top, outside the try, so nothing
+  // there can turn a load that was shown into "Something went wrong".
+  let shown = false;
   try {
     showStatus("Reading files.");
     const sources = await getSources();
@@ -101,9 +117,11 @@ async function add(getSources: () => Promise<FileSource[]>, sample = false): Pro
         ? `Done. ${read.toLocaleString("en-US")} of ${loaded.files.length.toLocaleString("en-US")} read.`
         : "These files cannot be used together.",
     );
+    shown = true;
   } catch {
     showStatus("Something went wrong while reading. Try again, or reload the page.");
   } finally {
+    if (shown) toTop();
     setBusy(false);
   }
 }
