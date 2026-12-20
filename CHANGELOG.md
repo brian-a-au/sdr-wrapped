@@ -21,7 +21,7 @@ All notable changes to sdr-wrapped are listed here. The project follows [semanti
 
 ### Fixed
 
-- After a load, the page is now at its top, with the focus on its heading, so the status, the controls and the cards are in view, and the next Tab is "Year". Before, it was left at its foot, on the button you pressed, under everything the load had shown. A message about files from more than one implementation is in view at the top too.
+- After a load, the page is now at its top, with the focus on its heading, so the status, the controls and the cards are in view, and the next Tab is the first control of what was loaded: "Year", or "What was read" when there are no cards. Before, it was left at its foot, on the button you pressed, under everything the load had shown. A message about files from more than one implementation is in view at the top too.
 
 ## 0.4.0 (2026-12-19)
 

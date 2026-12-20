@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { chooseFiles, dropFiles, fixture } from "./helpers/files.ts";
+import { cardsInPageFonts } from "./helpers/fonts.ts";
 import { expect, test } from "./helpers/test.ts";
 
 /** Lets the browser lay the page out and scroll, if it were to, before a test reads where the page is. */
@@ -18,15 +19,43 @@ async function toFoot(page: Page): Promise<void> {
   expect(await scrollY(page)).toBeGreaterThan(0);
 }
 
-/**
- * The page stayed where it was. WebKit moves the page a little when the cards are drawn again
- * under the focus, as it did before a load was taken to the top, so there it is only not at the top.
- */
-async function expectStayed(page: Page, browserName: string, before: number): Promise<void> {
-  const now = await scrollY(page);
-  if (browserName === "webkit") expect(now).toBeGreaterThan(0);
-  else expect(now).toBe(before);
+/** The page stayed where it was, to the pixel, and the heading did not take the focus. */
+async function expectStayed(page: Page, before: number): Promise<void> {
+  expect(await scrollY(page)).toBe(before);
   await expect(page.getByRole("heading", { level: 1 })).not.toBeFocused();
+}
+
+/** Scrolls so that the middle of the page, or of a control, is in the middle of the window, as far as the page allows. */
+async function toMiddle(page: Page, selector?: string): Promise<number> {
+  await page.evaluate((target) => {
+    const box = target ? document.querySelector(target)?.getBoundingClientRect() : null;
+    const middle = box ? window.scrollY + box.top + box.height / 2 : document.documentElement.scrollHeight / 2;
+    window.scrollTo(0, Math.round(middle - window.innerHeight / 2));
+  }, selector);
+  const now = await scrollY(page);
+  expect(now).toBeGreaterThan(0);
+  return now;
+}
+
+/** Changes a control the way a person does, with the focus on it and the page left where it is. */
+async function change(page: Page, id: string, value: string, type: "change" | "input"): Promise<void> {
+  await page.evaluate(
+    ([target, next, kind]) => {
+      const control = document.getElementById(target) as HTMLInputElement | HTMLSelectElement;
+      control.focus({ preventScroll: true });
+      control.value = next;
+      control.dispatchEvent(new Event(kind, { bubbles: true }));
+    },
+    [id, value, type] as const,
+  );
+}
+
+/** The CJA sample, with the page's own fonts in the cards, so no late redraw comes in the middle of a test. */
+async function loadSample(page: Page): Promise<void> {
+  await page.goto("./");
+  await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
+  await expect(page.locator("#status")).toHaveText(/^Done\./);
+  await cardsInPageFonts(page);
 }
 
 /** The page after a load that is shown: at its top, with the focus on its heading. */
@@ -73,7 +102,10 @@ test("files chosen on top of the sample, from the page's foot, end at the top wi
   await expectAtTop(page);
 });
 
-test("after a mixed set, the page is at its top and the message that stops it is in view", async ({ page }) => {
+test("after a mixed set, the page is at its top, the message that stops it is in view, and a Tab goes to what was read", async ({
+  page,
+  browserName,
+}) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("./");
   await chooseFiles(page, [fixture("aa", "aa-snapshot-2026-01.json")]);
@@ -84,36 +116,9 @@ test("after a mixed set, the page is at its top and the message that stops it is
   expect(await scrollY(page)).toBe(0);
   await expect(page.getByRole("alert")).toBeInViewport();
   await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
-});
-
-test("a load with nothing found, or one that goes wrong, leaves the scroll and the focus as they were", async ({ page, browserName }) => {
-  await page.goto("./");
-  await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
-  await expect(page.locator("#status")).toHaveText(/^Done\./);
-  await toFoot(page);
-  const choose = page.getByRole("button", { name: "Choose files" });
-  await choose.focus();
-  const before = await scrollY(page);
-
-  await dropFiles(page, page.locator("#drop-zone"), []);
-  await expect(page.locator("#status")).toHaveText("No files were found in what you dropped.");
-  await expectStayed(page, browserName, before);
-  await expect(choose).toBeFocused();
-
-  // The test, not the page, makes the browser fail once while the page shows the files.
-  await page.evaluate(() => {
-    Object.defineProperty(HTMLElement.prototype, "replaceChildren", {
-      configurable: true,
-      value() {
-        Reflect.deleteProperty(HTMLElement.prototype, "replaceChildren");
-        throw new Error("A failure made by the test.");
-      },
-    });
-  });
-  await chooseFiles(page, [fixture("cja", "cja-sdr-2026-01.json")]);
-  await expect(page.locator("#status")).toHaveText("Something went wrong while reading. Try again, or reload the page.");
-  await expectStayed(page, browserName, before);
-  await expect(choose).toBeFocused();
+  // With no cards, the first control of what was loaded is "What was read". WebKit on a Mac moves to buttons with Alt and Tab.
+  await page.keyboard.press(browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab");
+  await expect(page.locator("#files-toggle")).toBeFocused();
 });
 
 test("a Tab from the heading goes to the year, and the heading is no Tab stop", async ({ page, browserName }) => {
@@ -130,47 +135,6 @@ test("a Tab from the heading goes to the year, and the heading is no Tab stop", 
   await page.getByRole("link", { name: "GitHub" }).focus();
   await page.keyboard.press(key);
   await expect(page.locator("#year-select")).toBeFocused();
-});
-
-test("with the page scrolled down, a change of year, a hide button, and the player opened and shut leave it where it was", async ({
-  page,
-  browserName,
-}) => {
-  await page.goto("./");
-  await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
-  await expect(page.locator("#status")).toHaveText(/^Done\./);
-
-  const year = page.locator("#year-select");
-  await page.evaluate(() => window.scrollTo(0, 120));
-  const atYear = await scrollY(page);
-  expect(atYear).toBe(120);
-  const other = await year.locator("option").evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value));
-  expect(other.length).toBeGreaterThan(1);
-  const current = await year.inputValue();
-  await year.focus();
-  await year.selectOption(other.find((value) => value !== current) ?? current);
-  await expect(page.locator("#status")).toHaveText(/^Done\./);
-  await expectStayed(page, browserName, atYear);
-  await year.selectOption(current);
-
-  const hide = page.getByRole("article", { name: "Most complex" }).getByRole("button", { name: "Hide name" });
-  await hide.scrollIntoViewIfNeeded();
-  const atHide = await scrollY(page);
-  expect(atHide).toBeGreaterThan(0);
-  await hide.click();
-  await expect(hide).toHaveAttribute("aria-pressed", "true");
-  await expectStayed(page, browserName, atHide);
-
-  const play = page.getByRole("button", { name: "Play" });
-  await play.scrollIntoViewIfNeeded();
-  const atPlay = await scrollY(page);
-  expect(atPlay).toBeGreaterThan(0);
-  await play.click();
-  await expect(page.locator("#player")).toBeVisible();
-  await page.getByRole("button", { name: "Close", exact: true }).click();
-  await expect(page.locator("#player")).toBeHidden();
-  await expect(play).toBeFocused();
-  await expectStayed(page, browserName, atPlay);
 });
 
 test("the heading shows a focus ring after a load by key, and none after a load by click", async ({ page }) => {
@@ -190,5 +154,133 @@ test("the heading shows a focus ring after a load by key, and none after a load 
   await expect(heading).toBeFocused();
   const shown = await ring();
   expect(shown.visible).toBe(true);
-  expect(shown.outline).not.toBe("none");
+  // The page's own ring, solid and clear of the letters, not the browser's.
+  expect(shown.outline).toBe("solid");
 });
+
+for (const [width, height] of [
+  [1280, 800],
+  [390, 844],
+] as const) {
+  test(`at ${width} by ${height}, a load with nothing found, or one that goes wrong, leaves the scroll and the focus as they were`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await loadSample(page);
+    const choose = page.getByRole("button", { name: "Choose files" });
+    // "Choose files" in the middle of the window, with the focus, as after a press on it.
+    await toMiddle(page, "#choose-files");
+    await page.evaluate(() => document.getElementById("choose-files")?.focus({ preventScroll: true }));
+    // The status line above can take one more line on a phone, and the browser then scrolls by as
+    // much, so "Choose files" stays where it was on the screen. A scroll moves by whole pixels and the line
+    // may not be a whole number of pixels high, so the button stays within one pixel.
+    const placeOf = async () => {
+      await settle(page);
+      return choose.evaluate((button) => button.getBoundingClientRect().top);
+    };
+    const place = await placeOf();
+
+    await dropFiles(page, page.locator("#drop-zone"), []);
+    await expect(page.locator("#status")).toHaveText("No files were found in what you dropped.");
+    expect(Math.abs((await placeOf()) - place)).toBeLessThan(1);
+    await expect(choose).toBeFocused();
+
+    // The test, not the page, makes the browser fail once while the page shows the files.
+    await page.evaluate(() => {
+      Object.defineProperty(HTMLElement.prototype, "replaceChildren", {
+        configurable: true,
+        value() {
+          Reflect.deleteProperty(HTMLElement.prototype, "replaceChildren");
+          throw new Error("A failure made by the test.");
+        },
+      });
+    });
+    await chooseFiles(page, [fixture("cja", "cja-sdr-2026-01.json")]);
+    await expect(page.locator("#status")).toHaveText("Something went wrong while reading. Try again, or reload the page.");
+    expect(Math.abs((await placeOf()) - place)).toBeLessThan(1);
+    await expect(choose).toBeFocused();
+  });
+
+  test(`at ${width} by ${height}, from the middle of the page, a change of year, zone, shape or name, or the names switch, leaves it where it was`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await loadSample(page);
+    const valueOther = (id: string) =>
+      page.evaluate((target) => {
+        const select = document.getElementById(target) as HTMLSelectElement;
+        return [...select.options].map((option) => option.value).find((value) => value !== select.value) ?? "";
+      }, id);
+    for (const id of ["year-select", "zone-select", "shape-select"]) {
+      const other = await valueOther(id);
+      expect(other, id).not.toBe("");
+      const before = await toMiddle(page);
+      await change(page, id, other, "change");
+      await expect(page.locator(`#${id}`)).toHaveValue(other);
+      await expectStayed(page, before);
+    }
+    const before = await toMiddle(page);
+    await change(page, "card-name", "Orbit Lab", "input");
+    await expect.poll(() => page.locator("#card-list svg").first().textContent()).toContain("Orbit Lab");
+    await expectStayed(page, before);
+
+    // The switch is near the top: it is pressed from the middle of the page, as a script press, so nothing scrolls to it first.
+    const names = page.locator("#names-switch");
+    const atSwitch = await toMiddle(page);
+    await names.evaluate((button: HTMLElement) => {
+      button.click();
+    });
+    await expect(names).toHaveAttribute("aria-pressed", "true");
+    await expectStayed(page, atSwitch);
+  });
+
+  test(`at ${width} by ${height}, a card's buttons and the player leave the page where it was`, async ({ page }) => {
+    await page.addInitScript(() => {
+      // A clipboard that takes what it is given, so "Copy" and "Alt text" work in every browser.
+      Object.defineProperty(navigator, "clipboard", { configurable: true, value: { write: async () => {}, writeText: async () => {} } });
+    });
+    await page.setViewportSize({ width, height });
+    await loadSample(page);
+
+    for (const key of ["most-complex", "family-grew"]) {
+      const hide = page.locator(`#hide-${key}`);
+      const before = await toMiddle(page, `#hide-${key}`);
+      await hide.click();
+      await expect(hide).toHaveAttribute("aria-pressed", "true");
+      await expectStayed(page, before);
+    }
+
+    for (const [id, done] of [
+      ["copy-busiest-month", "Copied"],
+      ["alt-busiest-month", "Copied"],
+    ] as const) {
+      const before = await toMiddle(page, `#${id}`);
+      await page.locator(`#${id}`).click();
+      await expect(page.locator(`#${id}`)).toHaveText(done);
+      await expectStayed(page, before);
+    }
+    const png = page.locator("#png-busiest-month");
+    const before = await toMiddle(page, "#png-busiest-month");
+    const saved = page.waitForEvent("download");
+    await png.click();
+    await saved;
+    await expectStayed(page, before);
+
+    // "Play" in the middle of the window, as the person sees it when they press it. Closing puts the focus back on it.
+    const play = page.locator("#play");
+    const playFrom = await toMiddle(page, "#play");
+    const press = () => play.click();
+    await press();
+    await expect(page.locator("#player")).toBeVisible();
+    await page.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(page.locator("#player")).toBeHidden();
+    await expect(play).toBeFocused();
+    await expectStayed(page, playFrom);
+    await press();
+    await expect(page.locator("#player")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#player")).toBeHidden();
+    await expect(play).toBeFocused();
+    await expectStayed(page, playFrom);
+  });
+}
