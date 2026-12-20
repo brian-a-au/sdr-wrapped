@@ -1583,6 +1583,19 @@ describe("scenes with words that are hard to fit", () => {
       }
     });
 
+    it("stays on one line at a smaller size where two lines at a larger size would have room", () => {
+      // "Segment filter" fits one line at 96. With no next rows or two there is room for two lines
+      // at 150 or 120, yet one line is preferred at every size before two are tried.
+      for (const rows of [0, 2]) {
+        const { lines, gap } = drawn({ ...sample, favorite: "Segment filter", rows: sample.rows.slice(0, rows) }, square);
+        expect(
+          lines.map((line) => [line.text, line.font.size]),
+          `${rows} next rows`,
+        ).toEqual([["Segment filter", 96]]);
+        expect(gap).toBeGreaterThanOrEqual(40);
+      }
+    });
+
     it("takes two lines, whole, when one line at 72 does not hold it and the room allows two", () => {
       // Two next rows leave room for two lines at 96. At 120 the name takes three lines.
       const two = drawn({ ...sample, favorite: approximate, rows: sample.rows.slice(0, 2) }, square);
