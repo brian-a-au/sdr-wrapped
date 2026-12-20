@@ -114,6 +114,41 @@ test("after a load that fails, a change of the zone or the year draws the files 
   expect(await page.locator("#card-list article").count()).toBeGreaterThan(cards);
 });
 
+test("after a load of another implementation that fails while its cards are drawn, the name typed stays on the field and the cards", async ({
+  page,
+}) => {
+  await page.goto("./");
+  await page.getByRole("button", { name: "Try with sample AA SDR data" }).click();
+  await expect(page.locator("#card-list article svg")).toHaveCount(10);
+  const field = page.getByLabel("Name on the cards");
+  await field.fill("Orbit Lab");
+  const summary = page.getByRole("article", { name: "Summary", exact: true }).locator("svg text");
+  await expect.poll(async () => (await summary.allTextContents()).join(" ")).toContain("Orbit Lab, ");
+  // The test, not the page, makes the browser fail once, as the cards of the next load are put on the page.
+  // Every other call goes through. The stand-in removes itself when it throws.
+  await page.evaluate(() => {
+    Object.defineProperty(HTMLElement.prototype, "replaceChildren", {
+      configurable: true,
+      value(this: HTMLElement, ...nodes: Array<Node | string>) {
+        if (this.id !== "card-list") return Element.prototype.replaceChildren.apply(this, nodes);
+        Reflect.deleteProperty(HTMLElement.prototype, "replaceChildren");
+        throw new Error("A failure made by the test.");
+      },
+    });
+  });
+  // Files of the person's own from another implementation take the sample's place.
+  await chooseFiles(page, [fixture("cja", "cja-sdr-2026-01.json")]);
+  await expect(page.locator("#status")).toHaveText("Something went wrong while reading. Reload the page and try again.");
+
+  await expect(field).toHaveValue("Orbit Lab");
+  await expect.poll(async () => (await summary.allTextContents()).join(" ")).toContain("Orbit Lab, ");
+  expect((await summary.allTextContents()).join(" ")).not.toContain(cja.implementation.name);
+  // A redraw keeps it too.
+  await page.getByLabel("Time zone", { exact: true }).selectOption("America/Los_Angeles");
+  await expect(field).toHaveValue("Orbit Lab");
+  await expect.poll(async () => (await summary.allTextContents()).join(" ")).toContain("Orbit Lab, ");
+});
+
 test("a file the page cannot use gets a plain message", async ({ page }) => {
   await page.goto("./");
   const fallback = JSON.parse(fixtureText("grader", "grade-2026-01.json")) as Record<string, unknown>;

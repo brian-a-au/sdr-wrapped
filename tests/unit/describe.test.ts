@@ -186,6 +186,20 @@ describe("fileRows", () => {
     ).toEqual(["no-zone.json", "with-zone.json"]);
   });
 
+  it("lists the read files by their days in the zone, as the chip and the cards take them", () => {
+    // By digits, the time as written is first. In Los Angeles, the moment falls on June 30.
+    const files = load([
+      ["written.json", cjaAt("2026-07-01 00:30:00")],
+      ["moment.json", cjaAt("2026-07-01 01:00:00 UTC")],
+    ]).files;
+    const days = (zone: string) => fileRows(files, zone).map((row) => `${row.name} ${row.detail.split(".")[0] ?? ""}`);
+    expect(days("America/Los_Angeles")).toEqual([
+      "moment.json Data view snapshot, Jun 30, 2026",
+      "written.json Data view snapshot, Jul 1, 2026",
+    ]);
+    expect(days("UTC")).toEqual(["written.json Data view snapshot, Jul 1, 2026", "moment.json Data view snapshot, Jul 1, 2026"]);
+  });
+
   it("writes each day in the zone, and a time with no zone as written", () => {
     const files = load([
       ["moment.json", cjaAt("2026-01-28 20:00:00 UTC")],

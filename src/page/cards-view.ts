@@ -363,10 +363,11 @@ function showChoices(model: Model | null): void {
   if (shape instanceof HTMLSelectElement) shape.value = choices.shape;
   chooseYear(model);
 
-  // A name the person typed stays. Else the field shows the name from the files, which a newer file can change.
+  // A name the person typed stays, also when a failed load put back the choices. Else the field
+  // shows the name from the files, which a newer file can change.
   const name = element("card-name");
   if (name instanceof HTMLInputElement) {
-    if (!choices.nameTyped) name.value = model?.implementation.name ?? "";
+    name.value = choices.nameTyped ? choices.name : (model?.implementation.name ?? "");
     choices.name = name.value;
   }
   render();
