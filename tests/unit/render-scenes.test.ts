@@ -176,6 +176,9 @@ function chipsIn(scene: Scene): { texts: TextItem[]; pills: ShapeItem[] } {
 /** A measure whose letters are wider than the test's, so a test can see that a layout still holds. */
 const wide: Measure = (text, font) => Array.from(text).length * font.size * 0.75;
 
+/** A measure whose letters are narrower than the test's, nearer the real heading font, for a name the test's measure cannot fit. */
+const narrow: Measure = (text, font) => Array.from(text).length * font.size * 0.5;
+
 /** The heading texts of a scene that hold one of these parts, with their sizes. */
 function headingsWith(scene: Scene, parts: readonly string[]): Array<[string, number]> {
   return texts(scene)
@@ -1425,6 +1428,17 @@ describe("scenes with words that are hard to fit", () => {
       footnote: "Calculated metrics and derived fields, by the functions they use.",
     },
     {
+      // The same name in two families, with four next rows: the detail is set smaller, and in the
+      // story with a footnote of four lines the space between the groups goes down, so the name stays whole.
+      key: "favorite-function",
+      name: "Favorite function",
+      lead: "Your favorite function is",
+      favorite: "Approximate count distinct",
+      detail: "In 120 calculated metrics and 12 derived fields. One of 15 functions in use.",
+      rows: functionRows(["Division", "Segment filter", "If", "Multiplication"]),
+      footnote: "Calculated metrics and derived fields, by the functions they use.",
+    },
+    {
       key: "approved",
       name: "Approved",
       big: "1,234,567",
@@ -1559,6 +1573,22 @@ describe("scenes with words that are hard to fit", () => {
     }
   });
 
+  it("keep 16 pixels or more between the groups of every fuller and hard case, in both shapes, with a footnote of four lines or not", () => {
+    // Only these five cards have groups. The other hard cases have none to check.
+    const gaps = [...fuller, ...hard].flatMap((one) =>
+      [one, { ...one, footnote: sentence }].flatMap((card) =>
+        (["square", "story"] as const).flatMap((shape) => {
+          const groups = cardGroups(measure, card, { year: YEAR, implementation: long, shape });
+          return groups === null ? [] : [{ card: `${one.key} ${shape}`, gap: leastGap(groups) }];
+        }),
+      ),
+    );
+    expect(gaps.length).toBe(
+      4 * (fuller.length + hard.filter((one) => cardGroups(measure, one, { year: YEAR, implementation: long, shape: "square" })).length),
+    );
+    for (const { card, gap } of gaps) expect(gap, card).toBeGreaterThanOrEqual(16);
+  });
+
   describe("a favorite function too long for one line", () => {
     // Under the test's measure every letter is 0.6 of the size wide, wider than the real fonts. So
     // with four rows the sample's detail takes two lines here, where the browser draws it on one,
@@ -1570,10 +1600,18 @@ describe("scenes with words that are hard to fit", () => {
     const most = "In 1,234,567 segments, 1,234,567 calculated metrics and 1,234,567 derived fields. One of 1,234,567 functions in use.";
     const square = { year: YEAR, implementation: cja.implementation.name, shape: "square" } as const;
     const story = { year: YEAR, implementation: long, shape: "story" } as const;
-    const drawn = (card: typeof sample, context: typeof square | typeof story) => ({
-      lines: expectFavorite(cardScene(card, context, measure), card.favorite),
-      gap: leastGap(cardGroups(measure, card, context)!),
-    });
+    // The detail of a favorite in two families. Under the test's measure it takes two lines at 34.
+    const twoFamilies = "In 120 calculated metrics and 12 derived fields. One of 15 functions in use.";
+    const drawn = (card: typeof sample, context: typeof square | typeof story, by: Measure = measure) => {
+      const scene = cardScene(card, context, by);
+      // The checks of every text's place measure with the test's measure.
+      if (by === measure) checkScene(scene, context.shape);
+      return {
+        lines: expectFavorite(scene, card.favorite),
+        detail: detailLines(scene).map((line) => line.font.size),
+        gap: leastGap(cardGroups(by, card, context)!),
+      };
+    };
 
     it("stays on one line whenever a size fits it there, so a short name is drawn as before", () => {
       for (const favorite of ["Division", "If", "Segment filter"]) {
@@ -1611,21 +1649,69 @@ describe("scenes with words that are hard to fit", () => {
       expect(three.gap).toBeGreaterThanOrEqual(40);
     });
 
-    it("stays on one line at 72, cut, when the room does not allow two lines at 72, and the gaps stay", () => {
-      // The sample's four rows and detail, in the square, as the test's measure sets them.
-      const four = drawn({ ...sample, favorite: approximate }, square);
-      expect(four.lines).toHaveLength(1);
-      expect(four.lines[0]!.font.size).toBe(72);
-      expect(four.lines[0]!.text.endsWith("…")).toBe(true);
-      expect(four.gap).toBeGreaterThanOrEqual(40);
-      // The story with a footnote of four lines, with the sample's detail and with the longest one.
-      for (const detail of [sample.detail, most]) {
-        const hardest = drawn({ ...sample, favorite: approximate, detail, footnote: sentence }, story);
-        expect(hardest.lines).toHaveLength(1);
-        expect(hardest.lines[0]!.font.size).toBe(72);
-        expect(hardest.lines[0]!.text.endsWith("…")).toBe(true);
-        expect(hardest.gap).toBeGreaterThanOrEqual(16);
+    it("keeps a name of two lines whole with a detail of two lines and four next rows, in the square and the story", () => {
+      // Under the test's measure the four rows and a detail of two lines at 34 leave 130 for the
+      // favorite: too little for two lines at 72, which take 136.8. The detail at 30 frees 9.6, so
+      // the square and the story keep 40 or more between the groups.
+      const card = { ...sample, favorite: approximate, detail: twoFamilies };
+      for (const context of [square, story]) {
+        const { lines, detail, gap } = drawn(card, context);
+        expect(lines.map((line) => [line.text, line.font.size])).toEqual([
+          ["Approximate count", 72],
+          ["distinct", 72],
+        ]);
+        expect(detail).toEqual([30, 30]);
+        expect(gap).toBeGreaterThanOrEqual(40);
       }
+      // A footnote of four lines takes 52.8 more. The detail at 26 frees 19.2 against 34, which is
+      // not enough, so the space between the groups goes down to 26.5, as far as two lines at 72 need.
+      const four = drawn({ ...card, footnote: sentence }, story);
+      expect(four.lines.map((line) => line.text)).toEqual(["Approximate count", "distinct"]);
+      expect(four.detail).toEqual([26, 26]);
+      expect(four.gap).toBeCloseTo(26.5, 1);
+    });
+
+    it('keeps "Regression: correlation coefficient" whole on two lines where two lines at 72 hold it', () => {
+      // The test's measure needs three lines at 72 for this name, so it is measured here with
+      // letters of 0.5 of the size, nearer the real heading font. The browser tests the real fonts.
+      const card = { ...sample, favorite: regression, detail: twoFamilies };
+      for (const one of [card, { ...card, footnote: sentence }]) {
+        for (const context of [square, story]) {
+          const { lines, gap } = drawn(one, context, narrow);
+          expect(lines.map((line) => [line.text, line.font.size])).toEqual([
+            ["Regression: correlation", 72],
+            ["coefficient", 72],
+          ]);
+          expect(gap).toBeGreaterThanOrEqual(16);
+        }
+      }
+    });
+
+    it("sets the detail at 34 when the favorite needs no help, and smaller only when it does", () => {
+      // A short name, and a long one with three next rows, have room as they are.
+      expect(drawn({ ...sample, favorite: "If", detail: twoFamilies }, square).detail).toEqual([34, 34]);
+      const three = drawn({ ...sample, favorite: approximate, detail: twoFamilies, rows: sample.rows.slice(0, 3) }, square);
+      expect(three.detail).toEqual([34, 34]);
+      expect(three.gap).toBeGreaterThanOrEqual(40);
+      // A name that two lines at 72 cannot hold is cut, and nothing gives way for it.
+      const cut = drawn({ ...sample, favorite: regression, detail: twoFamilies }, square);
+      expect(cut.detail).toEqual([34, 34]);
+      expect(cut.lines).toHaveLength(1);
+      expect(cut.gap).toBeGreaterThanOrEqual(40);
+    });
+
+    it("is cut on one line at 72 when a smaller detail and gaps of 16 still leave no room for two lines", () => {
+      // Made-up words: a lead of two lines, in the story with a footnote of four lines. With the
+      // detail at 26 and gaps of 16 the room is 125.2, less than the 136.8 of two lines at 72. So the
+      // card is laid out as if no help was tried: the detail at 34, and the name cut at 72.
+      const lead = "Your favorite function, by the count of components that use it, is";
+      const card = { ...sample, lead, favorite: approximate, detail: twoFamilies, footnote: sentence };
+      const { lines, detail, gap } = drawn(card, story);
+      expect(lines).toHaveLength(1);
+      expect(lines[0]!.font.size).toBe(72);
+      expect(lines[0]!.text.endsWith("…")).toBe(true);
+      expect(detail).toEqual([34, 34]);
+      expect(gap).toBeGreaterThanOrEqual(16);
     });
 
     it("is cut on two lines at 72 when two lines at 72 do not hold it and the room allows them", () => {
@@ -1639,7 +1725,8 @@ describe("scenes with words that are hard to fit", () => {
         checkScene(scene);
         expect(leastGap(cardGroups(measure, card, square)!)).toBeGreaterThanOrEqual(40);
       }
-      // With the sample's four rows the room allows one line only.
+      // With the sample's four rows the room allows one line only, and since two lines would not hold
+      // the name either, nothing gives way for it.
       expect(drawn({ ...sample, favorite: regression }, square).lines).toHaveLength(1);
     });
 

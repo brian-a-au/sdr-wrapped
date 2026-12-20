@@ -462,6 +462,20 @@ const DETAIL_SIZES = [34, 30, 26] as const;
 /** The favorite's line height, as a share of its size. */
 const FAVORITE_LINE = 0.95;
 
+/** The least space between the groups of the favorite function card when its name needs the room to stay whole. */
+const FAVORITE_LEAST_GAP = 16;
+
+/**
+ * How many lines the favorite takes whole at a size, as `fit` counts them. Infinity when a word
+ * alone is wider than the card, since then no number of lines holds it whole.
+ */
+function wholeLines(measure: Measure, favorite: string, size: number): number {
+  const font = heading(size);
+  const words = favorite.split(/\s+/).filter((part) => part !== "");
+  if (!words.every((word) => textWidth(measure, word, font, TIGHT * size) <= WIDTH)) return Number.POSITIVE_INFINITY;
+  return wrap(measure, favorite, font, WIDTH, TIGHT * size).length;
+}
+
 /**
  * How many lines the favorite function may take. One, whenever it fits whole on one line at the
  * smallest size. A name too long for that takes two when the room holds two lines at the smallest
@@ -469,27 +483,68 @@ const FAVORITE_LINE = 0.95;
  */
 function favoriteLines(measure: Measure, favorite: string, room: number): 1 | 2 {
   const size = FAVORITE_SIZES.at(-1) ?? 0;
-  const font = heading(size);
-  // The same test as `fit`: every word inside the width, and all of them on one line.
-  const words = favorite.split(/\s+/).filter((part) => part !== "");
-  const oneLine =
-    words.every((word) => textWidth(measure, word, font, TIGHT * size) <= WIDTH) &&
-    wrap(measure, favorite, font, WIDTH, TIGHT * size).length <= 1;
-  return oneLine || 2 * FAVORITE_LINE * size > room ? 1 : 2;
+  return wholeLines(measure, favorite, size) <= 1 || 2 * FAVORITE_LINE * size > room ? 1 : 2;
 }
 
+/**
+ * The functions with a smaller detail, for a favorite whose two lines at the smallest size have no
+ * room. The detail gives way first, at the largest of the smaller sizes that leaves room for
+ * `two`. If even the smallest does not, the gaps between the four groups may go down to
+ * `FAVORITE_LEAST_GAP`: the groups are spread, so they go down only as far as the two lines need.
+ * Null when that is not enough either.
+ */
+function roomForTwo(functionsAt: (sizes: readonly number[]) => Block, used: (functions: Block) => number, two: number): Block | null {
+  let smaller: Block | null = null;
+  for (const size of DETAIL_SIZES.slice(1)) {
+    smaller = functionsAt(DETAIL_SIZES.filter((one) => one <= size));
+    if (roomLeft(used(smaller), 4) >= two) return smaller;
+  }
+  return smaller !== null && roomLeft(used(smaller), 4) + 3 * (LEAST_GAP - FAVORITE_LEAST_GAP) >= two ? smaller : null;
+}
+
+/**
+ * The favorite function card. The favorite is the card's headline, so its name whole comes first.
+ * It takes one line at the largest size that fits, or two lines for a name too long for one line
+ * at the smallest size. When two lines at the smallest size have no room, the detail is set
+ * smaller first, then the space between the groups goes down, to no less than 16. Only when that
+ * is not enough is the name cut. No row is ever dropped, since the alt text says every row.
+ */
 function favoriteFunctionGroups(measure: Measure, words: FavoriteFunctionWords, context: SceneContext): Block[] {
   const theme = INK;
   const head = header(measure, theme, context);
   const foot = footer(measure, theme, words.footnote, CREDIT, WIDTH);
   const lead = text(measure, words.lead, { font: body(36), fill: theme.text, maxWidth: WIDTH });
-  const detail = fit(measure, words.detail, { font: body(0), sizes: DETAIL_SIZES, fill: theme.text, maxWidth: WIDTH, maxLines: 2 });
-  // The first function's bar is full, and the bars of the next four are shares of it.
-  const first = column([detail, rankBar(WIDTH, 1, RANK_ON_INK)], 14);
-  const next = words.rows.length === 0 ? [] : [ranked(measure, words.rows, RANK_ON_INK, false)];
-  const functions = column([first, ...next], RANK_GAP);
+  // The detail at the largest of these sizes whose two lines hold it, with the bars under it.
+  const functionsAt = (sizes: readonly number[]) => {
+    const detail = fit(measure, words.detail, { font: body(0), sizes, fill: theme.text, maxWidth: WIDTH, maxLines: 2 });
+    // The first function's bar is full, and the bars of the next four are shares of it.
+    const first = column([detail, rankBar(WIDTH, 1, RANK_ON_INK)], 14);
+    const next = words.rows.length === 0 ? [] : [ranked(measure, words.rows, RANK_ON_INK, false)];
+    return column([first, ...next], RANK_GAP);
+  };
+  const groups = (favorite: Block, functions: Block) => [head, column([lead, favorite], LEAD_GAP), functions, foot];
+  // The height of everything but the favorite, with the gap between the lead and the favorite.
+  const used = (functions: Block) => head.height + lead.height + LEAD_GAP + functions.height + foot.height;
+
+  const smallest = FAVORITE_SIZES.at(-1) ?? 0;
+  const two = 2 * FAVORITE_LINE * smallest;
+  const functions = functionsAt(DETAIL_SIZES);
   // The favorite takes the room the rest leaves, so the four groups keep the least gap between them.
-  const room = roomLeft(head.height + lead.height + LEAD_GAP + functions.height + foot.height, 4);
+  const room = roomLeft(used(functions), 4);
+  if (room < two && wholeLines(measure, words.favorite, smallest) === 2) {
+    const smaller = roomForTwo(functionsAt, used, two);
+    if (smaller !== null) {
+      const favorite = text(measure, words.favorite, {
+        spacing: TIGHT,
+        font: heading(smallest),
+        fill: COLORS.lime,
+        maxWidth: WIDTH,
+        maxLines: 2,
+        lineHeight: FAVORITE_LINE,
+      });
+      return groups(favorite, smaller);
+    }
+  }
   const favorite = fit(measure, words.favorite, {
     spacing: TIGHT,
     font: heading(0),
@@ -500,7 +555,7 @@ function favoriteFunctionGroups(measure: Measure, words: FavoriteFunctionWords, 
     lineHeight: FAVORITE_LINE,
     maxHeight: room,
   });
-  return [head, column([lead, favorite], LEAD_GAP), functions, foot];
+  return groups(favorite, functions);
 }
 
 function topTagsGroups(measure: Measure, words: TopTagsWords, context: SceneContext): Block[] {
