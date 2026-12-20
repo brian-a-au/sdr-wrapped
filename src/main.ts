@@ -20,6 +20,8 @@ const buttons = [
   element("try-sample-aa"),
   element("start-over"),
   element("download-all"),
+  // The player is not opened while the page is busy, so nothing in it draws the cards again then.
+  element("play"),
 ];
 
 let held: Held = { files: [], onlySample: false, sampleFiles: 0 };

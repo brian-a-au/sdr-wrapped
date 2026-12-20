@@ -87,7 +87,10 @@
               <h2 id="cards-title">Your cards</h2>
               <p id="cards-note" class="cards-note"></p>
             </div>
-            <button type="button" id="download-all" class="button button-solid">Download all as PNG</button>
+            <div class="cards-head-buttons">
+              <button type="button" id="play" class="button button-outline">Play</button>
+              <button type="button" id="download-all" class="button button-solid">Download all as PNG</button>
+            </div>
           </div>
           <!-- Fixed links that carry the page's own address and nothing else. The browser goes to either site only when the person clicks. -->
           <p id="post-links" class="post-links">
@@ -149,5 +152,24 @@
         Customer Journey Analytics are trademarks of Adobe Inc.
       </p>
     </main>
+
+    <!-- The player: the cards one at a time, large. It holds one card at a time, drawn by the page, and nothing while it is shut. -->
+    <dialog id="player" class="player" aria-label="Your cards, one at a time">
+      <div class="player-frame">
+        <div class="player-top">
+          <div id="player-rail" class="player-rail" aria-hidden="true"></div>
+          <div class="player-head">
+            <p id="player-count" class="player-count"></p>
+            <button type="button" id="player-close" class="button button-small">Close</button>
+          </div>
+        </div>
+        <div id="player-stage" class="player-stage"></div>
+        <div class="player-moves">
+          <button type="button" id="player-previous" class="button button-outline">Previous</button>
+          <button type="button" id="player-next" class="button button-solid">Next</button>
+        </div>
+        <p id="player-status" class="visually-hidden" role="status"></p>
+      </div>
+    </dialog>
   </body>
 </html>

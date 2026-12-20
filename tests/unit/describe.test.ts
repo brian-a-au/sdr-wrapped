@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { altText, cardsNote, chipsFor, imageName, fileRows, formatDay, summaryLine, yearsToTry } from "../../src/page/describe.ts";
+import {
+  altText,
+  cardsNote,
+  chipsFor,
+  imageName,
+  fileRows,
+  formatDay,
+  playerCount,
+  playerSays,
+  summaryLine,
+  yearsToTry,
+} from "../../src/page/describe.ts";
 import { buildCards, type Cards } from "../../src/cards/index.ts";
 import {
   type BusiestMonthWords,
@@ -325,6 +336,19 @@ describe("imageName", () => {
     expect(imageName(2026, "summary", 14, "story")).toBe("sdr-wrapped-2026-summary-story.png");
     expect(imageName(2026, "busiest-day", 2, "square")).toBe("sdr-wrapped-2026-3-busiest-day.png");
     expect(imageName(2026, "busiest-day", 2)).toBe("sdr-wrapped-2026-3-busiest-day.png");
+  });
+});
+
+describe("playerCount", () => {
+  it("counts from 1", () => {
+    expect(playerCount(0, 1)).toBe("1 of 1");
+    expect(playerCount(3, 12)).toBe("4 of 12");
+  });
+});
+
+describe("playerSays", () => {
+  it("says the card's name and where it is", () => {
+    expect(playerSays("Busiest month", 3, 12)).toBe("Busiest month, 4 of 12.");
   });
 });
 

@@ -2,7 +2,8 @@
  * Copies a card to the clipboard, its image as a PNG or its words as alt text, and hands its PNG
  * to the system's share sheet. Nothing is ever read from the clipboard. A button says how it went
  * for about two seconds, e.g., "Copied" or "Not shared", and one live region says it once for a
- * screen reader.
+ * screen reader: the page's, or the player's own while the button is in the player, since the
+ * page behind a modal dialog is not read.
  */
 
 /** How long a button says how it went, in milliseconds. */
@@ -14,6 +15,8 @@ const QUIET_FOR = 100;
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
 /** The timer that will fill the live region, if one is waiting. */
 let filling: ReturnType<typeof setTimeout> | undefined;
+/** The live region that says the last result, and what it says. */
+let spoken: { region: HTMLElement; said: string } | null = null;
 
 /** The clipboard, where the browser has one. A page that is not served over HTTPS has none. */
 function clipboard(): Clipboard | undefined {
@@ -86,8 +89,15 @@ export function isNoFailure(error: unknown): boolean {
   return error instanceof DOMException && (error.name === "AbortError" || error.name === "InvalidStateError");
 }
 
-function liveRegion(): HTMLElement | null {
-  return document.getElementById("card-status");
+/** The live region for a button: the status of the dialog it is in, else the page's. */
+function liveRegion(button: HTMLElement): HTMLElement | null {
+  return button.closest("dialog")?.querySelector<HTMLElement>('[role="status"]') ?? document.getElementById("card-status");
+}
+
+/** Empties the live region of the last result, unless it says something else now, e.g., the player's next card. */
+function quiet(): void {
+  if (spoken && spoken.region.textContent === spoken.said) spoken.region.textContent = "";
+  spoken = null;
 }
 
 /** Shows on the button, and says once, how it went, e.g., "Copied". Then the button has its label again. */
@@ -95,13 +105,18 @@ export function showDone(button: HTMLElement, label: string, said: string): void
   const { id } = button;
   clearTimeout(timers.get(id));
   button.textContent = said;
-  const region = liveRegion();
+  const region = liveRegion(button);
   clearTimeout(filling);
+  quiet();
   if (region) {
     // Emptied first and filled a moment later, so a second "Copied" in a row is said again.
     region.textContent = "";
+    spoken = { region, said: "" };
     filling = setTimeout(() => {
+      // In the player, a move in this moment says the new card, and that stays.
+      if (region.textContent !== "") return;
       region.textContent = said;
+      spoken = { region, said };
     }, QUIET_FOR);
   }
   timers.set(
@@ -112,7 +127,7 @@ export function showDone(button: HTMLElement, label: string, said: string): void
       if (timers.size > 0) return;
       // The last result is over. A fill that is still waiting, e.g., in a hidden tab, never comes.
       clearTimeout(filling);
-      if (region) region.textContent = "";
+      quiet();
     }, SHOWN_FOR),
   );
 }
@@ -122,6 +137,5 @@ export function stopCopied(): void {
   for (const timer of timers.values()) clearTimeout(timer);
   timers.clear();
   clearTimeout(filling);
-  const region = liveRegion();
-  if (region) region.textContent = "";
+  quiet();
 }

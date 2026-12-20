@@ -146,6 +146,16 @@ export function cardsNote(cards: number, year: number, shape: Shape = "square", 
   return `${cards} ${cards === 1 ? "card" : "cards"}${summary ? " and a summary" : ""} for ${year}. ${each} a ${SIZE} by ${height} image.`;
 }
 
+/** Where the player is in the cards, e.g., "4 of 12" for the fourth card. `index` counts from 0. */
+export function playerCount(index: number, total: number): string {
+  return `${index + 1} of ${total}`;
+}
+
+/** What the player says to a screen reader as it shows a card, e.g., "Busiest month, 4 of 12." */
+export function playerSays(name: string, index: number, total: number): string {
+  return `${name}, ${playerCount(index, total)}.`;
+}
+
 /**
  * The file name of a card's image, e.g., "sdr-wrapped-2026-2-busiest-month.png", or
  * "sdr-wrapped-2026-2-busiest-month-story.png" for a story. It holds the year, the card and the

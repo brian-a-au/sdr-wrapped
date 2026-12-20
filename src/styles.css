@@ -503,6 +503,12 @@ h1 {
   justify-content: space-between;
 }
 
+.cards-head-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
 /* The links to post the page, in the small text of the cards' note. */
 .post-links {
   display: flex;
@@ -603,6 +609,104 @@ h1 {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/*
+ * The player: one card at a time, large, on a dark ground. The image is sized from the window, so
+ * the image, the rail, the card's buttons and "Previous" and "Next" fit without scrolling. In a
+ * window too short for that, the dialog scrolls inside, and the page behind it never does.
+ * --player-room is the height of everything in the dialog but the image.
+ */
+html.is-playing {
+  overflow: hidden;
+}
+
+.player {
+  --player-room: 260px;
+  width: min(calc(100vw - 16px), 760px);
+  max-width: none;
+  max-height: calc(100vh - 16px);
+  max-height: calc(100dvh - 16px);
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-radius: 20px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+/* The ink of the page, a little see-through. */
+.player::backdrop {
+  background: rgb(20 24 38 / 0.88);
+}
+
+/* It fills the dialog's whole box, so a click with the dialog itself as its target is on the ground. */
+.player-frame {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px 20px 20px;
+}
+
+.player-top {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* One segment for each card. The empty ones are 3 to 1 on the paper, as a control's border is. */
+.player-rail {
+  display: flex;
+  gap: 4px;
+}
+
+.player-segment {
+  flex: 1 1 0;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--control);
+}
+
+.player-segment.is-full {
+  background: var(--ink);
+}
+
+.player-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.player-count {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-note);
+}
+
+.player-stage .card-image {
+  align-self: center;
+  width: min(100%, max(160px, calc(100vh - var(--player-room))));
+  width: min(100%, max(160px, calc(100dvh - var(--player-room))));
+  border-radius: 24px;
+}
+
+/* A story is as tall as the room allows, and as wide as its shape then makes it. */
+.player-stage .card-image[viewBox="0 0 1080 1920"] {
+  width: min(100%, max(90px, calc((100vh - var(--player-room)) * 1080 / 1920)));
+  width: min(100%, max(90px, calc((100dvh - var(--player-room)) * 1080 / 1920)));
+}
+
+.player-moves {
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+}
+
+.player-moves .button {
+  min-width: 120px;
 }
 
 /* What was read: one line, folded shut. It opens by itself when a file was not read. */
@@ -783,6 +887,15 @@ h1 {
 
   .card-featured {
     grid-column: auto;
+  }
+
+  /* On a phone the card's name and its buttons take two lines. */
+  .player {
+    --player-room: 300px;
+  }
+
+  .player-frame {
+    padding: 14px 16px 16px;
   }
 
   .file {
