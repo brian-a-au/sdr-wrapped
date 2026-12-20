@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import type { Download, Page, Route } from "@playwright/test";
 import { chooseFiles, expected, fixtureText } from "./helpers/files.ts";
 import { cardsInPageFonts } from "./helpers/fonts.ts";
-import { holdPng, pngsRead, releasePng } from "./helpers/hold-png.ts";
+import { holdPng, MAKING_PNG, pngsRead, releasePng } from "./helpers/hold-png.ts";
 import { layoutProblems } from "./helpers/layout.ts";
 import { isPng, readPng, readZip } from "./helpers/png.ts";
 import { expect, test } from "./helpers/test.ts";
@@ -391,9 +391,9 @@ test("a single PNG that is made after the cards were drawn again is not saved", 
   await expect.poll(async () => pngsRead(page)).toBe(1);
   // Two downloads of the image shown now. Had the held one been saved, it would have come first.
   await png.click();
-  await expect.poll(() => downloads.length).toBeGreaterThanOrEqual(1);
+  await expect.poll(() => downloads.length, MAKING_PNG).toBeGreaterThanOrEqual(1);
   await png.click();
-  await expect.poll(() => downloads.length).toBeGreaterThanOrEqual(2);
+  await expect.poll(() => downloads.length, MAKING_PNG).toBeGreaterThanOrEqual(2);
   const [first, second] = await Promise.all(downloads.slice(0, 2).map(saved));
   expect(first?.equals(second ?? Buffer.alloc(0))).toBe(true);
   expect(downloads).toHaveLength(2);
