@@ -102,7 +102,7 @@ async function add(getSources: () => Promise<FileSource[]>, sample = false): Pro
         : "These files cannot be used together.",
     );
   } catch {
-    showStatus("Something went wrong while reading. Reload the page and try again.");
+    showStatus("Something went wrong while reading. Try again, or reload the page.");
   } finally {
     setBusy(false);
   }

@@ -1,7 +1,7 @@
 /** The time zone the cards cut days, months and years in. Every count comes from fixtures/expected.json. */
 import { readFile } from "node:fs/promises";
 import type { Download, Page } from "@playwright/test";
-import { chooseFiles, expected, fixtureText } from "./helpers/files.ts";
+import { chooseFiles, expected, fixture, fixtureText } from "./helpers/files.ts";
 import { cardsInPageFonts } from "./helpers/fonts.ts";
 import { holdPng, releasePng } from "./helpers/hold-png.ts";
 import { layoutProblems } from "./helpers/layout.ts";
@@ -283,4 +283,26 @@ test("a CJA file with the AA sample's ID is another implementation, so the zone 
   await expect(page.locator("#chips > *").nth(1)).toHaveText(cja.implementation.name);
   await expect(zoneSelect(page)).toHaveValue("UTC");
   await expect(page.getByLabel("Shape", { exact: true })).toHaveValue("square");
+});
+
+test("more files of the same implementation keep the zone and the shape chosen, and the cards drawn in them", async ({ page }) => {
+  await page.goto("./");
+  const months = ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11"].map((month) =>
+    fixture("cja", `cja-sdr-2026-${month}.json`),
+  );
+  await chooseFiles(page, months);
+  await expect(page.locator("#chips > *").nth(2)).toHaveText("11 snapshots, Jan to Nov");
+  await zoneSelect(page).selectOption(ZONED);
+  await page.getByLabel("Shape", { exact: true }).selectOption("story");
+  const footnote = page.getByRole("article", { name: "Busiest day", exact: true }).locator("p").last();
+  await expect(footnote).toContainText(`Days in ${ZONED}.`);
+
+  await chooseFiles(page, [fixture("cja", "cja-sdr-2026-12.json")]);
+  await expect(page.locator("#chips > *").nth(2)).toHaveText("12 snapshots, Jan to Dec");
+  await expect(zoneSelect(page)).toHaveValue(ZONED);
+  await expect(page.getByLabel("Shape", { exact: true })).toHaveValue("story");
+  await expect(footnote).toContainText(`Days in ${ZONED}.`);
+  const boxes = await page.locator("#card-list article svg").evaluateAll((list) => list.map((svg) => svg.getAttribute("viewBox")));
+  expect(boxes).not.toHaveLength(0);
+  expect(new Set(boxes)).toEqual(new Set(["0 0 1080 1920"]));
 });

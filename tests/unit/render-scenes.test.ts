@@ -963,7 +963,7 @@ describe("scenes with words that are hard to fit", () => {
       title: sentence,
       year: "2026",
       tiles: [
-        { label: "CHANGES", big: "1,234,567", small: "segments and calc metrics, created or edited" },
+        { label: "CHANGES", big: "1,234,567", small: "created or edited" },
         { label: "BUSIEST MONTH", big: "September", small: "1,234,567 created or edited" },
         { label: "NAMING STYLE", big: "Version Collector", small: "100% described" },
         { label: "GREW BY", big: "+1,234,567", small: "dimensions and metrics" },
@@ -1101,6 +1101,13 @@ describe("scenes with words that are hard to fit", () => {
     const scene = cardScene({ ...summary, title: "Ours" }, { year: YEAR, implementation: "Ours", shape: "square" }, measure);
     // It may take two lines, as other tiles do, but every word is there and nothing is cut.
     expect(words(scene)).toContain("BUSIEST MONTH September 1,234,567 created or edited NAMING STYLE");
+  });
+
+  it("draw the changes tile with no created dates whole, with nothing cut", () => {
+    const summary = hard.find((one) => one.key === "summary") as SummaryWords;
+    const scene = cardScene({ ...summary, title: "Ours" }, { year: YEAR, implementation: "Ours", shape: "square" }, measure);
+    expect(words(scene)).toContain("CHANGES 1,234,567 created or edited BUSIEST MONTH");
+    expect(words(scene)).not.toContain("…");
   });
 
   it("put a short score on one line of its tile, also a score of 100", () => {

@@ -71,15 +71,16 @@ export function showLoaded(loaded: Loaded | null, sample = false): void {
   const section = element("loaded");
   const problem = element("problem");
 
+  // A change of zone draws the chips and the list again, so a file's day agrees with its cards.
+  // The cards come first: when they throw, the section, the heading and a message shown stay as they were.
+  const zone = showCards(loaded?.ok ? loaded.model : null, sample, showDownloadProblem, (chosen) => {
+    if (loaded) showRead(loaded, chosen);
+  });
   section.hidden = loaded === null || loaded.files.length === 0;
   // Once something is loaded, the heading gets smaller and the lede goes.
   element("page").classList.toggle("is-loaded", !section.hidden);
   problem.hidden = true;
   problem.textContent = "";
-  // A change of zone draws the chips and the list again, so a file's day agrees with its cards.
-  const zone = showCards(loaded?.ok ? loaded.model : null, sample, showDownloadProblem, (chosen) => {
-    if (loaded) showRead(loaded, chosen);
-  });
   if (loaded === null) {
     element("chips").replaceChildren();
     element("files").replaceChildren();

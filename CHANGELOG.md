@@ -8,6 +8,12 @@ All notable changes to sdr-wrapped are listed here. The project follows [semanti
 
 - A "Play" button beside "Download all as PNG" shows the cards one at a time, large, in the shape you chose, with the summary last. A rail on top and a count, e.g., "4 of 15", say where you are. "Previous" and "Next", the left and right arrows, and Space move between the cards, and Escape, "Close" or a click on the dark ground around it closes it. Each card keeps its own buttons: "Hide name" or "Hide tags", "Copy", "Alt text", "Share" and "PNG", and a name hidden there is hidden on the page too.
 
+### Fixed
+
+- When the files give no created dates and both segments and calculated metrics are counted, the summary's "CHANGES" tile now says "created or edited", as the busiest month tile beside it does, so it is drawn whole. Before, it was cut to "segments and calc metrics, created…". With one family it still names it, e.g., "segments, created or edited".
+- After a load that goes wrong, the status now says "Something went wrong while reading. Try again, or reload the page." Before, it told you to reload the page, which is no longer needed and loses what was loaded.
+- A first load that goes wrong no longer leaves an empty "What was read" section and the small heading. A load that goes wrong now leaves the page as it was, also a message about files from more than one implementation.
+
 ## 0.3.1 (2026-12-19)
 
 ### Fixed
