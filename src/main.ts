@@ -13,6 +13,7 @@ import { type FileSource, readSources } from "./read/read-all.ts";
 import { loadFonts } from "./render/canvas.ts";
 
 const dropZone = element("drop-zone");
+const heading = element("page").querySelector("h1");
 const fileInput = element("file-input");
 const buttons = [
   element("choose-files"),
@@ -75,6 +76,17 @@ const fonts = loadFonts(() => {
   else redrawCards();
 }).catch(() => {});
 
+/**
+ * After a load is shown, the page is at its top with the focus on its heading. What was loaded is
+ * above the drop zone, so the button that was pressed is far down, and a browser keeps it in view.
+ * The heading is focused by script only. The next Tab is the first control of what was loaded.
+ * setBusy then gives no focus back, since the heading has it.
+ */
+function toTop(): void {
+  heading?.focus({ preventScroll: true });
+  window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+}
+
 /** Reads the files and adds them to the ones the page holds. */
 async function add(getSources: () => Promise<FileSource[]>, sample = false): Promise<void> {
   if (busy) return;
@@ -101,6 +113,7 @@ async function add(getSources: () => Promise<FileSource[]>, sample = false): Pro
         ? `Done. ${read.toLocaleString("en-US")} of ${loaded.files.length.toLocaleString("en-US")} read.`
         : "These files cannot be used together.",
     );
+    toTop();
   } catch {
     showStatus("Something went wrong while reading. Try again, or reload the page.");
   } finally {

@@ -19,6 +19,10 @@ All notable changes to sdr-wrapped are listed here. The project follows [semanti
 - On the dark panel, the heading "Your files stay here" is light, with a short lime bar above it, in place of lime text.
 - No card image changed, and no word of the page changed besides the new "People".
 
+### Fixed
+
+- After a load, the page is now at its top, with the focus on its heading, so the status, the controls and the cards are in view, and the next Tab is "Year". Before, it was left at its foot, on the button you pressed, under everything the load had shown. A message about files from more than one implementation is in view at the top too.
+
 ## 0.4.0 (2026-12-19)
 
 ### Added
