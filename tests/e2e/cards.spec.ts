@@ -185,6 +185,7 @@ test("the sample data shows the fourteen cards, with the mockup's words, and the
     "Your archetype is",
     cja.archetype.label,
     `${functionsInUse} different functions, and a build in the data view that scores ${highestComplexityScore} of 100. Your data view is built for hard questions.`,
+    "One of five archetypes: the architect, the collaborator, the builder, the refiner and the keeper.",
     `${functionsInUse} different functions in use`,
     `${highestComplexityScore} highest complexity score in the data view, of 100`,
     "Segments, calculated metrics and derived fields in the data view, built in any year, from cja_auto_sdr.",

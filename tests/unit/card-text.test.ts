@@ -128,6 +128,9 @@ const busiestDayText = (createdKnown: boolean, count: number) =>
 
 const archetypeText = (archetype: Cards["archetype"]) => byKey(cardTexts({ ...none, archetype })).archetype;
 
+/** The line of the archetype card that names its five labels, the words its chips draw. */
+const ONE_OF = "One of five archetypes: the architect, the collaborator, the builder, the refiner and the keeper.";
+
 const style = (label: Cards["namingStyle"] & object) => byKey(cardTexts({ ...none, namingStyle: label }))["naming-style"];
 
 describe("the words of the cards on the CJA year", () => {
@@ -371,6 +374,7 @@ describe("the words of the cards on the CJA year", () => {
         "Your archetype is",
         "The architect",
         `${functionsInUse} different functions, and a build in the data view that scores ${highestComplexityScore} of 100. Your data view is built for hard questions.`,
+        ONE_OF,
         `${functionsInUse} different functions in use`,
         `${highestComplexityScore} highest complexity score in the data view, of 100`,
       ],
@@ -434,6 +438,7 @@ describe("the words of the cards on the AA year", () => {
         "Your archetype is",
         "The collaborator",
         `${owners} people created segments this year. Good work is a team effort.`,
+        ONE_OF,
         `${owners} people who created segments`,
         `${aa.segments.created} segments created`,
       ],
@@ -703,6 +708,7 @@ describe("the words for other numbers", () => {
         "Your archetype is",
         "The architect",
         "8 different functions, and a build in the data view that scores 80 of 100. Your data view is built for hard questions.",
+        ONE_OF,
         "8 different functions in use",
         "80 highest complexity score in the data view, of 100",
       ],
@@ -713,6 +719,7 @@ describe("the words for other numbers", () => {
         "Your archetype is",
         "The collaborator",
         "6 people created segments and calculated metrics this year. Good work is a team effort.",
+        ONE_OF,
         "6 people who created segments and calculated metrics",
         "31 segments and calculated metrics created",
       ],
@@ -723,6 +730,7 @@ describe("the words for other numbers", () => {
         "Your archetype is",
         "The builder",
         "148 creations to 60 edits. You spent the year making something new.",
+        ONE_OF,
         "148 segments and calculated metrics created",
         "60 edits to the ones you already had",
       ],
@@ -733,6 +741,7 @@ describe("the words for other numbers", () => {
         "Your archetype is",
         "The refiner",
         "412 edits to 148 creations. You spent the year making what you have better.",
+        ONE_OF,
         "412 edits to the ones you already had",
         "148 segments and calculated metrics created",
       ],
@@ -743,6 +752,7 @@ describe("the words for other numbers", () => {
         "Your archetype is",
         "The keeper",
         "1,234 components in the report suite, and 12 snapshots this year. You keep a record of the report suite.",
+        ONE_OF,
         "1,234 components in the report suite",
         "12 snapshots this year",
       ],
@@ -769,21 +779,25 @@ describe("the words for other numbers", () => {
   it("word each archetype in the singular, leave out a count of none, and say when the files give no created dates", () => {
     expect(archetypeText({ label: "The builder", created: 10, edited: 1, counted: ["segment"] })?.lines.slice(2)).toEqual([
       "10 creations to 1 edit. You spent the year making something new.",
+      ONE_OF,
       "10 segments created",
       "1 edit to one you already had",
     ]);
     // A count of none is left out: no card says what the person did not do.
     expect(archetypeText({ label: "The builder", created: 10, edited: 0, counted: ["segment"] })?.lines.slice(2)).toEqual([
       "10 creations. You spent the year making something new.",
+      ONE_OF,
       "10 segments created",
     ]);
     expect(archetypeText({ label: "The refiner", created: 1, edited: 10, counted: ["segment"] })?.lines.slice(2)).toEqual([
       "10 edits to 1 creation. You spent the year making what you have better.",
+      ONE_OF,
       "10 edits to the ones you already had",
       "1 segment created",
     ]);
     expect(archetypeText({ label: "The refiner", created: 0, edited: 10, counted: ["segment"] })?.lines.slice(2)).toEqual([
       "10 edits. You spent the year making what you have better.",
+      ONE_OF,
       "10 edits to the ones you already had",
     ]);
     expect(archetypeText({ label: "The refiner", created: null, edited: 10, counted: ["segment"] })).toMatchObject({
@@ -791,12 +805,14 @@ describe("the words for other numbers", () => {
         "Your archetype is",
         "The refiner",
         "10 segments created or edited. You spent the year shaping what you have.",
+        ONE_OF,
         "10 segments created or edited",
       ],
       footnote: "Segments, by modified dates. The files give no created dates.",
     });
     expect(archetypeText({ label: "The keeper", components: 1, snapshots: 1, platform: "cja" })?.lines.slice(2)).toEqual([
       "1 component in the data view, and 1 snapshot this year. You keep a record of the data view.",
+      ONE_OF,
       "1 component in the data view",
       "1 snapshot this year",
     ]);

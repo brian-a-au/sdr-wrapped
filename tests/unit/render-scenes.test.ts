@@ -3,13 +3,15 @@
  * browser's text measuring. The browser tests check the same things with the real fonts.
  */
 import { describe, expect, it } from "vitest";
-import { buildCards } from "../../src/cards/index.ts";
+import { ARCHETYPE_LABELS } from "../../src/cards/archetype-rules.ts";
+import { buildCards, type Cards } from "../../src/cards/index.ts";
 import { cardWords, type CardWords, summaryWords, type SummaryWords } from "../../src/cards/text.ts";
 import { textWidth } from "../../src/render/layout.ts";
 import {
   COLORS,
   FONT_METRICS,
   type Item,
+  type Measure,
   type Scene,
   type Shape,
   type ShapeItem,
@@ -42,6 +44,11 @@ function cjaScene(key: Scene["key"]): Scene {
   const found = cjaScenes.find((scene) => scene.key === key);
   if (!found) throw new Error(`There is no ${key} scene.`);
   return found;
+}
+
+/** The size of the first text of a CJA card that is exactly this text. */
+function sizeOn(key: Scene["key"], text: string): number | undefined {
+  return texts(cjaScene(key)).find((item) => item.text === text)?.font.size;
 }
 
 function texts(scene: Scene): TextItem[] {
@@ -151,6 +158,29 @@ function groundOf(scene: Scene, item: TextItem): string {
 /** The gap that spread gives between the groups of a card: the room the groups leave in the 904 between the pads, shared. */
 function leastGap(groups: readonly Block[]): number {
   return (904 - groups.reduce((total, group) => total + group.height, 0)) / (groups.length - 1);
+}
+
+/** The five chips of the archetype card, with this label lit, as the words give them. */
+function chipsOf(label: string) {
+  return ARCHETYPE_LABELS.map((chip) => ({ label: chip, lit: chip === label }));
+}
+
+/** The archetype's chips on a scene: the five labels as body text at 24, and their pills, which have a border. */
+function chipsIn(scene: Scene): { texts: TextItem[]; pills: ShapeItem[] } {
+  return {
+    texts: texts(scene).filter((item) => item.font.size === 24 && (ARCHETYPE_LABELS as readonly string[]).includes(item.text)),
+    pills: shapes(scene).filter((item) => item.stroke !== null && item.strokeWidth === 2),
+  };
+}
+
+/** A measure whose letters are wider than the test's, so a test can see that a layout still holds. */
+const wide: Measure = (text, font) => Array.from(text).length * font.size * 0.75;
+
+/** The heading texts of a scene that hold one of these parts, with their sizes. */
+function headingsWith(scene: Scene, parts: readonly string[]): Array<[string, number]> {
+  return texts(scene)
+    .filter((item) => item.font.family === "heading" && parts.some((part) => item.text.includes(part)))
+    .map((item) => [item.text, item.font.size]);
 }
 
 /** How far down a story holds the card: (1920 - 1080) / 2. */
@@ -562,6 +592,87 @@ describe("the scenes of the CJA year", () => {
     expect(leastGap(groups!)).toBeGreaterThanOrEqual(40);
   });
 
+  it("draws the five labels as chips with the year's one lit, for every label", () => {
+    const sample = buildCards(modelOf(loadFixtures("cja", "grader")), YEAR);
+    const archetypes: Array<NonNullable<Cards["archetype"]>> = [
+      { label: "The architect", functionsInUse: 14, highestScore: 97, counted: ["segment", "calculatedMetric", "derivedField"] },
+      { label: "The collaborator", owners: 1_234_567, created: 1_234_567, counted: ["segment", "calculatedMetric"] },
+      { label: "The builder", created: 148, edited: 60, counted: ["segment", "calculatedMetric"] },
+      { label: "The refiner", created: 148, edited: 412, counted: ["segment", "calculatedMetric"] },
+      { label: "The keeper", components: 1_234_567, snapshots: 12, platform: "aa" },
+    ];
+    for (const archetype of archetypes) {
+      const one = cardWords({ ...sample, archetype }).find((card) => card.key === "archetype");
+      if (!one) throw new Error("There is no archetype card.");
+      for (const shape of ["square", "story"] as const) {
+        for (const [name, scale] of [
+          ["the test's", measure],
+          ["a wider", wide],
+        ] as const) {
+          const scene = cardScene(one, { year: YEAR, implementation: "Ours", shape }, scale);
+          const what = `${archetype.label}, ${shape}, ${name} measure`;
+          const { texts: chips, pills } = chipsIn(scene);
+          expect(
+            chips.map((chip) => chip.text),
+            what,
+          ).toEqual(ARCHETYPE_LABELS);
+          expect(pills, what).toHaveLength(5);
+          expect(new Set(pills.map((pill) => pill.height)), what).toEqual(new Set([52.8]));
+          const lit = chips.filter((chip) => chip.fill === COLORS.lime);
+          expect(
+            lit.map((chip) => [chip.text, chip.font.weight]),
+            what,
+          ).toEqual([[archetype.label, 600]]);
+          expect(chips.filter((chip) => chip.fill === COLORS.onPaper && chip.font.weight === 400)).toHaveLength(4);
+          // The lit pill is ink with an ink border, and the four quiet ones chip with a bar border.
+          expect(
+            pills.map((pill) => [pill.fill, pill.stroke]),
+            what,
+          ).toEqual(ARCHETYPE_LABELS.map((label) => (label === archetype.label ? [COLORS.ink, COLORS.ink] : [COLORS.chip, COLORS.bar])));
+          for (const chip of chips)
+            expect(groundOf(scene, chip), `${what}: ${chip.text}`).toBe(chip.fill === COLORS.lime ? COLORS.ink : COLORS.chip);
+          if (scale === measure) checkScene(scene, shape);
+        }
+      }
+    }
+    expect(contrast(COLORS.lime, COLORS.ink)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(COLORS.onPaper, COLORS.chip)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("sets one or two numbers larger than the naming style's", () => {
+    const archetype = [String(cja.archetype.functionsInUse), String(cja.archetype.highestComplexityScore)];
+    expect(archetype.map((big) => sizeOn("archetype", big))).toEqual([120, 120]);
+    const naming = cardWords(buildCards(modelOf(loadFixtures("cja", "grader")), YEAR)).find((one) => one.key === "naming-style");
+    if (naming?.key !== "naming-style") throw new Error("There is no naming style card.");
+    for (const stat of naming.stats) expect(sizeOn("naming-style", stat.big)).toBeLessThan(120);
+  });
+
+  it("keeps 40 pixels or more between the groups of the archetype on both samples", () => {
+    for (const [folder, name] of [
+      ["cja", cja.implementation.name],
+      ["aa", aa.implementation.name],
+    ] as const) {
+      const cards = buildCards(modelOf(loadFixtures(...(folder === "cja" ? ["cja", "grader"] : [folder]))), YEAR);
+      const one = cardWords(cards).find((card) => card.key === "archetype");
+      if (!one) throw new Error(`There is no ${folder} archetype card.`);
+      const groups = cardGroups(measure, one, { year: YEAR, implementation: name, shape: "square" });
+      expect(groups).not.toBeNull();
+      // The header, the label with its sentence, the chips, the numbers and the footer.
+      expect(groups).toHaveLength(5);
+      expect(leastGap(groups!), folder).toBeGreaterThanOrEqual(40);
+    }
+  });
+
+  it("draws the archetype's label at 104 on one line for CJA and at 128 on two lines for AA, under the test's measure", () => {
+    expect(headingsWith(cjaScene("archetype"), ["architect"])).toEqual([["The architect", 104]]);
+    const aaArchetype = aaScenes.find((scene) => scene.key === "archetype");
+    if (!aaArchetype) throw new Error("There is no AA archetype scene.");
+    expect(headingsWith(aaArchetype, ["The", "collaborator"])).toEqual([
+      ["The", 128],
+      ["collaborator", 128],
+    ]);
+  });
+
   it("draw the most shared component in its box, as the vintage card does, and leave the box with its family when the name is hidden", () => {
     const cards = buildCards(modelOf(loadFixtures("cja")), YEAR);
     const hidden = cardWords(cards, { hideNames: new Set(["most-shared"]) }).find((one) => one.key === "most-shared");
@@ -817,6 +928,8 @@ function detailLines(scene: Scene): TextItem[] {
 function called(one: CardWords): string {
   if (one.key === "approved")
     return `approved (${one.big}) with ${one.split.length} families and ${one.thisYear === "" ? "no" : "a"} line of the year`;
+  if (one.key === "archetype")
+    return `archetype (${one.label}) with ${one.stats.length} numbers of ${one.stats[0]?.big.length ?? 0} characters`;
   const favorite = one.key === "favorite-function" ? ` (${one.favorite.slice(0, 12)})` : "";
   return `${one.key}${favorite} with ${"rows" in one ? one.rows.length : 0} rows`;
 }
@@ -1147,6 +1260,8 @@ describe("scenes with words that are hard to fit", () => {
       lead: "Your archetype is",
       label: "The collaborator",
       why: "1,234,567 people created segments and calculated metrics this year. Good work is a team effort.",
+      chips: chipsOf("The collaborator"),
+      oneOf: "One of five archetypes: the architect, the collaborator, the builder, the refiner and the keeper.",
       stats: [
         { big: "1,234,567", label: "people who created segments and calculated metrics" },
         { big: "1,234,567", label: "segments and calculated metrics created" },
@@ -1159,6 +1274,8 @@ describe("scenes with words that are hard to fit", () => {
       lead: "Your archetype is",
       label: "The architect",
       why: "1,234 different functions, and a build in the data view that scores 100 of 100. Your data view is built for hard questions.",
+      chips: chipsOf("The architect"),
+      oneOf: "One of five archetypes: the architect, the collaborator, the builder, the refiner and the keeper.",
       stats: [
         { big: "1,234", label: "different functions in use" },
         { big: "100", label: "highest complexity score in the data view, of 100" },
@@ -1171,6 +1288,8 @@ describe("scenes with words that are hard to fit", () => {
       lead: "Your archetype is",
       label: "The keeper",
       why: "1,234,567 components in the data view, and 1 snapshot this year. You keep a record of the data view.",
+      chips: chipsOf("The keeper"),
+      oneOf: "One of five archetypes: the architect, the collaborator, the builder, the refiner and the keeper.",
       stats: [
         { big: "1,234,567", label: "components in the data view" },
         { big: "1", label: "snapshot this year" },
@@ -1361,6 +1480,47 @@ describe("scenes with words that are hard to fit", () => {
       split: [],
       thisYear: "",
       footnote: "Segments, by approval, from cja_auto_sdr.",
+    },
+    {
+      // A hard case: numbers of seven digits, a sentence of four lines and labels of three lines.
+      key: "archetype",
+      name: "Your archetype",
+      lead: "Your archetype is",
+      label: "The collaborator",
+      why: sentence,
+      chips: chipsOf("The collaborator"),
+      oneOf: "One of five archetypes: the architect, the collaborator, the builder, the refiner and the keeper.",
+      stats: [
+        { big: "1,234,567", label: sentence },
+        { big: "1,234,567", label: sentence },
+      ],
+      footnote: "Segments and calculated metrics, by owner. No one is named.",
+    },
+    {
+      // The hardest case: short numbers at their largest size, under labels of three lines.
+      key: "archetype",
+      name: "Your archetype",
+      lead: "Your archetype is",
+      label: "The builder",
+      why: sentence,
+      chips: chipsOf("The builder"),
+      oneOf: "One of five archetypes: the architect, the collaborator, the builder, the refiner and the keeper.",
+      stats: [
+        { big: "1", label: sentence },
+        { big: "1", label: sentence },
+      ],
+      footnote: "Segments and calculated metrics, by created and modified dates.",
+    },
+    {
+      key: "archetype",
+      name: "Your archetype",
+      lead: "Your archetype is",
+      label: "The refiner",
+      why: "10 segments created or edited. You spent the year shaping what you have.",
+      chips: chipsOf("The refiner"),
+      oneOf: "One of five archetypes: the architect, the collaborator, the builder, the refiner and the keeper.",
+      stats: [{ big: "10", label: "segments created or edited" }],
+      footnote: "Segments, by modified dates. The files give no created dates.",
     },
   ];
 

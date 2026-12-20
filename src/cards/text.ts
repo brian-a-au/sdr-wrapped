@@ -7,6 +7,7 @@
  */
 import type { ApprovedCard } from "./approved.ts";
 import type { ArchetypeCard } from "./archetype.ts";
+import { ARCHETYPE_LABELS } from "./archetype-rules.ts";
 import type { BusiestDayCard } from "./busiest-day.ts";
 import type { BusiestMonthCard } from "./busiest-month.ts";
 import type { FamilyGrewCard, PlainFamily } from "./family-grew.ts";
@@ -187,6 +188,10 @@ export interface ArchetypeWords extends Common<"archetype"> {
   label: string;
   /** One sentence that says why, with the numbers. */
   why: string;
+  /** The five labels in the order of the rules, with the year's one lit. They rank nothing. */
+  chips: Array<{ label: string; lit: boolean }>;
+  /** The line that names the five labels, the words the chips draw, for the alt text. */
+  oneOf: string;
   /** The numbers the label's rule read, and what each counts. A count of none is left out. */
   stats: Row[];
 }
@@ -753,7 +758,18 @@ function createdRow(created: number, counted: readonly DatedFamily[]): Row {
  * left out, so no card says what the person did not do.
  */
 function archetypeWords(card: ArchetypeCard): ArchetypeWords {
-  const common = { key: "archetype", name: "Your archetype", lead: "Your archetype is", label: card.label } as const;
+  const common = {
+    key: "archetype",
+    name: "Your archetype",
+    lead: "Your archetype is",
+    label: card.label,
+    // The chips and the line of the alt text come from one list, so they say the same labels.
+    chips: ARCHETYPE_LABELS.map((label) => ({ label, lit: label === card.label })),
+    oneOf: `One of ${inWords(ARCHETYPE_LABELS.length)} archetypes: ${joined(
+      ARCHETYPE_LABELS.map((label) => label.charAt(0).toLowerCase() + label.slice(1)),
+      false,
+    )}.`,
+  } as const;
   switch (card.label) {
     case "The architect": {
       const functions = number(card.functionsInUse);
@@ -1002,7 +1018,7 @@ export function linesOf(words: CardWords | SummaryWords): string[] {
         ...(words.legend === "" ? [] : [words.legend]),
       ];
     case "archetype":
-      return [words.lead, words.label, words.why, ...words.stats.map(rowLine)];
+      return [words.lead, words.label, words.why, words.oneOf, ...words.stats.map(rowLine)];
     case "summary":
     default:
       return [`${words.title}, ${words.year}`, ...words.tiles.map((tile) => `${tile.label}: ${tile.big}, ${tile.small}`)];

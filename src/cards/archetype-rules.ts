@@ -58,6 +58,9 @@ const LABELS: ReadonlyArray<readonly [ArchetypeLabel, (facts: ArchetypeFacts) =>
   ["The keeper", () => true],
 ];
 
+/** The five labels, in the order of the rules, for the card's row of chips and the line that names them. */
+export const ARCHETYPE_LABELS: readonly ArchetypeLabel[] = LABELS.map(([label]) => label);
+
 export function archetypeFor(facts: ArchetypeFacts): ArchetypeLabel {
   return LABELS.find(([, holds]) => holds(facts))?.[0] ?? "The keeper";
 }

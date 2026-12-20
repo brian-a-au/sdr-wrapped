@@ -21,6 +21,38 @@ const YEAR = 2026;
 const cjaCards = buildCards(modelOf(loadFixtures("cja", "grader")), YEAR);
 const aaCards = buildCards(modelOf(loadFixtures("aa")), YEAR);
 
+/** The line of the archetype card that names its five labels, the words its chips draw. */
+const ONE_OF = "One of five archetypes: the architect, the collaborator, the builder, the refiner and the keeper.";
+
+/** The five chips of the archetype card, in the order of the rules, with one lit. */
+function chipsLit(label: string) {
+  return ["The architect", "The collaborator", "The builder", "The refiner", "The keeper"].map((chip) => ({
+    label: chip,
+    lit: chip === label,
+  }));
+}
+
+/** No card at all, for a test that gives one card by hand. */
+const noCards: Cards = {
+  year: YEAR,
+  zone: "UTC",
+  snapshots: null,
+  yearInNumbers: null,
+  busiestMonth: null,
+  busiestDay: null,
+  topBuilders: null,
+  vintage: null,
+  mostComplex: null,
+  namingStyle: null,
+  favoriteFunction: null,
+  topTags: null,
+  mostShared: null,
+  approved: null,
+  familyGrew: null,
+  glowUp: null,
+  archetype: null,
+};
+
 function word<K extends CardWords["key"]>(cards: Cards, key: K, options: TextOptions = {}): Extract<CardWords, { key: K }> {
   const found = cardWords(cards, options).find((words): words is Extract<CardWords, { key: K }> => words.key === key);
   if (!found) throw new Error(`There is no ${key} card.`);
@@ -170,6 +202,58 @@ describe("the parts of the busiest day and archetype cards", () => {
         { big: String(aa.segments.created), label: "segments created" },
       ],
     });
+  });
+
+  it("archetype: the five labels as chips, the year's lit, and a line that names them after the sentence", () => {
+    const { functionsInUse, highestComplexityScore } = cja.archetype;
+    const cjaWords = word(cjaCards, "archetype");
+    expect(cjaWords).toMatchObject({ chips: chipsLit("The architect"), oneOf: ONE_OF });
+    expect(linesOf(cjaWords)).toEqual([
+      "Your archetype is",
+      "The architect",
+      `${functionsInUse} different functions, and a build in the data view that scores ${highestComplexityScore} of 100. Your data view is built for hard questions.`,
+      ONE_OF,
+      `${functionsInUse} different functions in use`,
+      `${highestComplexityScore} highest complexity score in the data view, of 100`,
+    ]);
+    const owners = aa.archetype.ownersWhoCreated;
+    const aaWords = word(aaCards, "archetype");
+    expect(aaWords).toMatchObject({ chips: chipsLit("The collaborator"), oneOf: ONE_OF });
+    expect(linesOf(aaWords)).toEqual([
+      "Your archetype is",
+      "The collaborator",
+      `${owners} people created segments this year. Good work is a team effort.`,
+      ONE_OF,
+      `${owners} people who created segments`,
+      `${aa.segments.created} segments created`,
+    ]);
+  });
+
+  it("archetype: five chips for every label, with only that label lit, and the sentence and the numbers as before", () => {
+    const archetypes: Array<NonNullable<Cards["archetype"]>> = [
+      { label: "The architect", functionsInUse: 8, highestScore: 80, counted: ["calculatedMetric"] },
+      { label: "The collaborator", owners: 5, created: 5, counted: ["segment"] },
+      { label: "The builder", created: 10, edited: 0, counted: ["segment"] },
+      { label: "The refiner", created: 0, edited: 10, counted: ["segment"] },
+      { label: "The refiner", created: null, edited: 10, counted: ["segment"] },
+      { label: "The keeper", components: 3, snapshots: 1, platform: "cja" },
+    ];
+    const sentences = [
+      "8 different functions, and a build in the data view that scores 80 of 100. Your data view is built for hard questions.",
+      "5 people created segments this year. Good work is a team effort.",
+      "10 creations. You spent the year making something new.",
+      "10 edits. You spent the year making what you have better.",
+      "10 segments created or edited. You spent the year shaping what you have.",
+      "3 components in the data view, and 1 snapshot this year. You keep a record of the data view.",
+    ];
+    for (const [index, archetype] of archetypes.entries()) {
+      const words = word({ ...noCards, archetype }, "archetype");
+      expect(words.chips, archetype.label).toEqual(chipsLit(archetype.label));
+      expect(words.oneOf).toBe(ONE_OF);
+      expect(words.why).toBe(sentences[index]);
+      expect(linesOf(words).slice(2, 4)).toEqual([sentences[index], ONE_OF]);
+      expect(linesOf(words).slice(4)).toEqual(words.stats.map((stat) => `${stat.big} ${stat.label}`));
+    }
   });
 });
 

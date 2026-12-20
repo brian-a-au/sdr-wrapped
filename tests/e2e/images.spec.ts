@@ -122,6 +122,10 @@ test("the images carry the words of the cards", async ({ page }) => {
     expect(await drawn(page, "Busiest day")).toContain(text);
   for (const text of [cja.archetype.label, "different functions in use", String(cja.archetype.highestComplexityScore)])
     expect(await drawn(page, "Your archetype")).toContain(text);
+  // The five labels as chips, in a row of whole text items after the label, which may take one line or two.
+  const archetype = await page.getByRole("article", { name: "Your archetype", exact: true }).locator("svg text").allTextContents();
+  const chips = archetype.lastIndexOf("The architect");
+  expect(archetype.slice(chips, chips + 5)).toEqual(["The architect", "The collaborator", "The builder", "The refiner", "The keeper"]);
   for (const text of [
     "The family grew",
     String(cja.fields.january),

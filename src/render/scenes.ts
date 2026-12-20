@@ -761,25 +761,58 @@ function statsRow(measure: Measure, rows: readonly Row[], colors: StatColors, si
   return row(stats, gap, "start");
 }
 
-function archetype(measure: Measure, words: ArchetypeWords, context: SceneContext): Scene {
-  const theme = PAPER;
-  const top = column(
-    [
-      text(measure, words.lead, { font: body(36), fill: theme.text, maxWidth: WIDTH }),
-      fit(measure, words.label, {
-        spacing: TIGHT,
-        font: heading(0),
-        sizes: [128, 104, 88],
-        fill: theme.text,
-        maxWidth: WIDTH,
-        maxLines: 2,
-        lineHeight: 0.95,
+/** The sizes of the archetype's label, largest first, and its line height as a share of its size. */
+const ARCHETYPE_LABEL_SIZES = [128, 104, 88] as const;
+const ARCHETYPE_LINE = 0.95;
+/** The space between the lead, the label and the sentence of the archetype. */
+const ARCHETYPE_INNER = 14;
+
+/** The five labels as chips, the year's lit: ink with lime text, and the others quiet. All the same height. */
+function archetypeChips(measure: Measure, chips: ArchetypeWords["chips"]): Block {
+  const padX = 20;
+  const border = 2;
+  const blocks = chips.map((chip) =>
+    boxed(
+      text(measure, chip.label, {
+        font: body(24, chip.lit ? 600 : 400),
+        fill: chip.lit ? COLORS.lime : COLORS.onPaper,
+        maxWidth: WIDTH - 2 * (padX + border),
+        maxLines: 1,
       }),
-      text(measure, words.why, { font: body(32), fill: COLORS.softOnPaper, maxWidth: WIDTH, maxLines: 4 }),
-    ],
-    14,
+      {
+        padX,
+        padY: 10,
+        fill: chip.lit ? COLORS.ink : COLORS.chip,
+        stroke: chip.lit ? COLORS.ink : COLORS.bar,
+        strokeWidth: border,
+        radii: SIZE,
+      },
+    ),
   );
-  return card(measure, words.key, theme, context, words.footnote, [top, statsRow(measure, words.stats, PAPER_STATS, [72, 60, 48])]);
+  return flow(blocks, WIDTH, 12, 12, 2);
+}
+
+function archetypeGroups(measure: Measure, words: ArchetypeWords, context: SceneContext): Block[] {
+  const theme = PAPER;
+  const head = header(measure, theme, context);
+  const foot = footer(measure, theme, words.footnote, CREDIT, WIDTH);
+  const lead = text(measure, words.lead, { font: body(36), fill: theme.text, maxWidth: WIDTH });
+  const why = text(measure, words.why, { font: body(32), fill: COLORS.softOnPaper, maxWidth: WIDTH, maxLines: 4 });
+  const chips = archetypeChips(measure, words.chips);
+  const stats = statsRow(measure, words.stats, PAPER_STATS, [120, 96, 72, 60, 48]);
+  // The label takes the room the rest leaves, so the five groups keep the least gap between them.
+  const used = head.height + lead.height + why.height + 2 * ARCHETYPE_INNER + chips.height + stats.height + foot.height;
+  const label = fit(measure, words.label, {
+    spacing: TIGHT,
+    font: heading(0),
+    sizes: ARCHETYPE_LABEL_SIZES,
+    fill: theme.text,
+    maxWidth: WIDTH,
+    maxLines: 2,
+    lineHeight: ARCHETYPE_LINE,
+    maxHeight: roomLeft(used, 5),
+  });
+  return [head, column([lead, label, why], ARCHETYPE_INNER), chips, stats, foot];
 }
 
 interface TileColors {
@@ -1020,6 +1053,8 @@ export function cardGroups(measure: Measure, words: CardWords | SummaryWords, co
       return topTagsGroups(measure, words, context);
     case "approved":
       return approvedGroups(measure, words, context);
+    case "archetype":
+      return archetypeGroups(measure, words, context);
     default:
       return null;
   }
@@ -1055,7 +1090,7 @@ export function cardScene(words: CardWords | SummaryWords, context: SceneContext
     case "glow-up":
       return glowUp(measure, words, context);
     case "archetype":
-      return archetype(measure, words, context);
+      return scene(words.key, PAPER, PAD, context.shape, archetypeGroups(measure, words, context));
     case "summary":
     default:
       return summary(measure, words, context.shape);

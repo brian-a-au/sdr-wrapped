@@ -1,7 +1,7 @@
 /** The rules of each card, on small hand-made models. */
 import { describe, expect, it } from "vitest";
 import { archetype } from "../../src/cards/archetype.ts";
-import { ARCHETYPE_RULES } from "../../src/cards/archetype-rules.ts";
+import { ARCHETYPE_LABELS, ARCHETYPE_RULES } from "../../src/cards/archetype-rules.ts";
 import { buildCards } from "../../src/cards/index.ts";
 import { cardWords } from "../../src/cards/text.ts";
 import { viewYear } from "../../src/cards/year-view.ts";
@@ -1175,6 +1175,10 @@ function noCreatedArchetype(changed: number) {
 }
 
 describe("archetype", () => {
+  it("lists the five labels in the order of the rules", () => {
+    expect(ARCHETYPE_LABELS).toEqual(["The architect", "The collaborator", "The builder", "The refiner", "The keeper"]);
+  });
+
   it("keeps every threshold in one table", () => {
     expect(ARCHETYPE_RULES).toEqual({
       architectFunctions: 8,
