@@ -10,7 +10,7 @@
  */
 import { buildCards, type Cards } from "../cards/index.ts";
 import { type CardKey, CARDS_WITH_NAMES, cardWords, type CardWords, linesOf, summaryWords, type SummaryWords } from "../cards/text.ts";
-import type { Model } from "../read/model.ts";
+import type { Implementation, Model } from "../read/model.ts";
 import { canvasMeasure, sceneToPng } from "../render/canvas.ts";
 import type { Scene, Shape } from "../render/scene.ts";
 import { cardScene } from "../render/scenes.ts";
@@ -348,16 +348,15 @@ function chooseYear(model: Model | null): void {
 }
 
 /**
- * Shows the cards of the year the person picked, or of the newest year that has cards. Hides the
- * section when there is no model or no card.
- * `sample` is true for the page's own sample data, and the summary then says so.
- * Returns the zone the cards use, for the days the page shows outside them.
+ * One implementation: the same ID, on platforms that do not differ. A platform not yet known, as
+ * on a grade that names none, differs from nothing. buildModel judges a mixed set the same way.
  */
-export function showCards(model: Model | null, sample: boolean, onError: () => void, onZone: (zone: string) => void): string {
-  // What the person chose stays while they add files of the same implementation. Another one starts with people's names off again, the zone on UTC and the square shape.
-  const same = shown !== null && model !== null && shown.model.implementation.id === model.implementation.id;
-  shown = model ? { model, sample, onError, onZone } : null;
-  if (!same) choices = noChoices();
+function sameImplementation(a: Implementation, b: Implementation): boolean {
+  return a.id === b.id && (a.platform === null || b.platform === null || a.platform === b.platform);
+}
+
+/** Sets the controls to what the person chose, fills the year select for the model, and draws the cards. */
+function showChoices(model: Model | null): void {
   const zone = element("zone-select");
   if (zone instanceof HTMLSelectElement) zone.value = choices.zone;
   const shape = element("shape-select");
@@ -371,6 +370,29 @@ export function showCards(model: Model | null, sample: boolean, onError: () => v
     choices.name = name.value;
   }
   render();
+}
+
+/**
+ * Shows the cards of the year the person picked, or of the newest year that has cards. Hides the
+ * section when there is no model or no card.
+ * `sample` is true for the page's own sample data, and the summary then says so.
+ * Returns the zone the cards use, for the days the page shows outside them.
+ */
+export function showCards(model: Model | null, sample: boolean, onError: () => void, onZone: (zone: string) => void): string {
+  // What the person chose stays while they add files of the same implementation. Another one starts with people's names off again, the zone on UTC and the square shape.
+  const same = shown !== null && model !== null && sameImplementation(shown.model.implementation, model.implementation);
+  const before = { shown, choices: { ...choices, hideNames: new Set(choices.hideNames) } };
+  shown = model ? { model, sample, onError, onZone } : null;
+  if (!same) choices = noChoices();
+  try {
+    showChoices(model);
+  } catch (error) {
+    // A load that fails leaves the cards on what was shown before, so a later change of the zone,
+    // the year or the name, or "Download all", never draws the failed files.
+    ({ shown, choices } = before);
+    showChoices(shown?.model ?? null);
+    throw error;
+  }
   return choices.zone;
 }
 

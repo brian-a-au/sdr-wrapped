@@ -816,10 +816,20 @@ describe("the busiest month with no created dates", () => {
       ],
       footnote: "Segments, by modified dates. The files give no created dates.",
     });
+    // The tile is small, so it names no family, as "5 creates and edits" names none.
     expect(summaryWords(cards, { implementationName: "Ours", sample: false })?.tiles).toContainEqual({
       label: "BUSIEST MONTH",
       big: "April",
-      small: "5 segments created or edited",
+      small: "5 created or edited",
+    });
+  });
+
+  it("says 1 created or edited on the summary's tile for one change", () => {
+    const one = buildCards(modelOf(snapshot("2026-05-10", { segments: [built("a", { modified: at("2026-04-01") })] })), YEAR);
+    expect(summaryWords(one, { implementationName: "Ours", sample: false })?.tiles).toContainEqual({
+      label: "BUSIEST MONTH",
+      big: "April",
+      small: "1 created or edited",
     });
   });
 

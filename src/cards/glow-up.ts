@@ -8,8 +8,8 @@
  */
 import { byCodeUnit } from "../read/compare.ts";
 import type { Grade, Model } from "../read/model.ts";
-import { digitsOf, isWritten } from "../read/time.ts";
-import { localDate } from "../read/zone.ts";
+import { isWritten } from "../read/time.ts";
+import { byDate, cutIn } from "../read/zone.ts";
 
 /** The most categories the card has room for. */
 const MOST_CATEGORIES = 5;
@@ -47,11 +47,12 @@ function rubricOf(grade: Grade): string | null {
 /**
  * The first and the last grade of the year by one rubric, when the score rose. With more than
  * one rubric, the one with the latest grade is taken, and the first by name when two are level,
- * so the order of the files never changes the card.
+ * so the order of the files never changes the card. `order` compares two times by their days in
+ * the zone, so the first grade is never on a later day than the last.
  */
-function compared(grades: readonly Grade[]): { first: Grade; last: Grade; count: number } | null {
+function compared(grades: readonly Grade[], order: (a: string, b: string) => number): { first: Grade; last: Grade; count: number } | null {
   const byRubric = new Map<string, Grade[]>();
-  for (const grade of grades) {
+  for (const grade of grades.toSorted((a, b) => order(a.generatedAt, b.generatedAt))) {
     const key = rubricOf(grade);
     if (key !== null) byRubric.set(key, [...(byRubric.get(key) ?? []), grade]);
   }
@@ -62,16 +63,15 @@ function compared(grades: readonly Grade[]): { first: Grade; last: Grade; count:
     if (!first || !last || first === last || Math.round(last.overallPct) <= Math.round(first.overallPct)) return [];
     return [{ key, first, last, count: list.length }];
   });
-  const chosen = rises.toSorted(
-    (a, b) => byCodeUnit(digitsOf(b.last.generatedAt), digitsOf(a.last.generatedAt)) || byCodeUnit(a.key, b.key),
-  )[0];
+  const chosen = rises.toSorted((a, b) => order(b.last.generatedAt, a.last.generatedAt) || byCodeUnit(a.key, b.key))[0];
   return chosen ? { first: chosen.first, last: chosen.last, count: chosen.count } : null;
 }
 
 /** The grades of the year in the zone. */
 export function glowUp(model: Model, year: number, zone: string): GlowUpCard | null {
-  const inYear = model.grades.filter((grade) => localDate(grade.generatedAt, zone).year === year);
-  const pair = compared(inYear);
+  const dateOf = cutIn(zone);
+  const inYear = model.grades.filter((grade) => dateOf(grade.generatedAt).year === year);
+  const pair = compared(inYear, byDate(dateOf));
   if (!pair) return null;
   const { first, last, count } = pair;
 

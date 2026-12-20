@@ -7,7 +7,7 @@
  */
 import type { BuiltComponent, Model, Snapshot } from "../read/model.ts";
 import { millisOf } from "../read/time.ts";
-import { type LocalDate, localDate } from "../read/zone.ts";
+import { byDate, cutIn, type LocalDate } from "../read/zone.ts";
 
 export type DatedFamily = "segment" | "calculatedMetric";
 
@@ -36,7 +36,7 @@ export interface YearView {
   zone: string;
   /** The date of a model time in the zone. Each time is cut once for the view, since cutting is the slow part. */
   dateOf: (time: string) => LocalDate;
-  /** The snapshots taken in the year, oldest first. */
+  /** The snapshots taken in the year, oldest first by their days in the zone, then by their digits. */
   inYear: Snapshot[];
   /**
    * The snapshot that the one-snapshot cards read: the newest one taken in the year. When no
@@ -76,19 +76,6 @@ function sameMoment(a: string, b: string): boolean {
   return Math.abs(millisOf(a) - millisOf(b)) < MINUTE;
 }
 
-/** Cuts each time once, in one zone. */
-function cutter(zone: string): (time: string) => LocalDate {
-  const dates = new Map<string, LocalDate>();
-  return (time) => {
-    let date = dates.get(time);
-    if (!date) {
-      date = localDate(time, zone);
-      dates.set(time, date);
-    }
-    return date;
-  };
-}
-
 /** The segments and calculated metrics of a snapshot, each with its family. */
 export function datedOf(snapshot: Snapshot): Array<[DatedFamily, BuiltComponent]> {
   return [
@@ -111,19 +98,23 @@ export function changeTimes(view: Pick<YearView, "created" | "edits">): string[]
 }
 
 export function viewYear(model: Model, year: number, zone: string): YearView | null {
-  const dateOf = cutter(zone);
+  const dateOf = cutIn(zone);
   const yearOf = (time: string) => dateOf(time).year;
   const inYear = (time: string | null) => time !== null && yearOf(time) === year;
-  const taken = model.snapshots.filter((snapshot) => inYear(snapshot.takenAt));
-  const reference = taken.at(-1) ?? model.snapshots.find((snapshot) => yearOf(snapshot.takenAt) > year);
+  // The snapshots by their days in the zone, so the first and the last never run backwards.
+  const order = byDate(dateOf);
+  const snapshots = model.snapshots.toSorted((a, b) => order(a.takenAt, b.takenAt));
+  const taken = snapshots.filter((snapshot) => inYear(snapshot.takenAt));
+  const reference = taken.at(-1) ?? snapshots.find((snapshot) => yearOf(snapshot.takenAt) > year);
   if (!reference) return null;
 
   // Every snapshot is read, also those of other years: a later snapshot can show a component
-  // that was created at the end of this year.
+  // that was created at the end of this year. In the same order, so a component is as the
+  // newest snapshot by day shows it, as the snapshot the cards read does.
   // The modified dates of a component are kept once for each minute, since one file can give a
   // time to the second and the next file the same time to the minute.
   const seen = new Map<string, { item: Dated; modified: Map<string, string> }>();
-  for (const snapshot of model.snapshots) {
+  for (const snapshot of snapshots) {
     for (const [family, component] of datedOf(snapshot)) {
       const key = keyOf(family, component.id);
       const entry = seen.get(key) ?? { item: { family, component, created: null }, modified: new Map<string, string>() };
@@ -151,7 +142,7 @@ export function viewYear(model: Model, year: number, zone: string): YearView | n
       if (inYear(time) && !isCreation) edits.push({ item, time, existedBefore: !createdThisYear });
     }
   }
-  const afterYear = model.snapshots.some((snapshot) => yearOf(snapshot.takenAt) > year);
+  const afterYear = snapshots.some((snapshot) => yearOf(snapshot.takenAt) > year);
   // The files know at least up to the last change they count, as the busiest day's grid does.
   const lastMonth = changeTimes({ created, edits }).reduce(
     (month, time) => Math.max(month, dateOf(time).month),

@@ -964,7 +964,7 @@ describe("scenes with words that are hard to fit", () => {
       year: "2026",
       tiles: [
         { label: "CHANGES", big: "1,234,567", small: "segments and calc metrics, created or edited" },
-        { label: "BUSIEST MONTH", big: "September", small: "1,234,567 segments and calculated metrics created or edited" },
+        { label: "BUSIEST MONTH", big: "September", small: "1,234,567 created or edited" },
         { label: "NAMING STYLE", big: "Version Collector", small: "100% described" },
         { label: "GREW BY", big: "+1,234,567", small: "dimensions and metrics" },
         { label: "VINTAGE AWARD", big: "Since 2009", small: "17 years without an edit" },
@@ -1094,6 +1094,13 @@ describe("scenes with words that are hard to fit", () => {
       const drawn = words(cardScene(summary, { year: YEAR, implementation: "Ours", shape: "square" }, measure));
       expect(drawn).toContain("…, 2026");
     }
+  });
+
+  it("draw the longest busiest month tile with no created dates whole, with no family named and nothing cut", () => {
+    const summary = hard.find((one) => one.key === "summary") as SummaryWords;
+    const scene = cardScene({ ...summary, title: "Ours" }, { year: YEAR, implementation: "Ours", shape: "square" }, measure);
+    // It may take two lines, as other tiles do, but every word is there and nothing is cut.
+    expect(words(scene)).toContain("BUSIEST MONTH September 1,234,567 created or edited NAMING STYLE");
   });
 
   it("put a short score on one line of its tile, also a score of 100", () => {

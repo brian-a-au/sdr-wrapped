@@ -7,7 +7,7 @@ import { byCodeUnit } from "../read/compare.ts";
 import type { FileReading, Grade, Model, Snapshot } from "../read/model.ts";
 import { type CardWords, linesOf, type SummaryWords } from "../cards/text.ts";
 import { digitsOf } from "../read/time.ts";
-import { type LocalDate, localDate } from "../read/zone.ts";
+import { byDate, cutIn, type LocalDate, localDate } from "../read/zone.ts";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -29,11 +29,13 @@ function count(n: number, one: string, many = `${one}s`): string {
   return `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 }
 
+/** The months of the first and the last snapshot by their days in the zone, as the cards take them. */
 function snapshotChip(snapshots: readonly Snapshot[], zone: string): string | null {
-  const firstTime = snapshots[0]?.takenAt;
-  const lastTime = snapshots.at(-1)?.takenAt;
+  const dateOf = cutIn(zone);
+  const times = snapshots.map((snapshot) => snapshot.takenAt).toSorted(byDate(dateOf));
+  const [firstTime, lastTime] = [times[0], times.at(-1)];
   if (firstTime === undefined || lastTime === undefined) return null;
-  const [first, last] = [localDate(firstTime, zone), localDate(lastTime, zone)];
+  const [first, last] = [dateOf(firstTime), dateOf(lastTime)];
   const start = `${count(snapshots.length, "snapshot")}, `;
   if (first.year !== last.year) return `${start}${monthOf(first)} ${first.year} to ${monthOf(last)} ${last.year}`;
   if (first.month === last.month) return `${start}${monthOf(first)} ${first.year}`;

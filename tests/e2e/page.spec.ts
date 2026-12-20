@@ -3,7 +3,8 @@ import { expect, test } from "./helpers/test.ts";
 test("shows the heading, the drop zone, the privacy notes and the footer", async ({ page }) => {
   await page.goto("./");
   await expect(page).toHaveTitle("sdr-wrapped");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Your ${new Date().getFullYear()} implementation, wrapped.`);
+  // The browser runs in UTC, so the page's year is the UTC year, whatever the zone of this computer.
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Your ${new Date().getUTCFullYear()} implementation, wrapped.`);
   await expect(page.locator(".lede")).toHaveText(
     "Drop the Adobe Analytics (AA) or Customer Journey Analytics (CJA) SDR snapshots you already save. Get a set of cards about your team's year, ready to share.",
   );

@@ -1,7 +1,7 @@
 /** The time zone the cards cut days, months and years in. Every count comes from fixtures/expected.json. */
 import { readFile } from "node:fs/promises";
 import type { Download, Page } from "@playwright/test";
-import { chooseFiles, expected } from "./helpers/files.ts";
+import { chooseFiles, expected, fixtureText } from "./helpers/files.ts";
 import { cardsInPageFonts } from "./helpers/fonts.ts";
 import { holdPng, releasePng } from "./helpers/hold-png.ts";
 import { layoutProblems } from "./helpers/layout.ts";
@@ -270,4 +270,17 @@ test("with the real fonts, the busiest day names the longest zone whole, with da
   const drawn = (await card.locator("svg text").allTextContents()).join(" ");
   expect(drawn).toContain(`${sentence} Made with sdr-wrapped`);
   expect(await layoutProblems(page)).toEqual([]);
+});
+
+test("a CJA file with the AA sample's ID is another implementation, so the zone and the shape start again", async ({ page }) => {
+  await page.goto("./");
+  await loadSample(page, "AA", 10);
+  await zoneSelect(page).selectOption(ZONED);
+  await page.getByLabel("Shape", { exact: true }).selectOption("story");
+  // A made-up data view that has the AA sample's report suite ID as its own.
+  const text = fixtureText("cja", "cja-sdr-2026-01.json").replaceAll(cja.implementation.id, aa.implementation.id);
+  await chooseFiles(page, [{ name: "same-id.json", text }]);
+  await expect(page.locator("#chips > *").nth(1)).toHaveText(cja.implementation.name);
+  await expect(zoneSelect(page)).toHaveValue("UTC");
+  await expect(page.getByLabel("Shape", { exact: true })).toHaveValue("square");
 });

@@ -856,10 +856,12 @@ export function summaryWords(cards: Cards, options: SummaryOptions): SummaryWord
     else tiles.push({ label: "CREATED", big: number(count), small: counted });
   }
   if (busiestMonth) {
+    const most = busiestMonth.months[busiestMonth.busiest] ?? 0;
+    // The tile is small, so it names no family, as "5 creates and edits" names none. The card names them.
     tiles.push({
       label: "BUSIEST MONTH",
       big: MONTHS[busiestMonth.busiest] ?? "",
-      small: changes(busiestMonth.months[busiestMonth.busiest] ?? 0, busiestMonth.createdKnown, busiestMonth.counted),
+      small: busiestMonth.createdKnown ? createsAndEdits(most) : `${number(most)} created or edited`,
     });
   }
   const first = topBuilders?.builders[0];
