@@ -330,6 +330,7 @@ for (const [width, height] of [
   [1280, 800],
   [390, 844],
   [844, 390],
+  [320, 568],
 ] as const) {
   for (const shape of ["square", "story"] as const) {
     test(`at ${width} by ${height}, the ${shape} image and the player's controls are inside the window`, async ({ page }) => {
@@ -338,9 +339,11 @@ for (const [width, height] of [
       await page.getByLabel("Shape", { exact: true }).selectOption(shape);
       await openPlayer(page);
       const order = await playerOrder(page);
-      // The first card, and the summary, the last.
-      for (const at of [0, order.length - 1]) {
-        if (at > 0) await goTo(page, order[at] ?? "");
+      // The first card, one in the middle with a hide button, and the summary, the last.
+      let shown = 0;
+      for (const at of [0, order.indexOf("Most complex"), order.length - 1]) {
+        for (; shown < at; shown += 1) await page.locator("#player-next").click();
+        await expect(shownName(page)).toHaveText(order[at] ?? "");
         const image = page.locator("#player-stage svg");
         await expect(image).toHaveAttribute("viewBox", shape === "story" ? "0 0 1080 1920" : "0 0 1080 1080");
         const boxes = await page.evaluate(() =>
@@ -353,6 +356,8 @@ for (const [width, height] of [
             "#player-stage h3",
             "#player-stage .card-buttons",
             "#player-auto",
+            // On a card with a hide button only.
+            ...(document.querySelector("#player-stage [id^='player-hide-']") ? ["#player-stage [id^='player-hide-']"] : []),
             // On the last card only.
             ...(document.querySelector("#player-end:not([hidden])") ? ["#player-replay", "#player-download"] : []),
           ].map((selector) => {
