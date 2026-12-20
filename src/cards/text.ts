@@ -445,7 +445,8 @@ function topBuildersWords(card: TopBuildersCard, options: TextOptions): TopBuild
     key: "top-builders",
     name: "Top builders",
     title: "Top builders",
-    lead: card.builders.length === 1 ? "The person who made the most this year." : "The people who made the most this year.",
+    // The team is counted, never named: the lead says how many people created how many.
+    lead: `${number(card.owners)} ${card.owners === 1 ? "person" : "people"} created ${number(card.created)} ${families(card.counted, card.created)} this year.`,
     rows: card.builders.map((builder, index) => ({
       rank: String(index + 1),
       builder: builderName(card, index, options),
@@ -606,7 +607,11 @@ function topTagsWords(card: TopTagsCard, options: TextOptions): TopTagsWords {
     key: "top-tags",
     name: "Top tags",
     title: "Top tags",
-    lead: `${components(card.tagged)} ${card.tagged === 1 ? "has" : "have"} a tag.`,
+    // The lead counts the tags and names none, so it stays when the tags are hidden.
+    lead:
+      card.different > 1
+        ? `${components(card.tagged)} ${card.tagged === 1 ? "carries" : "carry"} ${number(card.different)} different tags.`
+        : `${components(card.tagged)} ${card.tagged === 1 ? "has" : "have"} a tag.`,
     rows: card.tags.map((tag, index) => ({
       rank: String(index + 1),
       name: hide ? `Tag ${index + 1}` : tag.name,

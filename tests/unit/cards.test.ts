@@ -294,21 +294,94 @@ describe("top builders", () => {
         // Level owners come in the order of their names, so the card is the same every time.
         { owner: "Owner A", created: 1 },
         { owner: "Owner C", created: 1 },
+        { owner: "Owner D", created: 1 },
       ],
+      owners: 4,
+      created: 5,
       ownersAreNames: true,
       counted: ["segment"],
     });
   });
 
-  it("shows fewer than three when there are fewer, and is missing when nobody is named", () => {
+  it("counts every person who created and what they created, also past the fifth, and leaves a component with no owner out of both", () => {
+    // Owner 1 created 7, Owner 2 created 6, and so on down to Owner 7, who created 1: 28 in all.
+    const segments = Array.from({ length: 7 }, (_, owner) =>
+      Array.from({ length: 7 - owner }, (__, index) =>
+        built(`s${owner}-${index}`, { created: at("2026-02-03"), owner: `Owner ${owner + 1}` }),
+      ),
+    ).flat();
+    segments.push(built("no-owner", { created: at("2026-02-03") }));
+    const cards = buildCards(modelOf(snapshot("2026-04-30", { segments })), YEAR);
+    expect(cards.topBuilders?.builders).toEqual([
+      { owner: "Owner 1", created: 7 },
+      { owner: "Owner 2", created: 6 },
+      { owner: "Owner 3", created: 5 },
+      { owner: "Owner 4", created: 4 },
+      { owner: "Owner 5", created: 3 },
+    ]);
+    expect(cards.topBuilders?.owners).toBe(7);
+    expect(cards.topBuilders?.created).toBe(28);
+    // The year in numbers counts the component with no owner too.
+    expect(cards.yearInNumbers?.created).toBe(29);
+  });
+
+  it("leaves the sixth out by name at a level count at the fifth place, and still counts it", () => {
+    const owners = ["Owner A", "Owner B", "Owner C", "Owner D", "Owner F", "Owner E"];
+    const segments = owners.map((owner, index) => built(`s${index}`, { created: at("2026-02-03"), owner }));
+    segments.push(built("s-extra", { created: at("2026-02-04"), owner: "Owner A" }));
+    const card = buildCards(modelOf(snapshot("2026-04-30", { segments })), YEAR).topBuilders;
+    // Five owners have one each. The level ones come by name, so "Owner E" is fifth and "Owner F" is left out.
+    expect(card?.builders).toEqual([
+      { owner: "Owner A", created: 2 },
+      { owner: "Owner B", created: 1 },
+      { owner: "Owner C", created: 1 },
+      { owner: "Owner D", created: 1 },
+      { owner: "Owner E", created: 1 },
+    ]);
+    expect(card?.owners).toBe(6);
+    expect(card?.created).toBe(7);
+  });
+
+  it("shows one row and four rows when there are one and four owners", () => {
     const one = buildCards(
       modelOf(snapshot("2026-04-30", { segments: [built("a", { created: at("2026-01-05"), owner: "Owner A" })] })),
       YEAR,
     );
-    expect(one.topBuilders?.builders).toEqual([{ owner: "Owner A", created: 1 }]);
+    expect(one.topBuilders).toEqual({
+      builders: [{ owner: "Owner A", created: 1 }],
+      owners: 1,
+      created: 1,
+      ownersAreNames: true,
+      counted: ["segment"],
+    });
+    const segments = ["Owner A", "Owner B", "Owner C", "Owner D"].map((owner, index) =>
+      built(`s${index}`, { created: at("2026-01-05"), owner }),
+    );
+    const four = buildCards(modelOf(snapshot("2026-04-30", { segments })), YEAR).topBuilders;
+    expect(four?.builders).toHaveLength(4);
+    expect(four?.owners).toBe(4);
+  });
+
+  it("is missing when nobody who created is named", () => {
     expect(
       buildCards(modelOf(snapshot("2026-04-30", { segments: [built("a", { created: at("2026-01-05") })] })), YEAR).topBuilders,
     ).toBeNull();
+  });
+
+  it("counts the same people as the collaborator", () => {
+    const segments = ["Owner A", "Owner B", "Owner C", "Owner D", "Owner E"].map((owner, index) =>
+      built(`s${index}`, { created: at("2026-01-05"), owner }),
+    );
+    segments.push(built("no-owner", { created: at("2026-01-06") }));
+    const cards = buildCards(modelOf(snapshot("2026-04-30", { segments, dimensions: [field("d1")] })), YEAR);
+    expect(cards.topBuilders?.owners).toBe(5);
+    expect(cards.archetype).toMatchObject({ label: "The collaborator", owners: 5 });
+  });
+
+  it("holds AA owner numbers and never calls them names", () => {
+    const segments = ["900101", "900102", "900103"].map((owner, index) => built(`s${index}`, { created: at("2026-01-05"), owner }));
+    const card = buildCards(modelOf(snapshot("2026-04-30", { platform: "aa", segments })), YEAR).topBuilders;
+    expect(card).toMatchObject({ owners: 3, created: 3, ownersAreNames: false });
   });
 });
 
@@ -578,15 +651,54 @@ describe("top tags", () => {
         { name: "web", components: 3 },
         { name: "app", components: 2 },
         { name: "KPI", components: 1 },
+        { name: "kpi", components: 1 },
       ],
       tagged: 5,
+      different: 4,
       counted: ["dimension", "metric", "segment", "calculatedMetric"],
     });
   });
 
-  it("names only the families the snapshot has, and shows fewer than three when there are fewer", () => {
+  it("names only the families the snapshot has, and shows fewer than five when there are fewer", () => {
     const model = modelOf(snapshot("2026-04-30", { metrics: [field("m1", { tags: ["core"] }), field("m2")], segments: [built("s1")] }));
-    expect(buildCards(model, YEAR).topTags).toEqual({ tags: [{ name: "core", components: 1 }], tagged: 1, counted: ["metric", "segment"] });
+    expect(buildCards(model, YEAR).topTags).toEqual({
+      tags: [{ name: "core", components: 1 }],
+      tagged: 1,
+      different: 1,
+      counted: ["metric", "segment"],
+    });
+  });
+
+  it("counts every different tag, also past the fifth, and leaves the sixth out by name at a level count", () => {
+    // "web" is on two, and five more tags are on one each. "tag-e" is fifth by name, and "tag-f" is left out.
+    const model = modelOf(
+      snapshot("2026-04-30", {
+        dimensions: [
+          field("d1", { tags: ["web", "tag-f"] }),
+          field("d2", { tags: ["web", "tag-e"] }),
+          field("d3", { tags: ["tag-d", "tag-c"] }),
+          field("d4", { tags: ["tag-b"] }),
+          field("d5"),
+        ],
+      }),
+    );
+    expect(buildCards(model, YEAR).topTags).toEqual({
+      tags: [
+        { name: "web", components: 2 },
+        { name: "tag-b", components: 1 },
+        { name: "tag-c", components: 1 },
+        { name: "tag-d", components: 1 },
+        { name: "tag-e", components: 1 },
+      ],
+      tagged: 4,
+      different: 6,
+      counted: ["dimension"],
+    });
+  });
+
+  it("counts one tag as one different tag", () => {
+    const model = modelOf(snapshot("2026-04-30", { dimensions: [field("d1", { tags: ["web"] }), field("d2", { tags: ["web"] })] }));
+    expect(buildCards(model, YEAR).topTags).toMatchObject({ tags: [{ name: "web", components: 2 }], tagged: 2, different: 1 });
   });
 
   it("is missing when no component has a tag, and when the year has no snapshot", () => {

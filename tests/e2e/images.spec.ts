@@ -96,7 +96,7 @@ test("the images carry the words of the cards", async ({ page }) => {
   }
   for (const text of ["Your busiest month was", cja.built.busiestMonth.name, "J F M A M J J A S O N D"])
     expect(await drawn(page, "Busiest month")).toContain(text);
-  for (const text of ["Builder 1", "Builder 2", "Builder 3", `${cja.builders[0].created} created`])
+  for (const text of ["Builder 1", "Builder 2", "Builder 3", "Builder 4", "Builder 5", `${cja.builders[0].created} created`])
     expect(await drawn(page, "Top builders")).toContain(text);
   for (const text of ["SEGMENT", "2019", "Seven years without a single edit."]) expect(await drawn(page, "Vintage award")).toContain(text);
   for (const text of [String(cja.mostComplex.score), "/ 100 complexity", "Rolling window"])

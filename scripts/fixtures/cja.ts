@@ -313,6 +313,8 @@ export function cjaYear(): CjaYear {
       quietestMonth: { month: quietest + 1, name: MONTH_NAMES[quietest], count: activityByMonth[quietest] },
     },
     builders: dated.builders.map(([name, created]) => ({ name, created })),
+    /** Everyone who created a segment or calculated metric in the year, and what they created, shown or not. */
+    topBuilders: { owners: dated.builders.length, created: sum(dated.builders.map(([, created]) => created)) },
     oldest: { kind: "segment", name: OLDEST.name, created: OLDEST.created, lastChanged: OLDEST.modified },
     mostComplex: {
       kind: "calculatedMetric",
@@ -352,7 +354,7 @@ export function cjaYear(): CjaYear {
       top: topOf(functions),
     },
     /** The tags in the December snapshot, over dimensions, metrics, segments and calculated metrics. */
-    tags: { tagged: naming.tagged, top: topOf(naming.tags) },
+    tags: { tagged: naming.tagged, different: naming.tags.length, top: topOf(naming.tags, 5) },
     /** Segments and calculated metrics in the December snapshot. */
     shared: {
       families: ["segment", "calculatedMetric"],

@@ -103,12 +103,13 @@ function scene(key: string, theme: Theme, pad: number, imageShape: Shape, groups
   return { key, width: SIZE, height, background: theme.background, items: spread(groups, SIZE - 2 * pad).draw(pad, top + pad) };
 }
 
+/** The groups of a card with the header above them and the footer below. */
+function cardBlocks(measure: Measure, theme: Theme, context: SceneContext, footnote: string, groups: readonly Block[]): Block[] {
+  return [header(measure, theme, context), ...groups, footer(measure, theme, footnote, CREDIT, WIDTH)];
+}
+
 function card(measure: Measure, key: string, theme: Theme, context: SceneContext, footnote: string, groups: readonly Block[]): Scene {
-  return scene(key, theme, PAD, context.shape, [
-    header(measure, theme, context),
-    ...groups,
-    footer(measure, theme, footnote, CREDIT, WIDTH),
-  ]);
+  return scene(key, theme, PAD, context.shape, cardBlocks(measure, theme, context, footnote, groups));
 }
 
 /** The least space between the groups of a card, top to bottom. */
@@ -337,10 +338,28 @@ function busiestDay(measure: Measure, words: BusiestDayWords, context: SceneCont
   return card(measure, words.key, theme, context, words.footnote, [top, dayGrid(words.grid), favorite]);
 }
 
-const DISC = 84;
 const DISC_GAP = 28;
 const TRACK = 20;
 const RANK_GAP = 28;
+
+/** The sizes of a ranked list's rows. */
+interface RankSizes {
+  /** The heading size of a row's name. */
+  name: number;
+  track: number;
+  /** The space between a row's name and its bar. */
+  nameGap: number;
+  disc: number;
+  /** The heading size of the rank on the disc. */
+  rank: number;
+  /** The space between two rows. */
+  rowGap: number;
+}
+
+/** Up to three rows, as the cards had them before there were five. */
+const FEW_ROWS: RankSizes = { name: 48, track: TRACK, nameGap: 10, disc: 84, rank: 44, rowGap: RANK_GAP };
+/** Four or five rows are a little smaller, so the card keeps room between its groups. */
+const MANY_ROWS: RankSizes = { name: 44, track: 16, nameGap: 8, disc: 72, rank: 38, rowGap: 20 };
 
 /** The colors of a ranked list on one ground. */
 interface RankColors {
@@ -358,43 +377,46 @@ const RANK_ON_PAPER: RankColors = { text: COLORS.ink, track: COLORS.bar, bar: CO
 const RANK_ON_INK: RankColors = { text: COLORS.paper, track: COLORS.ruleOnInk, bar: COLORS.lime, disc: COLORS.lime, rank: COLORS.ink };
 
 /** A bar as long as its part of the width, on a track as long as the width. */
-function rankBar(width: number, part: number, colors: RankColors): Block {
+function rankBar(width: number, part: number, colors: RankColors, track = TRACK): Block {
   return layers(
-    shape(width, TRACK, { fill: colors.track, radii: TRACK / 2 }),
-    shape(Math.max(TRACK, width * share(part)), TRACK, { fill: colors.bar, radii: TRACK / 2 }),
+    shape(width, track, { fill: colors.track, radii: track / 2 }),
+    shape(Math.max(track, width * share(part)), track, { fill: colors.bar, radii: track / 2 }),
   );
 }
 
 /**
  * A ranked list: each row has its name and its count, and a bar for the count under them. With
- * `discs`, the rank is on a disc before the row.
+ * `discs`, the rank is on a disc before the row. Four or five rows are a little smaller than
+ * one to three.
  */
 function ranked(measure: Measure, rows: readonly RankedRow[], colors: RankColors, discs: boolean): Block {
-  const width = discs ? WIDTH - DISC - DISC_GAP : WIDTH;
+  const sizes = rows.length > 3 ? MANY_ROWS : FEW_ROWS;
+  const { disc: size } = sizes;
+  const width = discs ? WIDTH - size - DISC_GAP : WIDTH;
   return column(
     rows.map((line) => {
       const count = text(measure, line.count, { font: body(32, 600), fill: colors.text, maxWidth: width / 2, maxLines: 1 });
       const name = text(measure, line.name, {
         spacing: TIGHT,
-        font: heading(48),
+        font: heading(sizes.name),
         fill: colors.text,
         maxWidth: width - count.width - 24,
         maxLines: 1,
       });
-      const content = column([ends(name, count, width), rankBar(width, line.share, colors)], 10);
+      const content = column([ends(name, count, width), rankBar(width, line.share, colors, sizes.track)], sizes.nameGap);
       if (!discs) return content;
       const rank = text(measure, line.rank, {
         spacing: TIGHT,
-        font: heading(44),
+        font: heading(sizes.rank),
         fill: colors.rank,
-        maxWidth: DISC,
+        maxWidth: size,
         maxLines: 1,
         lineHeight: 1,
       });
-      const disc = layers(shape(DISC, DISC, { fill: colors.disc, radii: DISC / 2 }), within(rank, DISC, DISC, "center", "center"));
+      const disc = layers(shape(size, size, { fill: colors.disc, radii: size / 2 }), within(rank, size, size, "center", "center"));
       return row([disc, content], DISC_GAP, "center");
     }),
-    RANK_GAP,
+    sizes.rowGap,
   );
 }
 
@@ -409,10 +431,10 @@ function titled(measure: Measure, theme: Theme, title: string, lead: string): Bl
   );
 }
 
-function topBuilders(measure: Measure, words: TopBuildersWords, context: SceneContext): Scene {
+function topBuildersGroups(measure: Measure, words: TopBuildersWords, context: SceneContext): Block[] {
   const theme = LIME;
   const rows = words.rows.map((line) => ({ ...line, name: line.builder }));
-  return card(measure, words.key, theme, context, words.footnote, [
+  return cardBlocks(measure, theme, context, words.footnote, [
     titled(measure, theme, words.title, words.lead),
     ranked(measure, rows, RANK_ON_LIME, true),
   ]);
@@ -444,9 +466,9 @@ function favoriteFunction(measure: Measure, words: FavoriteFunctionWords, contex
   return card(measure, words.key, theme, context, words.footnote, [top, column([first, ...next], RANK_GAP)]);
 }
 
-function topTags(measure: Measure, words: TopTagsWords, context: SceneContext): Scene {
+function topTagsGroups(measure: Measure, words: TopTagsWords, context: SceneContext): Block[] {
   const theme = PAPER;
-  return card(measure, words.key, theme, context, words.footnote, [
+  return cardBlocks(measure, theme, context, words.footnote, [
     titled(measure, theme, words.title, words.lead),
     ranked(measure, words.rows, RANK_ON_PAPER, true),
   ]);
@@ -938,6 +960,21 @@ function glowUp(measure: Measure, words: GlowUpWords, context: SceneContext): Sc
   return card(measure, words.key, theme, context, words.footnote, scores.height === 0 ? [top] : [top, scores]);
 }
 
+/**
+ * The blocks a card that 0.6.0 made fuller spreads from top to bottom, its header and footer
+ * included. Its scene is built from exactly these. Null for every other card and the summary.
+ */
+export function cardGroups(measure: Measure, words: CardWords | SummaryWords, context: SceneContext): Block[] | null {
+  switch (words.key) {
+    case "top-builders":
+      return topBuildersGroups(measure, words, context);
+    case "top-tags":
+      return topTagsGroups(measure, words, context);
+    default:
+      return null;
+  }
+}
+
 /** The scene of one card, or of the summary. */
 export function cardScene(words: CardWords | SummaryWords, context: SceneContext, measure: Measure): Scene {
   switch (words.key) {
@@ -948,7 +985,7 @@ export function cardScene(words: CardWords | SummaryWords, context: SceneContext
     case "busiest-day":
       return busiestDay(measure, words, context);
     case "top-builders":
-      return topBuilders(measure, words, context);
+      return scene(words.key, LIME, PAD, context.shape, topBuildersGroups(measure, words, context));
     case "vintage":
       return vintage(measure, words, context);
     case "most-complex":
@@ -958,7 +995,7 @@ export function cardScene(words: CardWords | SummaryWords, context: SceneContext
     case "favorite-function":
       return favoriteFunction(measure, words, context);
     case "top-tags":
-      return topTags(measure, words, context);
+      return scene(words.key, PAPER, PAD, context.shape, topTagsGroups(measure, words, context));
     case "most-shared":
       return mostShared(measure, words, context);
     case "approved":

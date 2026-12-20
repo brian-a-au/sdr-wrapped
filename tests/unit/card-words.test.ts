@@ -49,13 +49,26 @@ describe("the parts of each card on the CJA year", () => {
     );
   });
 
-  it("top builders: each bar is a share of the first builder's count", () => {
-    const [first, second, third] = cja.builders;
-    expect(word(cjaCards, "top-builders").rows).toEqual([
-      { rank: "1", builder: "Builder 1", count: `${first.created} created`, share: 1 },
-      { rank: "2", builder: "Builder 2", count: `${second.created} created`, share: second.created / first.created },
-      { rank: "3", builder: "Builder 3", count: `${third.created} created`, share: third.created / first.created },
-    ]);
+  it("top builders: the lead counts the team, and five bars are each a share of the first builder's count", () => {
+    const five = cja.builders.slice(0, 5) as Array<{ name: string; created: number }>;
+    const first = five[0]!.created;
+    const words = word(cjaCards, "top-builders");
+    expect(words.lead).toBe(
+      `${cja.topBuilders.owners} people created ${cja.topBuilders.created} segments and calculated metrics this year.`,
+    );
+    expect(words.rows).toEqual(
+      five.map((builder, index) => ({
+        rank: String(index + 1),
+        builder: `Builder ${index + 1}`,
+        count: `${builder.created} created`,
+        share: builder.created / first,
+      })),
+    );
+    // With names on, the first five names are shown, and never the sixth.
+    const named = word(cjaCards, "top-builders", { showNames: true });
+    expect(named.rows.map((row) => row.builder)).toEqual(five.map((builder) => builder.name));
+    expect(named.lead).toBe(words.lead);
+    for (const builder of cja.builders.slice(5)) expect(JSON.stringify(named)).not.toContain(builder.name);
   });
 
   it("vintage award and most complex", () => {
@@ -174,20 +187,23 @@ describe("the parts of the ranked cards on the CJA year", () => {
     });
   });
 
-  it("top tags: three rows, each bar a share of the first tag's count", () => {
-    const [first, second, third] = cja.tags.top;
+  it("top tags: the lead counts the tags, and five rows are each a share of the first tag's count", () => {
+    const top = cja.tags.top as Array<{ name: string; components: number }>;
+    const first = top[0]!.components;
     expect(word(cjaCards, "top-tags")).toEqual({
       key: "top-tags",
       name: "Top tags",
       title: "Top tags",
-      lead: `${cja.tags.tagged} components have a tag.`,
-      rows: [
-        { rank: "1", name: first.name, count: `${first.components} components`, share: 1 },
-        { rank: "2", name: second.name, count: `${second.components} components`, share: second.components / first.components },
-        { rank: "3", name: third.name, count: `${third.components} components`, share: third.components / first.components },
-      ],
+      lead: `${cja.tags.tagged} components carry ${cja.tags.different} different tags.`,
+      rows: top.map((tag, index) => ({
+        rank: String(index + 1),
+        name: tag.name,
+        count: `${tag.components} components`,
+        share: tag.components / first,
+      })),
       footnote: "Dimensions, metrics, segments and calculated metrics, by tag.",
     });
+    expect(top).toHaveLength(5);
   });
 });
 
@@ -460,7 +476,7 @@ describe("names on the cards", () => {
   it("are off by default for builders, and on when the person turns them on", () => {
     for (const builder of cja.builders) expect(all({})).not.toContain(builder.name);
     const named = word(cjaCards, "top-builders", { showNames: true });
-    expect(named.rows.map((row) => row.builder)).toEqual(cja.builders.slice(0, 3).map((builder: { name: string }) => builder.name));
+    expect(named.rows.map((row) => row.builder)).toEqual(cja.builders.slice(0, 5).map((builder: { name: string }) => builder.name));
     expect(named.footnote).toBe("Segments and calculated metrics by owner.");
     const summary = summaryWords(cjaCards, { implementationName: "Ours", sample: true, showNames: true });
     expect(summary?.tiles[2]).toMatchObject({ label: "TOP BUILDER", big: cja.builders[0].name });
@@ -506,6 +522,8 @@ describe("names on the cards", () => {
       cja.tags.top.map((tag: { components: number }, index: number) => [`Tag ${index + 1}`, `${tag.components} components`]),
     );
     expect(hidden.footnote).toBe("Dimensions, metrics, segments and calculated metrics, by tag. Tags hidden.");
+    // The lead counts the tags and names none, so it stays.
+    expect(hidden.lead).toBe(word(cjaCards, "top-tags").lead);
     for (const tag of tags) expect(JSON.stringify(hidden)).not.toContain(`"${tag}"`);
     // The switch of another card leaves the tags shown.
     expect(word(cjaCards, "top-tags", { hideNames: new Set<CardKey>(["vintage"]) }).rows[0]?.name).toBe(tags[0]);

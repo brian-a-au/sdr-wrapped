@@ -1,5 +1,5 @@
 /**
- * Top tags: the three tags on the most components, in the snapshot the cards of the year read,
+ * Top tags: the five tags on the most components, in the snapshot the cards of the year read,
  * over dimensions, metrics, segments and calculated metrics.
  *
  * A tag is the person's own text, so the card has a switch that hides it. A tag keeps its
@@ -10,13 +10,15 @@ import type { YearView } from "./year-view.ts";
 
 export type TagFamily = "dimension" | "metric" | "segment" | "calculatedMetric";
 
-const HOW_MANY = 3;
+const HOW_MANY = 5;
 
 export interface TopTagsCard {
-  /** At most three, the one on the most components first. */
+  /** At most five, the one on the most components first. */
   tags: Array<{ name: string; components: number }>;
   /** How many components have one tag or more. */
   tagged: number;
+  /** How many different tags there are, shown or not. */
+  different: number;
   /** The families the snapshot has, in the order dimensions, metrics, segments, calculated metrics. */
   counted: TagFamily[];
 }
@@ -47,5 +49,5 @@ export function topTags(view: YearView): TopTagsCard | null {
     .map(([name, components]) => ({ name, components }))
     .toSorted((a, b) => b.components - a.components || (a.name < b.name ? -1 : 1))
     .slice(0, HOW_MANY);
-  return { tags, tagged, counted: counted.map(([family]) => family) };
+  return { tags, tagged, different: counts.size, counted: counted.map(([family]) => family) };
 }

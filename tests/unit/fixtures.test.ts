@@ -152,13 +152,12 @@ function ranked(lists: ReadonlyArray<readonly string[]>): Ranked[] {
     .toSorted((a, b) => b.components - a.components || a.name.localeCompare(b.name));
 }
 
-/** The first three lead, each alone, and the first leads the second by a clear margin. */
+/** The first ones lead, each alone and in order, and the first leads the second by a clear margin. */
 function expectClearLead(all: Ranked[], top: Ranked[]) {
-  expect(all.slice(0, 3)).toEqual(top);
-  const [first, second, third, fourth] = all.map((entry) => entry.components);
-  expect(first).toBeGreaterThanOrEqual(1.2 * second!);
-  expect(second).toBeGreaterThan(third!);
-  expect(third).toBeGreaterThan(fourth ?? 0);
+  expect(all.slice(0, top.length)).toEqual(top);
+  const counts = all.map((entry) => entry.components);
+  expect(counts[0]).toBeGreaterThanOrEqual(1.2 * counts[1]!);
+  for (let index = 0; index < top.length; index += 1) expect(counts[index]).toBeGreaterThan(counts[index + 1] ?? 0);
 }
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -199,6 +198,7 @@ function checkTags(model: Model, tags: Expected) {
   const { december } = edge(model);
   const all: Component[] = [...december.dimensions, ...december.metrics, ...december.segments, ...december.calculatedMetrics];
   expect(all.filter((component) => component.tags.length > 0)).toHaveLength(tags.tagged);
+  expect(new Set(all.flatMap((component) => component.tags)).size).toBe(tags.different);
   expectClearLead(ranked(all.map((component) => component.tags)), tags.top);
 }
 
@@ -259,6 +259,10 @@ describe("the CJA year", () => {
     for (const { component } of created) owners.set(component.owner ?? "", (owners.get(component.owner ?? "") ?? 0) + 1);
     const builders = [...owners].map(([name, count]) => ({ name, created: count })).toSorted((a, b) => b.created - a.created);
     expect(builders).toEqual(expected.cja.builders);
+    // Every segment and calculated metric created in the year has an owner, so the count is all of them.
+    expect(created.every(({ component }) => component.owner !== null)).toBe(true);
+    expect(owners.size).toBe(expected.cja.topBuilders.owners);
+    expect(created).toHaveLength(expected.cja.topBuilders.created);
   });
 
   it("has the planted oldest component", () => {
@@ -398,6 +402,9 @@ describe("the AA year", () => {
     for (const { component } of created) owners.set(component.owner ?? "", (owners.get(component.owner ?? "") ?? 0) + 1);
     const builders = [...owners].map(([ownerId, count]) => ({ ownerId, created: count })).toSorted((a, b) => b.created - a.created);
     expect(builders).toEqual(expected.aa.builders);
+    expect(created.every(({ component }) => component.owner !== null)).toBe(true);
+    expect(owners.size).toBe(expected.aa.topBuilders.owners);
+    expect(created).toHaveLength(expected.aa.topBuilders.created);
   });
 
   it("has calculated metrics with no dates", () => {

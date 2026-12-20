@@ -11,6 +11,7 @@ import type { Platform } from "../read/model.ts";
 import { archetypeFor } from "./archetype-rules.ts";
 import type { FunctionFamily } from "./favorite-function.ts";
 import { isScore } from "./most-complex.ts";
+import { createdByOwner } from "./top-builders.ts";
 import { createdAndEdited } from "./year-in-numbers.ts";
 import type { DatedFamily, YearView } from "./year-view.ts";
 
@@ -48,7 +49,8 @@ export function archetype(view: YearView): ArchetypeCard | null {
     }
     if (read) counted.push(family);
   }
-  const owners = new Set(view.created.flatMap(({ component }) => (component.owner === null ? [] : [component.owner]))).size;
+  // The same count as the top builders card's, so the two never disagree.
+  const owners = createdByOwner(view).size;
   const { created, edited, counted: dated } = createdAndEdited(view);
 
   const label = archetypeFor({

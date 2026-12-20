@@ -9,7 +9,9 @@ import { chooseFiles, expected, fixture, fixtureText } from "./helpers/files.ts"
 import { expect, test } from "./helpers/test.ts";
 
 const { cja, aa } = expected;
-const BUILDERS: string[] = cja.builders.slice(0, 3).map((builder: { name: string }) => builder.name);
+// Only the top five are ever shown, by name or as "Builder 1" to "Builder 5".
+const BUILDERS: string[] = cja.builders.slice(0, 5).map((builder: { name: string }) => builder.name);
+const NOT_SHOWN: string[] = cja.builders.slice(5).map((builder: { name: string }) => builder.name);
 
 async function loadSample(page: Page, sample: "CJA" | "AA", cards: number): Promise<void> {
   await page.goto("./");
@@ -29,11 +31,16 @@ async function everyImage(page: Page): Promise<string> {
 }
 
 async function png(page: Page, card: string): Promise<Buffer> {
+  return (await pngFile(page, card)).bytes;
+}
+
+/** A card's PNG, and the name the download gives it. */
+async function pngFile(page: Page, card: string): Promise<{ bytes: Buffer; name: string }> {
   const [download] = await Promise.all([
     page.waitForEvent("download"),
     page.getByRole("button", { name: `Download ${card} as PNG` }).click(),
   ]);
-  return readFile(await download.path());
+  return { bytes: await readFile(await download.path()), name: download.suggestedFilename() };
 }
 
 test("builders are shown by name only after the person turns names on, and the image changes with the switch", async ({ page }) => {
@@ -53,13 +60,25 @@ test("builders are shown by name only after the person turns names on, and the i
   expect(builders).not.toContain("Builder 1");
   expect(builders).not.toContain("Names hidden.");
   expect(await drawn(page, "Summary")).toContain(BUILDERS[0]);
-  // The words for a screen reader say the same as the image.
-  await expect(page.getByRole("article", { name: "Top builders" }).locator("p").nth(1)).toHaveText(
-    `1. ${BUILDERS[0]}, ${cja.builders[0].created} created`,
+  // The words for a screen reader, which the alt text is made from, say the same as the image.
+  const lines = await page.getByRole("article", { name: "Top builders" }).locator("p").allTextContents();
+  expect(lines.slice(1, 6)).toEqual(
+    cja.builders
+      .slice(0, 5)
+      .map((builder: { name: string; created: number }, index: number) => `${index + 1}. ${builder.name}, ${builder.created} created`),
   );
-  // Only the top three are ever shown, and the download is the image on the page.
-  for (const builder of cja.builders.slice(3)) expect(await everyImage(page)).not.toContain(builder.name);
-  expect((await png(page, "Top builders")).equals(hiddenPicture)).toBe(false);
+  // Only the top five are ever shown, and the download is the image on the page.
+  const everyLine = (await page.locator("#card-list article p").allTextContents()).join(" ");
+  for (const name of NOT_SHOWN) {
+    expect(await everyImage(page)).not.toContain(name);
+    expect(everyLine).not.toContain(name);
+  }
+  const named = await pngFile(page, "Top builders");
+  expect(named.bytes.equals(hiddenPicture)).toBe(false);
+  for (const name of [...BUILDERS, ...NOT_SHOWN]) {
+    expect(named.name).not.toContain(name);
+    expect(named.name).not.toContain(name.split(" ")[0]);
+  }
 
   await names.click();
   await expect(names).toHaveText("Show names");

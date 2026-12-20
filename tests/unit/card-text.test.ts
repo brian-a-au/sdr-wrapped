@@ -55,6 +55,23 @@ const vintageLines = (parts: { neverEdited: boolean; fullYears: number; name?: s
     }),
   ).vintage?.lines;
 
+/** The lead of top tags with this many tagged components and different tags. */
+const tagsLead = (tagged: number, different: number) =>
+  byKey(
+    cardTexts({
+      ...none,
+      topTags: {
+        tags: [
+          { name: "web", components: tagged },
+          { name: "app", components: tagged },
+        ].slice(0, different),
+        tagged,
+        different,
+        counted: ["dimension"],
+      },
+    }),
+  )["top-tags"]?.lines[1];
+
 /** The line under the favorite function, which names the families it counted. */
 const functionsDetail = (counted: Array<"segment" | "calculatedMetric" | "derivedField">, components: number) =>
   byKey(cardTexts({ ...none, favoriteFunction: { functions: [{ name: "Trim", components }], counted } }))["favorite-function"]?.lines[2];
@@ -134,13 +151,15 @@ describe("the words of the cards on the CJA year", () => {
   });
 
   it("top builders, with no name on it", () => {
-    const [first, second, third] = cja.builders;
+    const [first, second, third, fourth, fifth] = cja.builders;
     expect(cards["top-builders"]).toMatchObject({
       lines: [
-        "The people who made the most this year.",
+        `${cja.topBuilders.owners} people created ${cja.topBuilders.created} segments and calculated metrics this year.`,
         `1. Builder 1, ${first.created} created`,
         `2. Builder 2, ${second.created} created`,
         `3. Builder 3, ${third.created} created`,
+        `4. Builder 4, ${fourth.created} created`,
+        `5. Builder 5, ${fifth.created} created`,
       ],
       footnote: "Segments and calculated metrics by owner. Names hidden.",
     });
@@ -148,7 +167,12 @@ describe("the words of the cards on the CJA year", () => {
 
   it("top builders, with names when the person turns them on", () => {
     const named = byKey(cardTexts(buildCards(model, YEAR), { showNames: true }))["top-builders"];
-    expect(named?.lines[1]).toBe(`1. ${cja.builders[0].name}, ${cja.builders[0].created} created`);
+    expect(named?.lines).toEqual([
+      `${cja.topBuilders.owners} people created ${cja.topBuilders.created} segments and calculated metrics this year.`,
+      ...cja.builders
+        .slice(0, 5)
+        .map((builder: { name: string; created: number }, index: number) => `${index + 1}. ${builder.name}, ${builder.created} created`),
+    ]);
     expect(named?.footnote).toBe("Segments and calculated metrics by owner.");
   });
 
@@ -215,30 +239,27 @@ describe("the words of the cards on the CJA year", () => {
   });
 
   it("top tags, with the tags shown", () => {
-    const [first, second, third] = cja.tags.top;
     expect(cards["top-tags"]).toEqual({
       key: "top-tags",
       name: "Top tags",
       lines: [
         "Top tags",
-        `${cja.tags.tagged} components have a tag.`,
-        `1. ${first.name}, ${first.components} components`,
-        `2. ${second.name}, ${second.components} components`,
-        `3. ${third.name}, ${third.components} components`,
+        `${cja.tags.tagged} components carry ${cja.tags.different} different tags.`,
+        ...cja.tags.top.map(
+          (tag: { name: string; components: number }, index: number) => `${index + 1}. ${tag.name}, ${tag.components} components`,
+        ),
       ],
       footnote: "Dimensions, metrics, segments and calculated metrics, by tag.",
     });
+    expect(cja.tags.top).toHaveLength(5);
   });
 
-  it("top tags, with the tags hidden and the counts kept", () => {
+  it("top tags, with the tags hidden, the counts kept and the lead the same", () => {
     const hidden = byKey(cardTexts(buildCards(model, YEAR), { hideNames: new Set(["top-tags"]) }))["top-tags"];
-    const [first, second, third] = cja.tags.top;
     expect(hidden?.lines).toEqual([
       "Top tags",
-      `${cja.tags.tagged} components have a tag.`,
-      `1. Tag 1, ${first.components} components`,
-      `2. Tag 2, ${second.components} components`,
-      `3. Tag 3, ${third.components} components`,
+      `${cja.tags.tagged} components carry ${cja.tags.different} different tags.`,
+      ...cja.tags.top.map((tag: { components: number }, index: number) => `${index + 1}. Tag ${index + 1}, ${tag.components} components`),
     ]);
     expect(hidden?.footnote).toBe("Dimensions, metrics, segments and calculated metrics, by tag. Tags hidden.");
   });
@@ -380,12 +401,22 @@ describe("the words of the cards on the AA year", () => {
   });
 
   it("have top tags and no favorite function", () => {
-    const [first] = aa.tags.top;
-    expect(cards["top-tags"]?.lines.slice(1, 3)).toEqual([
-      `${aa.tags.tagged} components have a tag.`,
-      `1. ${first.name}, ${first.components} components`,
+    expect(cards["top-tags"]?.lines.slice(1)).toEqual([
+      `${aa.tags.tagged} components carry ${aa.tags.different} different tags.`,
+      ...aa.tags.top.map(
+        (tag: { name: string; components: number }, index: number) => `${index + 1}. ${tag.name}, ${tag.components} components`,
+      ),
     ]);
     expect(cards["favorite-function"]).toBeUndefined();
+  });
+
+  it("count the team on top builders", () => {
+    expect(cards["top-builders"]?.lines).toEqual([
+      `${aa.topBuilders.owners} people created ${aa.topBuilders.created} segments this year.`,
+      ...aa.builders
+        .slice(0, 5)
+        .map((builder: { created: number }, index: number) => `${index + 1}. Builder ${index + 1}, ${builder.created} created`),
+    ]);
   });
 
   it("never show an owner number, even with names turned on", () => {
@@ -414,7 +445,13 @@ describe("the words for other numbers", () => {
           snapshots: 1,
           counted: ["segment", "calculatedMetric"],
         },
-        topBuilders: { builders: [{ owner: "Owner A", created: 1 }], ownersAreNames: true, counted: ["calculatedMetric"] },
+        topBuilders: {
+          builders: [{ owner: "Owner A", created: 1 }],
+          owners: 1,
+          created: 1,
+          ownersAreNames: true,
+          counted: ["calculatedMetric"],
+        },
         mostComplex: { family: "segment", name: "One", score: 41.5, functionsUsed: [], metricReferences: 1 },
         namingStyle: {
           names: 9,
@@ -439,7 +476,7 @@ describe("the words for other numbers", () => {
       footnote: "Segments and calculated metrics, 1 snapshot.",
     });
     expect(cards["top-builders"]).toMatchObject({
-      lines: ["The person who made the most this year.", "1. Builder 1, 1 created"],
+      lines: ["1 person created 1 calculated metric this year.", "1. Builder 1, 1 created"],
       footnote: "Calculated metrics by owner. Names hidden.",
     });
     expect(cards["most-complex"]?.lines).toEqual([
@@ -457,7 +494,7 @@ describe("the words for other numbers", () => {
       cardTexts({
         ...none,
         favoriteFunction: { functions: [{ name: "Case When", components: 1 }], counted: ["derivedField"] },
-        topTags: { tags: [{ name: "web", components: 1 }], tagged: 1, counted: ["dimension"] },
+        topTags: { tags: [{ name: "web", components: 1 }], tagged: 1, different: 1, counted: ["dimension"] },
       }),
     );
     expect(cards["favorite-function"]).toMatchObject({
@@ -468,6 +505,12 @@ describe("the words for other numbers", () => {
       lines: ["Top tags", "1 component has a tag.", "1. web, 1 component"],
       footnote: "Dimensions, by tag.",
     });
+  });
+
+  it("count the different tags when there are two or more, and keep the plain lead for one tag", () => {
+    expect(tagsLead(1, 2)).toBe("1 component carries 2 different tags.");
+    expect(tagsLead(2, 1)).toBe("2 components have a tag.");
+    expect(tagsLead(1_234_567, 1_234_567)).toBe("1,234,567 components carry 1,234,567 different tags.");
   });
 
   it("write one share and one approval in the singular, and name only the families counted", () => {

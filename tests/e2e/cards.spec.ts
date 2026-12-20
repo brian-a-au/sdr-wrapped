@@ -90,9 +90,9 @@ test("the sample data shows the fourteen cards, with the mockup's words, and the
   expect(busiest.at(-1)).toBe("Segments and calculated metrics, by created and modified dates.");
 
   expect(await linesOf(page, "Top builders")).toEqual([
-    "The people who made the most this year.",
+    `${cja.topBuilders.owners} people created ${cja.topBuilders.created} segments and calculated metrics this year.`,
     ...cja.builders
-      .slice(0, 3)
+      .slice(0, 5)
       .map((builder: { created: number }, index: number) => `${index + 1}. Builder ${index + 1}, ${builder.created} created`),
     "Segments and calculated metrics by owner. Names hidden.",
   ]);
@@ -143,7 +143,7 @@ test("the sample data shows the fourteen cards, with the mockup's words, and the
 
   expect(await linesOf(page, "Top tags")).toEqual([
     "Top tags",
-    `${cja.tags.tagged} components have a tag.`,
+    `${cja.tags.tagged} components carry ${cja.tags.different} different tags.`,
     ...cja.tags.top.map(
       (tag: { name: string; components: number }, index: number) => `${index + 1}. ${tag.name}, ${tag.components} components`,
     ),
@@ -228,6 +228,7 @@ test("the switch on the top tags card hides the tags on its image and its words,
   await expect(card).toHaveCount(1);
   const image = async () => (await card.locator("svg text").allTextContents()).join(" ");
   const tags: Array<{ name: string; components: number }> = cja.tags.top;
+  expect(tags).toHaveLength(5);
   for (const tag of tags) expect(await image()).toContain(tag.name);
 
   await card.getByRole("button", { name: "Hide tags", pressed: false }).click();
@@ -237,14 +238,19 @@ test("the switch on the top tags card hides the tags on its image and its words,
   await expect(hidden).toHaveAttribute("id", "hide-top-tags");
   const words = await image();
   for (const tag of tags) {
-    expect(words).not.toContain(tag.name);
-    await expect(card.locator(".visually-hidden")).not.toContainText(tag.name);
+    // As a whole word: "app" is one of the tags, and "Made with sdr-wrapped" holds its letters. The sample's tags are plain words.
+    const word = new RegExp(`\\b${tag.name}\\b`);
+    expect(words).not.toMatch(word);
+    await expect(card.locator(".visually-hidden")).not.toContainText(word);
   }
   for (const [index, tag] of tags.entries()) {
     expect(words).toContain(`Tag ${index + 1}`);
     expect(words).toContain(`${tag.components} components`);
   }
-  expect(await linesOf(page, "Top tags")).toContain(`1. Tag 1, ${tags[0]?.components} components`);
+  expect((await linesOf(page, "Top tags")).slice(1, 7)).toEqual([
+    `${cja.tags.tagged} components carry ${cja.tags.different} different tags.`,
+    ...tags.map((tag, index) => `${index + 1}. Tag ${index + 1}, ${tag.components} components`),
+  ]);
   // The other cards keep their names.
   expect(await linesOf(page, "Vintage award")).toContain(cja.oldest.name);
 
@@ -288,7 +294,7 @@ test("an AA year shows nine cards, with counts from segments, no owner number, a
   ]);
   for (const name of ["Favorite function", "Most shared", "Approved"]) await expect(page.getByRole("article", { name })).toHaveCount(0);
   expect((await linesOf(page, "Top tags")).slice(1, 3)).toEqual([
-    `${aa.tags.tagged} components have a tag.`,
+    `${aa.tags.tagged} components carry ${aa.tags.different} different tags.`,
     `1. ${aa.tags.top[0].name}, ${aa.tags.top[0].components} components`,
   ]);
   expect((await linesOf(page, "The family grew")).slice(1, 4)).toEqual([
@@ -302,7 +308,10 @@ test("an AA year shows nine cards, with counts from segments, no owner number, a
   expect(numbers[1]).toBe(`${aa.segments.edited} edits to the ones you already had`);
   expect(numbers.at(-1)).toBe(`Created and edited count segments only. ${aa.snapshots} snapshots.`);
   expect((await linesOf(page, "Busiest month"))[1]).toBe(aa.segments.busiestMonth.name);
-  expect((await linesOf(page, "Top builders"))[1]).toBe(`1. Builder 1, ${aa.builders[0].created} created`);
+  expect((await linesOf(page, "Top builders")).slice(0, 2)).toEqual([
+    `${aa.topBuilders.owners} people created ${aa.topBuilders.created} segments this year.`,
+    `1. Builder 1, ${aa.builders[0].created} created`,
+  ]);
   expect((await linesOf(page, "Vintage award"))[2]).toBe(aa.oldest.name);
   expect((await linesOf(page, "Your naming style"))[1]).toBe(aa.naming.label);
   expect((await linesOf(page, "Busiest day")).slice(1, 3)).toEqual([

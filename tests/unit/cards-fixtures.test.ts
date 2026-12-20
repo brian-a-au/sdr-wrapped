@@ -10,8 +10,8 @@ import { expectedCounts, loadFixtureFiles, loadFixtures, modelOf } from "./helpe
 const { cja, aa } = expectedCounts();
 const YEAR = 2026;
 
-function topThree(builders: Array<{ name?: string; ownerId?: string; created: number }>) {
-  return builders.slice(0, 3).map((builder) => ({ owner: builder.name ?? builder.ownerId, created: builder.created }));
+function topFive(builders: Array<{ name?: string; ownerId?: string; created: number }>) {
+  return builders.slice(0, 5).map((builder) => ({ owner: builder.name ?? builder.ownerId, created: builder.created }));
 }
 
 /** The day of the year of a planted time in UTC, from 1 for January 1, e.g., 362 for "2026-12-28T14:00:00.000Z". */
@@ -69,7 +69,13 @@ describe("the cards on the CJA year", () => {
   });
 
   it("top builders", () => {
-    expect(cards.topBuilders).toEqual({ builders: topThree(cja.builders), ownersAreNames: true, counted: ["segment", "calculatedMetric"] });
+    expect(cards.topBuilders).toEqual({
+      builders: topFive(cja.builders),
+      owners: cja.topBuilders.owners,
+      created: cja.topBuilders.created,
+      ownersAreNames: true,
+      counted: ["segment", "calculatedMetric"],
+    });
   });
 
   it("vintage award", () => {
@@ -122,6 +128,7 @@ describe("the cards on the CJA year", () => {
     expect(cards.topTags).toEqual({
       tags: cja.tags.top,
       tagged: cja.tags.tagged,
+      different: cja.tags.different,
       counted: ["dimension", "metric", "segment", "calculatedMetric"],
     });
   });
@@ -262,7 +269,13 @@ describe("the cards on one CJA snapshot", () => {
       busiest: cja.built.busiestMonth.month - 1,
       quietest: cja.built.quietestMonth.month - 1,
     });
-    expect(december.topBuilders?.builders).toEqual(topThree(cja.builders));
+    expect(december.topBuilders).toEqual({
+      builders: topFive(cja.builders),
+      owners: cja.topBuilders.owners,
+      created: cja.topBuilders.created,
+      ownersAreNames: true,
+      counted: ["segment", "calculatedMetric"],
+    });
     expect(december.vintage).toMatchObject({ family: cja.oldest.kind, name: cja.oldest.name, fullYears: 7 });
     expect(december.mostComplex).toMatchObject({
       name: cja.mostComplex.name,
@@ -315,7 +328,13 @@ describe("the cards on the AA year", () => {
   });
 
   it("top builders, by owner number", () => {
-    expect(cards.topBuilders).toEqual({ builders: topThree(aa.builders), ownersAreNames: false, counted: ["segment"] });
+    expect(cards.topBuilders).toEqual({
+      builders: topFive(aa.builders),
+      owners: aa.topBuilders.owners,
+      created: aa.topBuilders.created,
+      ownersAreNames: false,
+      counted: ["segment"],
+    });
   });
 
   it("busiest day, and the favorite weekday, from segments", () => {
@@ -381,6 +400,7 @@ describe("the cards on the AA year", () => {
     expect(cards.topTags).toEqual({
       tags: aa.tags.top,
       tagged: aa.tags.tagged,
+      different: aa.tags.different,
       counted: ["dimension", "metric", "segment", "calculatedMetric"],
     });
   });

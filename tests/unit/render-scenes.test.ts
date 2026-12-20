@@ -7,7 +7,8 @@ import { buildCards } from "../../src/cards/index.ts";
 import { cardWords, type CardWords, summaryWords, type SummaryWords } from "../../src/cards/text.ts";
 import { textWidth } from "../../src/render/layout.ts";
 import { COLORS, type Item, type Scene, type Shape, type ShapeItem, SIZE, STORY_HEIGHT, type TextItem } from "../../src/render/scene.ts";
-import { cardScene } from "../../src/render/scenes.ts";
+import { cardGroups, cardScene } from "../../src/render/scenes.ts";
+import type { Block } from "../../src/render/layout.ts";
 import { expectedCounts, loadFixtures, modelOf } from "./helpers/fixtures.ts";
 import { built, modelOf as modelOfSnapshots, snapshot } from "./helpers/model.ts";
 import { measure } from "./helpers/measure.ts";
@@ -39,6 +40,16 @@ function texts(scene: Scene): TextItem[] {
 
 function shapes(scene: Scene): ShapeItem[] {
   return scene.items.filter((item): item is ShapeItem => item.kind === "shape");
+}
+
+/** The text items of a scene that are one of the names given. */
+function namesIn(scene: Scene, rows: readonly string[]): TextItem[] {
+  return texts(scene).filter((item) => rows.includes(item.text));
+}
+
+/** The ink discs of a ranked list. */
+function discs(scene: Scene): ShapeItem[] {
+  return shapes(scene).filter((shape) => shape.width === shape.height && shape.fill === COLORS.ink);
 }
 
 function words(scene: Scene): string {
@@ -95,6 +106,11 @@ function groundOf(scene: Scene, item: TextItem): string {
       y <= shape.y + shape.height,
   );
   return under?.fill ?? scene.background;
+}
+
+/** The gap that spread gives between the groups of a card: the room the groups leave in the 904 between the pads, shared. */
+function leastGap(groups: readonly Block[]): number {
+  return (904 - groups.reduce((total, group) => total + group.height, 0)) / (groups.length - 1);
 }
 
 /** How far down a story holds the card: (1920 - 1080) / 2. */
@@ -262,7 +278,14 @@ describe("the scenes of the CJA year", () => {
     ]) {
       expect(day).toContain(text);
     }
-    for (const text of ["Top builders", "Builder 1", "Builder 3", `${cja.builders[0].created} created`, "Names hidden."])
+    for (const text of [
+      "Top builders",
+      `${cja.topBuilders.owners} people created ${cja.topBuilders.created} segments and calculated metrics this year.`,
+      "Builder 1",
+      "Builder 5",
+      `${cja.builders[4].created} created`,
+      "Names hidden.",
+    ])
       expect(builders).toContain(text);
     for (const text of ["The vintage award goes to", "SEGMENT", cja.oldest.name, "2019"]) expect(vintage).toContain(text);
     for (const text of [
@@ -289,7 +312,11 @@ describe("the scenes of the CJA year", () => {
     ]) {
       expect(favorite).toContain(text);
     }
-    for (const text of ["Top tags", `${cja.tags.tagged} components have a tag.`, ...cja.tags.top.map((tag: { name: string }) => tag.name)])
+    for (const text of [
+      "Top tags",
+      `${cja.tags.tagged} components carry ${cja.tags.different} different tags.`,
+      ...cja.tags.top.map((tag: { name: string }) => tag.name),
+    ])
       expect(tags).toContain(text);
     for (const text of [
       "Your most shared build",
@@ -359,11 +386,12 @@ describe("the scenes of the CJA year", () => {
   });
 
   it("draw each builder's bar as a share of the first", () => {
-    const fills = shapes(cjaScene("top-builders")).filter((shape) => shape.fill === COLORS.ink && shape.height === 20);
-    const [first, second, third] = cja.builders;
-    expect(fills).toHaveLength(3);
-    expect(fills[1]!.width / fills[0]!.width).toBeCloseTo(second.created / first.created, 2);
-    expect(fills[2]!.width / fills[0]!.width).toBeCloseTo(third.created / first.created, 2);
+    const fills = shapes(cjaScene("top-builders")).filter((shape) => shape.fill === COLORS.ink && shape.height === 16);
+    const five = cja.builders.slice(0, 5) as Array<{ created: number }>;
+    expect(fills).toHaveLength(5);
+    for (const [index, builder] of five.entries()) {
+      expect(fills[index]!.width / fills[0]!.width).toBeCloseTo(builder.created / five[0]!.created, 2);
+    }
   });
 
   it("show no ID and no owner", () => {
@@ -373,18 +401,59 @@ describe("the scenes of the CJA year", () => {
     for (const id of [...cja.grades.findingsStopped, ...cja.grades.findingsKept]) expect(all).not.toContain(id);
   });
 
-  it("draw each function's and each tag's bar as a share of the first", () => {
-    // The first function is the big line, with a bar as wide as the card under it. Each tag has a rank before it.
-    for (const [scene, fill, ranked, full] of [
-      [cjaScene("favorite-function"), COLORS.lime, cja.functions.top, 904],
-      [cjaScene("top-tags"), COLORS.ink, cja.tags.top, 904 - 84 - 28],
+  it("draw each function's bar as a share of the first", () => {
+    // The first function is the big line, with a bar as wide as the card under it.
+    const bars = shapes(cjaScene("favorite-function")).filter((shape) => shape.fill === COLORS.lime && shape.height === 20);
+    const [first, second, third] = cja.functions.top as Array<{ components: number }>;
+    expect(bars).toHaveLength(3);
+    expect(bars[0]!.width).toBe(904);
+    expect(bars[1]!.width / bars[0]!.width).toBeCloseTo(second!.components / first!.components, 2);
+    expect(bars[2]!.width / bars[0]!.width).toBeCloseTo(third!.components / first!.components, 2);
+  });
+
+  it("draw each tag's bar as a share of the first", () => {
+    // Each tag has a rank on a disc before it.
+    const bars = shapes(cjaScene("top-tags")).filter((shape) => shape.fill === COLORS.ink && shape.height === 16);
+    const top = cja.tags.top as Array<{ components: number }>;
+    expect(bars).toHaveLength(5);
+    expect(bars[0]!.width).toBe(904 - 72 - 28);
+    for (const [index, tag] of top.entries()) {
+      expect(bars[index]!.width / bars[0]!.width).toBeCloseTo(tag.components / top[0]!.components, 2);
+    }
+  });
+
+  it("lay out four or five rows smaller than three, with the same sizes on both cards", () => {
+    for (const [key, rows] of [
+      ["top-builders", ["Builder 1", "Builder 2", "Builder 3", "Builder 4", "Builder 5"]],
+      ["top-tags", cja.tags.top.map((tag: { name: string }) => tag.name)],
     ] as const) {
-      const bars = shapes(scene).filter((shape) => shape.fill === fill && shape.height === 20);
-      const [first, second, third] = ranked as Array<{ components: number }>;
-      expect(bars).toHaveLength(3);
-      expect(bars[0]!.width).toBe(full);
-      expect(bars[1]!.width / bars[0]!.width).toBeCloseTo(second!.components / first!.components, 2);
-      expect(bars[2]!.width / bars[0]!.width).toBeCloseTo(third!.components / first!.components, 2);
+      const scene = cjaScene(key);
+      expect(namesIn(scene, rows).map((item) => item.font.size)).toEqual([44, 44, 44, 44, 44]);
+      expect(discs(scene).map((disc) => disc.width)).toEqual([72, 72, 72, 72, 72]);
+    }
+    const segments = ["Owner A", "Owner B", "Owner C"].map((owner, index) =>
+      built(`s${index}`, { created: "2026-02-03T09:00:00.000Z", owner }),
+    );
+    const three = cardWords(buildCards(modelOfSnapshots(snapshot("2026-04-30", { segments })), YEAR)).find(
+      (one) => one.key === "top-builders",
+    );
+    if (!three) throw new Error("There is no top builders card.");
+    const scene = cardScene(three, { year: YEAR, implementation: "Ours", shape: "square" }, measure);
+    expect(namesIn(scene, ["Builder 1", "Builder 2", "Builder 3"]).map((item) => item.font.size)).toEqual([48, 48, 48]);
+    expect(discs(scene).map((disc) => disc.width)).toEqual([84, 84, 84]);
+  });
+
+  it("keeps 40 pixels or more between the groups of top builders and top tags on both samples", () => {
+    for (const [folder, name] of [
+      ["cja", cja.implementation.name],
+      ["aa", aa.implementation.name],
+    ] as const) {
+      const cards = buildCards(modelOf(loadFixtures(...(folder === "cja" ? ["cja", "grader"] : [folder]))), YEAR);
+      for (const one of cardWords(cards).filter((card) => card.key === "top-builders" || card.key === "top-tags")) {
+        const groups = cardGroups(measure, one, { year: YEAR, implementation: name, shape: "square" });
+        expect(groups, one.key).not.toBeNull();
+        expect(leastGap(groups!), `${folder} ${one.key}`).toBeGreaterThanOrEqual(40);
+      }
     }
   });
 
@@ -606,6 +675,16 @@ describe("the year day by day on the busiest day card", () => {
     }
   });
 });
+
+/** Rows of top builders with these names and the longest counts. */
+function builderRows(names: readonly string[]) {
+  return names.map((builder, index) => ({ rank: String(index + 1), builder, count: "1,234,567 created", share: 1 / (index + 1) }));
+}
+
+/** Rows of top tags with these names and the longest counts. */
+function tagRows(names: readonly string[]) {
+  return names.map((name, index) => ({ rank: String(index + 1), name, count: "1,234,567 components", share: 1 / (index + 1) }));
+}
 
 describe("scenes with words that are hard to fit", () => {
   const long = "Supercalifragilistic".repeat(15);
@@ -1007,6 +1086,66 @@ describe("scenes with words that are hard to fit", () => {
       credit: "Made with sdr-wrapped · brian-a-au.github.io/sdr-wrapped",
     },
   ];
+
+  // The cards 0.6.0 made fuller, with the most they can hold. Each is checked on its own below.
+  const builders = "1,234,567 people created 1,234,567 segments and calculated metrics this year.";
+  const tags = "1,234,567 components carry 1,234,567 different tags.";
+  const fuller: CardWords[] = [
+    {
+      key: "top-builders",
+      name: "Top builders",
+      title: "Top builders",
+      lead: builders,
+      rows: builderRows([long, sentence, "A", "Builder 4", "Builder 5"]),
+      footnote: "Segments and calculated metrics by owner. Names hidden.",
+    },
+    {
+      key: "top-builders",
+      name: "Top builders",
+      title: "Top builders",
+      lead: builders,
+      rows: builderRows([long]),
+      footnote: "Segments and calculated metrics by owner. Names hidden.",
+    },
+    {
+      key: "top-tags",
+      name: "Top tags",
+      title: "Top tags",
+      lead: tags,
+      rows: tagRows([long, sentence, "A", "Tag 4", "Tag 5"]),
+      footnote: "Dimensions, metrics, segments and calculated metrics, by tag.",
+    },
+    {
+      key: "top-tags",
+      name: "Top tags",
+      title: "Top tags",
+      lead: tags,
+      rows: tagRows([long]),
+      footnote: "Dimensions, metrics, segments and calculated metrics, by tag.",
+    },
+  ];
+
+  describe("fuller cards", () => {
+    for (const one of fuller) {
+      it(`keep every text inside the image on ${one.key} with ${"rows" in one ? one.rows.length : 0} rows, in the square and the story`, () => {
+        for (const implementation of ["Ours", long, sentence]) {
+          checkScene(cardScene(one, { year: YEAR, implementation, shape: "square" }, measure));
+          for (const card of [one, { ...one, footnote: sentence }]) {
+            const square = cardScene(card, { year: YEAR, implementation, shape: "square" }, measure);
+            const story = cardScene(card, { year: YEAR, implementation, shape: "story" }, measure);
+            checkScene(story, "story");
+            expectMoved(square, story);
+          }
+        }
+      });
+
+      it(`keep 16 pixels or more between the groups of ${one.key} with ${"rows" in one ? one.rows.length : 0} rows and a footnote of four lines`, () => {
+        const groups = cardGroups(measure, { ...one, footnote: sentence }, { year: YEAR, implementation: long, shape: "story" });
+        expect(groups).not.toBeNull();
+        expect(leastGap(groups!)).toBeGreaterThanOrEqual(16);
+      });
+    }
+  });
 
   it("still keep every text inside the image and apart from the others", () => {
     for (const implementation of ["Ours", long, sentence]) {

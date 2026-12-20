@@ -550,6 +550,12 @@ function verify(spec: YearSpec, items: readonly Item[]): void {
   for (const [owner, count] of spec.dated.builders) {
     check(`created by ${owner}`, created.filter(({ dates }) => dates.owner === owner).length, count);
   }
+  // Only the spec's builders created in the year, so the top builders card counts exactly them.
+  const builders = new Set(spec.dated.builders.map(([owner]) => owner));
+  check("owners who created in the year", new Set(created.map(({ dates }) => dates.owner)).size, builders.size);
+  for (const { dates } of created) {
+    if (!builders.has(dates.owner)) throw new Error(`${dates.owner} created in the year but is not a builder.`);
+  }
   for (const { item, dates } of dated) {
     const lastChange = dates.edited ?? dates.modified;
     if (item.name !== spec.dated.oldest.name && lastChange < spec.dated.oldestOtherModified)
@@ -566,6 +572,7 @@ function verify(spec: YearSpec, items: readonly Item[]): void {
   for (const [tag, count] of spec.naming.tags) {
     check(`components tagged ${tag} in December`, december.filter((item) => item.tags.includes(tag)).length, count);
   }
+  check("different tags in December", new Set(december.flatMap((item) => item.tags)).size, spec.naming.tags.length);
 
   // The day and the weekday of each create and edit, in UTC.
   const times = [

@@ -319,6 +319,18 @@ test.describe("with the real clipboard", () => {
     );
   });
 
+  test("with names on, the copied alt text of top builders holds the first five names and never the sixth", async ({ page }) => {
+    await loadSample(page);
+    await page.locator("#names-switch").click();
+    await expect(page.locator("#names-switch")).toHaveAttribute("aria-pressed", "true");
+    const alt = page.getByRole("button", { name: "Copy alt text for Top builders" });
+    await alt.click();
+    await expect(alt).toHaveText("Copied");
+    const text = await page.evaluate(() => navigator.clipboard.readText());
+    for (const builder of cja.builders.slice(0, 5) as Array<{ name: string }>) expect(text).toContain(builder.name);
+    for (const builder of cja.builders.slice(5) as Array<{ name: string }>) expect(text).not.toContain(builder.name);
+  });
+
   test("the image that was copied can be read back as a PNG", async ({ page }) => {
     await loadSample(page);
     const copy = page.getByRole("button", { name: "Copy Approved as an image" });

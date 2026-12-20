@@ -128,6 +128,10 @@
         "created": 6
       }
     ],
+    "topBuilders": {
+      "owners": 8,
+      "created": 148
+    },
     "oldest": {
       "kind": "segment",
       "name": "Visits from the old mobile app",
@@ -199,6 +203,7 @@
     },
     "tags": {
       "tagged": 218,
+      "different": 10,
       "top": [
         {
           "name": "kpi",
@@ -211,6 +216,14 @@
         {
           "name": "web",
           "components": 37
+        },
+        {
+          "name": "app",
+          "components": 29
+        },
+        {
+          "name": "finance",
+          "components": 24
         }
       ]
     },
@@ -473,6 +486,10 @@
         "created": 3
       }
     ],
+    "topBuilders": {
+      "owners": 5,
+      "created": 36
+    },
     "oldest": {
       "kind": "segment",
       "name": "Visits from the retired kiosk",
@@ -509,6 +526,7 @@
     "functions": null,
     "tags": {
       "tagged": 149,
+      "different": 10,
       "top": [
         {
           "name": "core",
@@ -521,6 +539,14 @@
         {
           "name": "exec",
           "components": 22
+        },
+        {
+          "name": "web",
+          "components": 17
+        },
+        {
+          "name": "marketing",
+          "components": 14
         }
       ]
     },
