@@ -1,7 +1,8 @@
 /** The words of each card. The CJA year must read as the mockup does. */
 import { describe, expect, it } from "vitest";
 import { buildCards, type Cards } from "../../src/cards/index.ts";
-import { cardTexts, type CardText, summaryWords } from "../../src/cards/text.ts";
+import { cardTexts, type CardText, cardWords, summaryWords } from "../../src/cards/text.ts";
+import { altText } from "../../src/page/describe.ts";
 import { expectedCounts, loadFixtures, modelOf as fixtureModel } from "./helpers/fixtures.ts";
 import { at, built, derived, field, grade, modelOf, snapshot, withGrades } from "./helpers/model.ts";
 
@@ -31,6 +32,14 @@ const none: Cards = {
   glowUp: null,
   archetype: null,
 };
+
+/** The words of an approved card with one approved segment, and this many of them changed this year. */
+function oneApproved(changed: number) {
+  return cardWords({
+    ...none,
+    approved: { approved: 1, byFamily: [{ family: "segment", approved: 1 }], changedThisYear: changed, counted: ["segment"] },
+  })[0];
+}
 
 /** The lines of an approved card with this many approved segments and calculated metrics, and this many of them changed this year. */
 function approvedOf(segments: number, metrics: number, changed: number): string[] | undefined {
@@ -583,7 +592,7 @@ describe("the words for other numbers", () => {
       footnote: "Calculated metrics, by how many people or groups each is shared with.",
     });
     expect(cards.approved).toMatchObject({
-      lines: ["1 segment approved", "1 of them was created or edited this year."],
+      lines: ["1 segment approved", "It was created or edited this year."],
       footnote: "Segments, by approval, from cja_auto_sdr.",
     });
   });
@@ -620,6 +629,15 @@ describe("the words for other numbers", () => {
       "1 of them was created or edited this year.",
     ]);
     expect(approvedOf(1_234, 2, 0)).toEqual(["1,236 segments and calculated metrics approved", "1,234 segments", "2 calculated metrics"]);
+  });
+
+  it('say "It was created or edited this year." for one approved component changed this year, and count for more', () => {
+    expect(oneApproved(1)).toMatchObject({ thisYear: "It was created or edited this year." });
+    expect(altText(oneApproved(1)!)).toBe("1 segment approved. It was created or edited this year.");
+    // None changed: the line is left out.
+    expect(oneApproved(0)).toMatchObject({ thisYear: "" });
+    // Two approved, one of them changed: the count stays.
+    expect(approvedOf(1, 1, 1)?.at(-1)).toBe("1 of them was created or edited this year.");
   });
 
   it("never say on the approved card how many say yes or no", () => {

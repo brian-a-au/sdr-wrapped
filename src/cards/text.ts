@@ -169,7 +169,10 @@ export interface ApprovedWords extends Common<"approved"> {
   label: string;
   /** The approved ones of each family, e.g., "112" "segments". Empty when only one family has an approved one. */
   split: Row[];
-  /** How many of them were created or edited this year, e.g., "150 of them were created or edited this year.". Empty for none. */
+  /**
+   * How many of them were created or edited this year, e.g., "150 of them were created or edited
+   * this year.", or "It was created or edited this year." for the one approved. Empty for none.
+   */
   thisYear: string;
 }
 
@@ -653,6 +656,16 @@ function mostSharedWords(card: MostSharedCard, options: TextOptions): MostShared
 }
 
 /**
+ * How many of the approved ones were created or edited this year, e.g., "150 of them were created
+ * or edited this year.". "It was created or edited this year." when the one approved was. Empty for none.
+ */
+function changedLine(approved: number, changed: number): string {
+  if (changed === 0) return "";
+  if (approved === 1) return "It was created or edited this year.";
+  return `${number(changed)} of them ${changed === 1 ? "was" : "were"} created or edited this year.`;
+}
+
+/**
  * The approved ones, each family's count, and how many of them were changed this year. No word
  * here judges the rest, and none says how many say yes or no.
  */
@@ -668,7 +681,7 @@ function approvedWords(card: ApprovedCard): ApprovedWords {
       card.byFamily.length < 2
         ? []
         : card.byFamily.map(({ family, approved }) => ({ big: number(approved), label: families([family], approved) })),
-    thisYear: changed === 0 ? "" : `${number(changed)} of them ${changed === 1 ? "was" : "were"} created or edited this year.`,
+    thisYear: changedLine(card.approved, changed),
     footnote: `${capital(families(card.counted))}, by approval, from cja_auto_sdr.`,
   };
 }
