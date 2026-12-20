@@ -9,12 +9,14 @@ All notable changes to sdr-wrapped are listed here. The project follows [semanti
 ### Changed
 
 - Under every card, the row is the same two lines: the card's name, with "Hide name" or "Hide tags" at its right on the cards that have one, then "Copy", "Alt text", "Share" and "PNG" at equal widths. A name too long for its line is cut with three dots. Cards side by side have their rows in line. The player shows the same row, on one line in a window with little height, e.g., a phone held sideways.
-- A pressed "Hide name" or "Hide tags" is dark with light text, so you can see at a glance that the name or the tags are hidden.
+- A pressed "Hide name" or "Hide tags" is dark with light text. One not pressed turns light grey under the pointer, so only a pressed one is dark, and you can see at a glance that the name or the tags are hidden.
 - Buttons come in two sizes: a regular one for the main buttons of the page and the player, and a small one for the buttons of a card and the lesser ones, e.g., "AA", "CJA" and "Close".
 - The controls are in one panel, each with its label above it. The names switch has a label, "People". On a phone, "Year" and "Time zone" share a line, and so do "Play" and "Download all as PNG".
 - The small notes on the page, e.g., the line under "Your cards" and the line about the time zone, have one size and one color.
-- Before a load, the drop zone is centered, on a ground a little deeper than the page. After a load it is smaller: its paragraph is not shown, and "Choose files" is an outline button.
-- In the list of files, each badge has a colored dot, and a file that was not read has a soft coral row. The message that stops a load of files from more than one implementation has the same look.
+- Before a load, the drop zone is centered, on a ground a little deeper than the page. After a load it is smaller: its paragraph is not shown, and "Choose files" is an outline button. Under dragged files its ground is a little deeper still.
+- "What was read" is no longer in a box. It has a line above it, its title is in the heading font, and "Start over" is at its right.
+- In the list of files, each badge is white or grey with a colored dot, e.g., "Read" with a lime dot, in place of a lime badge. A file that was not read has a soft coral row. The message that stops a load of files from more than one implementation has the same look.
+- On the dark panel, the heading "Your files stay here" is light, with a short lime bar above it, in place of lime text.
 - No card image changed, and no word of the page changed besides the new "People".
 
 ## 0.4.0 (2026-12-19)
