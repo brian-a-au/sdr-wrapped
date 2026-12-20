@@ -576,7 +576,10 @@ function mostShared(measure: Measure, words: MostSharedWords, context: SceneCont
   return card(measure, words.key, theme, context, words.footnote, [top, detail, stat]);
 }
 
-function approved(measure: Measure, words: ApprovedWords, context: SceneContext): Scene {
+/** The colors of each family's approved count on the ink ground. */
+const APPROVED_STATS: StatColors = { rule: COLORS.ruleOnInk, big: COLORS.paper, label: COLORS.onInk };
+
+function approvedGroups(measure: Measure, words: ApprovedWords, context: SceneContext): Block[] {
   const theme = INK;
   const top = column(
     [
@@ -593,19 +596,11 @@ function approved(measure: Measure, words: ApprovedWords, context: SceneContext)
     ],
     24,
   );
-  // The approved ones as a part of those whose file says yes or no, and a bar as long as that part.
-  const part = fit(measure, words.share.big, {
-    spacing: TIGHT,
-    font: heading(0),
-    sizes: [72, 60, 48],
-    fill: theme.text,
-    maxWidth: WIDTH,
-    maxLines: 1,
-    lineHeight: 1,
-  });
-  const label = text(measure, words.share.label, { font: body(32), fill: theme.sub, maxWidth: WIDTH, maxLines: 2 });
-  const bar = column([part, label, rankBar(WIDTH, words.part, RANK_ON_INK)], 14);
-  return card(measure, words.key, theme, context, words.footnote, [top, bar]);
+  // Each family's count side by side, then how many of them were changed this year. Each is left out when it is empty.
+  const split = words.split.length === 0 ? [] : [statsRow(measure, words.split, APPROVED_STATS, [96, 72, 60, 48])];
+  const line =
+    words.thisYear === "" ? [] : [text(measure, words.thisYear, { font: body(32), fill: theme.text, maxWidth: WIDTH, maxLines: 2 })];
+  return cardBlocks(measure, theme, context, words.footnote, [top, ...split, ...line]);
 }
 
 function mostComplex(measure: Measure, words: MostComplexWords, context: SceneContext): Scene {
@@ -699,30 +694,44 @@ function namingStyle(measure: Measure, words: NamingStyleWords, context: SceneCo
     return boxed(label, { padX: 18, padY: 10, fill: ground, radii: 12 });
   });
 
-  const groups = [top, ...(examples.length === 0 ? [] : [flow(examples, WIDTH, 12, 12, 2)]), paperStats(measure, words.stats)];
+  const groups = [
+    top,
+    ...(examples.length === 0 ? [] : [flow(examples, WIDTH, 12, 12, 2)]),
+    statsRow(measure, words.stats, PAPER_STATS, [72, 60, 48]),
+  ];
   return card(measure, words.key, theme, context, words.footnote, groups);
 }
 
-/** Numbers side by side on paper, each under an ink rule, with what it counts under it. */
-function paperStats(measure: Measure, rows: readonly Row[]): Block {
+/** The colors of a row of numbers: the rule over each, the number, and what it counts. */
+interface StatColors {
+  rule: string;
+  big: string;
+  label: string;
+}
+
+/** Numbers on paper, in ink, with what each counts in a softer color. */
+const PAPER_STATS: StatColors = { rule: COLORS.ink, big: COLORS.ink, label: COLORS.softOnPaper };
+
+/** Numbers side by side, each under a rule, with what it counts under it. Each number takes the largest of `sizes` that fits. */
+function statsRow(measure: Measure, rows: readonly Row[], colors: StatColors, sizes: readonly number[]): Block {
   const gap = 20;
   const statWidth = (WIDTH - gap * Math.max(0, rows.length - 1)) / Math.max(1, rows.length);
   const stats = rows.map((stat) =>
     column(
       [
-        shape(statWidth, 4, { fill: COLORS.ink }),
+        shape(statWidth, 4, { fill: colors.rule }),
         column(
           [
             fit(measure, stat.big, {
               spacing: TIGHT,
               font: heading(0),
-              sizes: [72, 60, 48],
-              fill: PAPER.text,
+              sizes,
+              fill: colors.big,
               maxWidth: statWidth,
               maxLines: 1,
               lineHeight: 1,
             }),
-            text(measure, stat.label, { font: body(24), fill: COLORS.softOnPaper, maxWidth: statWidth, maxLines: 3 }),
+            text(measure, stat.label, { font: body(24), fill: colors.label, maxWidth: statWidth, maxLines: 3 }),
           ],
           4,
         ),
@@ -751,7 +760,7 @@ function archetype(measure: Measure, words: ArchetypeWords, context: SceneContex
     ],
     14,
   );
-  return card(measure, words.key, theme, context, words.footnote, [top, paperStats(measure, words.stats)]);
+  return card(measure, words.key, theme, context, words.footnote, [top, statsRow(measure, words.stats, PAPER_STATS, [72, 60, 48])]);
 }
 
 interface TileColors {
@@ -990,6 +999,8 @@ export function cardGroups(measure: Measure, words: CardWords | SummaryWords, co
       return favoriteFunctionGroups(measure, words, context);
     case "top-tags":
       return topTagsGroups(measure, words, context);
+    case "approved":
+      return approvedGroups(measure, words, context);
     default:
       return null;
   }
@@ -1019,7 +1030,7 @@ export function cardScene(words: CardWords | SummaryWords, context: SceneContext
     case "most-shared":
       return mostShared(measure, words, context);
     case "approved":
-      return approved(measure, words, context);
+      return scene(words.key, INK, PAD, context.shape, approvedGroups(measure, words, context));
     case "family-grew":
       return familyGrew(measure, words, context);
     case "glow-up":

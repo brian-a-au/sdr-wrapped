@@ -115,15 +115,18 @@ describe("the parts of the most shared and approved cards on the CJA year", () =
     });
   });
 
-  it("approved: the count is the big number, then the share with a bar", () => {
-    const { approved, saying } = cja.approved;
+  it("approved: the count is the big number, then each family's count, then how many were changed this year", () => {
+    const { approved, byFamily, changedThisYear } = cja.approved;
     expect(word(cjaCards, "approved")).toEqual({
       key: "approved",
       name: "Approved",
       big: String(approved),
       label: "segments and calculated metrics approved",
-      share: { big: `${approved} of ${saying}`, label: "approved" },
-      part: approved / saying,
+      split: [
+        { big: String(byFamily.segment), label: "segments" },
+        { big: String(byFamily.calculatedMetric), label: "calculated metrics" },
+      ],
+      thisYear: `${changedThisYear} of them were created or edited this year.`,
       footnote: "Segments and calculated metrics, by approval, from cja_auto_sdr.",
     });
   });

@@ -259,7 +259,12 @@
         "calculatedMetric"
       ],
       "approved": 187,
-      "saying": 618
+      "saying": 618,
+      "byFamily": {
+        "segment": 112,
+        "calculatedMetric": 75
+      },
+      "changedThisYear": 150
     },
     "busiestDay": {
       "families": [

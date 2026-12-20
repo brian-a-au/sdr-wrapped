@@ -315,7 +315,9 @@ test.describe("with the real clipboard", () => {
     await alt.click();
     await expect(alt).toHaveText("Copied");
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-      `${cja.approved.approved} segments and calculated metrics approved. ${cja.approved.approved} of ${cja.approved.saying} approved.`,
+      `${cja.approved.approved} segments and calculated metrics approved. ${cja.approved.byFamily.segment} segments. ` +
+        `${cja.approved.byFamily.calculatedMetric} calculated metrics. ` +
+        `${cja.approved.changedThisYear} of them were created or edited this year.`,
     );
   });
 

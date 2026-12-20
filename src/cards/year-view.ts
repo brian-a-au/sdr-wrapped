@@ -97,6 +97,14 @@ export function changeTimes(view: Pick<YearView, "created" | "edits">): string[]
   return [...view.created.flatMap((item) => (item.created === null ? [] : [item.created])), ...view.edits.map((edit) => edit.time)];
 }
 
+/**
+ * The key of every component that was created or edited in the year: each one that
+ * `changeTimes` gives a time for. A component is in it once, however many times it changed.
+ */
+export function changedKeys(view: Pick<YearView, "created" | "edits">): Set<string> {
+  return new Set([...view.created, ...view.edits.map((edit) => edit.item)].map((item) => keyOf(item.family, item.component.id)));
+}
+
 export function viewYear(model: Model, year: number, zone: string): YearView | null {
   const dateOf = cutIn(zone);
   const yearOf = (time: string) => dateOf(time).year;

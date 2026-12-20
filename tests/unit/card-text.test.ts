@@ -32,6 +32,24 @@ const none: Cards = {
   archetype: null,
 };
 
+/** The lines of an approved card with this many approved segments and calculated metrics, and this many of them changed this year. */
+function approvedOf(segments: number, metrics: number, changed: number): string[] | undefined {
+  return byKey(
+    cardTexts({
+      ...none,
+      approved: {
+        approved: segments + metrics,
+        byFamily: [
+          { family: "segment", approved: segments },
+          { family: "calculatedMetric", approved: metrics },
+        ],
+        changedThisYear: changed,
+        counted: ["segment", "calculatedMetric"],
+      },
+    }),
+  ).approved?.lines;
+}
+
 const withChange = (count: number) =>
   byKey(
     cardTexts({
@@ -320,7 +338,9 @@ describe("the words of the cards on the CJA year", () => {
       name: "Approved",
       lines: [
         `${cja.approved.approved} segments and calculated metrics approved`,
-        `${cja.approved.approved} of ${cja.approved.saying} approved`,
+        `${cja.approved.byFamily.segment} segments`,
+        `${cja.approved.byFamily.calculatedMetric} calculated metrics`,
+        `${cja.approved.changedThisYear} of them were created or edited this year.`,
       ],
       footnote: "Segments and calculated metrics, by approval, from cja_auto_sdr.",
     });
@@ -544,7 +564,7 @@ describe("the words for other numbers", () => {
       cardTexts({
         ...none,
         mostShared: { family: "calculatedMetric", name: "Orders", sharedTo: 1, shared: 1, counted: ["calculatedMetric"] },
-        approved: { approved: 1, saying: 1, counted: ["segment"] },
+        approved: { approved: 1, byFamily: [{ family: "segment", approved: 1 }], changedThisYear: 1, counted: ["segment"] },
       }),
     );
     expect(cards["most-shared"]).toMatchObject({
@@ -558,9 +578,52 @@ describe("the words for other numbers", () => {
       footnote: "Calculated metrics, by how many people or groups each is shared with.",
     });
     expect(cards.approved).toMatchObject({
-      lines: ["1 segment approved", "1 of 1 approved"],
+      lines: ["1 segment approved", "1 of them was created or edited this year."],
       footnote: "Segments, by approval, from cja_auto_sdr.",
     });
+  });
+
+  it("names in the headline only the families with an approved one, and in the footnote every family read", () => {
+    const cards = byKey(
+      cardTexts({
+        ...none,
+        approved: {
+          approved: 5,
+          byFamily: [{ family: "segment", approved: 5 }],
+          changedThisYear: 0,
+          counted: ["segment", "calculatedMetric"],
+        },
+      }),
+    );
+    expect(cards.approved).toMatchObject({
+      lines: ["5 segments approved"],
+      footnote: "Segments and calculated metrics, by approval, from cja_auto_sdr.",
+    });
+  });
+
+  it("split the approved ones by family, one in the singular, and say how many of them were changed this year", () => {
+    expect(approvedOf(1, 1, 2)).toEqual([
+      "2 segments and calculated metrics approved",
+      "1 segment",
+      "1 calculated metric",
+      "2 of them were created or edited this year.",
+    ]);
+    expect(approvedOf(1, 2, 1)).toEqual([
+      "3 segments and calculated metrics approved",
+      "1 segment",
+      "2 calculated metrics",
+      "1 of them was created or edited this year.",
+    ]);
+    expect(approvedOf(1_234, 2, 0)).toEqual(["1,236 segments and calculated metrics approved", "1,234 segments", "2 calculated metrics"]);
+  });
+
+  it("never say on the approved card how many say yes or no", () => {
+    // The sample: 618 say yes or no, and 187 of them are approved. No line holds " of 618".
+    const texts = byKey(cardTexts(buildCards(fixtureModel(loadFixtures("cja", "grader")), YEAR)));
+    const all = [...(texts.approved?.lines ?? []), texts.approved?.footnote ?? ""];
+    expect(all.length).toBeGreaterThan(1);
+    for (const line of all) expect(line).not.toContain(` of ${cja.approved.saying}`);
+    for (const line of all) expect(line).not.toContain(String(cja.approved.saying));
   });
 
   it("leave out a most shared component's name when the file has none, as the other cards do", () => {

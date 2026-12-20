@@ -105,12 +105,19 @@ test("the images carry the words of the cards", async ({ page }) => {
     expect(await drawn(page, "Your naming style")).toContain(text);
   for (const text of ["SEGMENT", cja.shared.top.name, `Shared with ${cja.shared.top.count} people or groups.`, String(cja.shared.shared)])
     expect(await drawn(page, "Most shared")).toContain(text);
+  // Whole text items, so a short number is not found inside another text. The label wraps, so it is read across its lines.
+  const approved = await page.getByRole("article", { name: "Approved", exact: true }).locator("svg text").allTextContents();
+  expect(approved.join(" ")).toContain("segments and calculated metrics approved");
   for (const text of [
     String(cja.approved.approved),
-    `${cja.approved.approved} of ${cja.approved.saying}`,
-    "segments and calculated metrics approved",
+    String(cja.approved.byFamily.segment),
+    "segments",
+    String(cja.approved.byFamily.calculatedMetric),
+    "calculated metrics",
+    `${cja.approved.changedThisYear} of them were created or edited this year.`,
   ])
-    expect(await drawn(page, "Approved")).toContain(text);
+    expect(approved).toContain(text);
+  expect(approved.join(" ")).not.toContain(`${cja.approved.approved} of ${cja.approved.saying}`);
   for (const text of [cja.busiestDay.name, `A ${cja.busiestDay.weekday}, with ${cja.busiestDay.count}`, `${cja.favoriteWeekday.weekday}s`])
     expect(await drawn(page, "Busiest day")).toContain(text);
   for (const text of [cja.archetype.label, "different functions in use", String(cja.archetype.highestComplexityScore)])

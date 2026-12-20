@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { archetype } from "../../src/cards/archetype.ts";
 import { ARCHETYPE_RULES } from "../../src/cards/archetype-rules.ts";
 import { buildCards } from "../../src/cards/index.ts";
+import { cardWords } from "../../src/cards/text.ts";
 import { viewYear } from "../../src/cards/year-view.ts";
 import { at, built, derived, field, modelOf, snapshot } from "./helpers/model.ts";
 
@@ -855,14 +856,37 @@ describe("most shared", () => {
 });
 
 describe("approved", () => {
-  it("counts the approved segments and calculated metrics, out of those that say yes or no", () => {
+  it("counts the approved segments and calculated metrics, of those that say yes or no", () => {
     const model = modelOf(
       snapshot("2026-04-30", {
         segments: [built("s1", { approved: true }), built("s2", { approved: false }), built("s3")],
         calculatedMetrics: [built("c1", { approved: true }), built("c2", { approved: false }), built("c3", { approved: false })],
       }),
     );
-    expect(buildCards(model, YEAR).approved).toEqual({ approved: 2, saying: 5, counted: ["segment", "calculatedMetric"] });
+    expect(buildCards(model, YEAR).approved).toEqual({
+      approved: 2,
+      byFamily: [
+        { family: "segment", approved: 1 },
+        { family: "calculatedMetric", approved: 1 },
+      ],
+      changedThisYear: 0,
+      counted: ["segment", "calculatedMetric"],
+    });
+  });
+
+  it("counts each family's approved ones, and leaves out a family with none", () => {
+    const model = modelOf(
+      snapshot("2026-04-30", {
+        segments: [built("s1", { approved: true }), built("s2", { approved: true }), built("s3", { approved: false })],
+        calculatedMetrics: [built("c1", { approved: false }), built("c2")],
+      }),
+    );
+    expect(buildCards(model, YEAR).approved).toEqual({
+      approved: 2,
+      byFamily: [{ family: "segment", approved: 2 }],
+      changedThisYear: 0,
+      counted: ["segment", "calculatedMetric"],
+    });
   });
 
   it("reads the newest snapshot of the year only, and names only the families that say yes or no", () => {
@@ -871,7 +895,69 @@ describe("approved", () => {
       segments: [built("s1", { approved: true }), built("s2", { approved: false })],
       calculatedMetrics: [built("c1"), built("c2")],
     });
-    expect(buildCards(modelOf(march, june), YEAR).approved).toEqual({ approved: 1, saying: 2, counted: ["segment"] });
+    expect(buildCards(modelOf(march, june), YEAR).approved).toEqual({
+      approved: 1,
+      byFamily: [{ family: "segment", approved: 1 }],
+      changedThisYear: 0,
+      counted: ["segment"],
+    });
+  });
+
+  it("counts an approved component created and then edited in the year once, and one changed only in another year not at all", () => {
+    const march = snapshot("2026-03-31", {
+      segments: [built("made", { created: at("2026-02-01"), modified: at("2026-02-01"), approved: true })],
+    });
+    const june = snapshot("2026-06-30", {
+      segments: [
+        // Created in February and edited in May: one of the year's, not two.
+        built("made", { created: at("2026-02-01"), modified: at("2026-05-01"), approved: true }),
+        // Last changed in 2024: none of the year's.
+        built("old", { created: at("2020-01-01"), modified: at("2024-05-01"), approved: true }),
+      ],
+      calculatedMetrics: [built("edited", { created: at("2020-01-01"), modified: at("2026-04-10"), approved: true })],
+    });
+    expect(buildCards(modelOf(march, june), YEAR).approved).toMatchObject({ approved: 3, changedThisYear: 2 });
+  });
+
+  it("counts the year's changes when the year is read from a later snapshot", () => {
+    const later = snapshot("2026-03-31", {
+      segments: [
+        built("made-2025", { created: at("2025-06-01"), modified: at("2025-06-01"), approved: true }),
+        built("edited-2025", { created: at("2020-01-01"), modified: at("2025-08-01"), approved: true }),
+        built("edited-2026", { created: at("2020-01-01"), modified: at("2026-02-01"), approved: true }),
+      ],
+    });
+    expect(buildCards(modelOf(later), YEAR - 1).approved).toMatchObject({ approved: 3, changedThisYear: 2 });
+    expect(buildCards(modelOf(later), YEAR).approved).toMatchObject({ approved: 3, changedThisYear: 1 });
+  });
+
+  it("counts the edits of the year when the files give no created dates", () => {
+    const model = modelOf(
+      snapshot("2026-06-30", {
+        segments: [
+          built("s1", { modified: at("2026-02-01"), approved: true }),
+          built("s2", { modified: at("2025-01-01"), approved: true }),
+        ],
+        calculatedMetrics: [built("c1", { modified: at("2026-03-01"), approved: true })],
+      }),
+    );
+    expect(buildCards(model, YEAR).approved).toMatchObject({ approved: 3, changedThisYear: 2 });
+    const words = cardWords(buildCards(model, YEAR)).find((one) => one.key === "approved");
+    expect(words).toMatchObject({ thisYear: "2 of them were created or edited this year." });
+  });
+
+  it("has no line of the year when no approved one was created or edited in it", () => {
+    const model = modelOf(
+      snapshot("2026-06-30", {
+        segments: [
+          built("old", { created: at("2020-01-01"), modified: at("2024-05-01"), approved: true }),
+          built("new", { created: at("2026-02-01"), modified: at("2026-02-01"), approved: false }),
+        ],
+      }),
+    );
+    expect(buildCards(model, YEAR).approved).toMatchObject({ approved: 1, changedThisYear: 0 });
+    const words = cardWords(buildCards(model, YEAR)).find((one) => one.key === "approved");
+    expect(words).toMatchObject({ thisYear: "" });
   });
 
   it("is missing when nothing is approved, when the files do not say, and when the year has no snapshot", () => {

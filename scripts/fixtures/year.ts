@@ -69,8 +69,11 @@ export interface DatedSpec {
     /** It gets this name, and a count above that of any other. */
     top: { family: Family; name: string; sharedTo: number };
   };
-  /** How many segments and calculated metrics in December are approved. Left out for AA files, which do not say. */
-  approved?: number;
+  /**
+   * How many segments and calculated metrics in December are approved, family by family, and how
+   * many of those were created or edited in the year. Left out for AA files, which do not say.
+   */
+  approved?: ReadonlyArray<{ family: Family; approved: number; changedThisYear: number }>;
 }
 
 /** When the creates and edits of segments and calculated metrics fall, by day, in UTC. */
@@ -384,7 +387,7 @@ export function buildYear(spec: YearSpec): Item[] {
   plantTags(planting, spec.naming, items);
   plantDays(planting, spec, items);
   plantShared(planting, spec.dated, items);
-  plantApproved(planting, spec.dated, items);
+  plantApproved(planting, spec.year, spec.dated, items);
   verify(spec, items);
   return items;
 }
@@ -488,12 +491,30 @@ function plantShared(random: Random, dated: DatedSpec, items: readonly Item[]): 
   top[1].sharedTo = shared.top.sharedTo;
 }
 
-function plantApproved(random: Random, dated: DatedSpec, items: readonly Item[]): void {
+/** True when a component was created in the year or edited in it. */
+function changedIn(year: number, dates: Dates): boolean {
+  return dates.created.startsWith(String(year)) || dates.edited !== null;
+}
+
+/**
+ * Approves the December segments and calculated metrics as the spec says, family by family:
+ * `changedThisYear` of those created or edited in the year, and the rest from those untouched.
+ * Every other one in December is not approved.
+ */
+function plantApproved(random: Random, year: number, dated: DatedSpec, items: readonly Item[]): void {
   const approved = dated.approved;
   if (approved === undefined) return;
-  random.shuffle(datedInDecember(items)).forEach(([, dates], index) => {
-    dates.approved = index < approved;
-  });
+  const december = random.shuffle(datedInDecember(items));
+  for (const [, dates] of december) dates.approved = false;
+  for (const { family, approved: count, changedThisYear } of approved) {
+    const ofFamily = december.filter(([item]) => item.family === family);
+    const changed = ofFamily.filter(([, dates]) => changedIn(year, dates));
+    const untouched = ofFamily.filter(([, dates]) => !changedIn(year, dates));
+    if (changedThisYear > count) throw new Error(`The spec has more ${family} components changed than approved.`);
+    if (changed.length < changedThisYear || untouched.length < count - changedThisYear)
+      throw new Error(`The spec approves more ${family} components than December has.`);
+    for (const [, dates] of [...changed.slice(0, changedThisYear), ...untouched.slice(0, count - changedThisYear)]) dates.approved = true;
+  }
 }
 
 /** Gives every component its name, description and tags, with the exact December counts of the spec. */
@@ -602,7 +623,17 @@ function verify(spec: YearSpec, items: readonly Item[]): void {
     check(`${shared.top.name} in December`, top ? 1 : 0, 1);
     checkLeads("the most shared", new Map(inDecember.map(([item, dates]) => [item.name, dates.sharedTo])), shared.top.name);
   }
-  if (spec.dated.approved !== undefined) {
-    check("approved in December", inDecember.filter(([, dates]) => dates.approved).length, spec.dated.approved);
+  const approved = spec.dated.approved;
+  if (approved !== undefined) {
+    for (const { family, approved: count, changedThisYear } of approved) {
+      const yes = inDecember.filter(([item, dates]) => item.family === family && dates.approved);
+      check(`${family} approved in December`, yes.length, count);
+      check(`${family} approved and changed in the year`, yes.filter(([, dates]) => changedIn(spec.year, dates)).length, changedThisYear);
+    }
+    check(
+      "approved in December",
+      inDecember.filter(([, dates]) => dates.approved).length,
+      sum(approved.map(({ approved: count }) => count)),
+    );
   }
 }

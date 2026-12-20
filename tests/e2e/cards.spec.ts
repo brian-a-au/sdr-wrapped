@@ -164,7 +164,9 @@ test("the sample data shows the fourteen cards, with the mockup's words, and the
 
   expect(await linesOf(page, "Approved")).toEqual([
     `${cja.approved.approved} segments and calculated metrics approved`,
-    `${cja.approved.approved} of ${cja.approved.saying} approved`,
+    `${cja.approved.byFamily.segment} segments`,
+    `${cja.approved.byFamily.calculatedMetric} calculated metrics`,
+    `${cja.approved.changedThisYear} of them were created or edited this year.`,
     "Segments and calculated metrics, by approval, from cja_auto_sdr.",
   ]);
 

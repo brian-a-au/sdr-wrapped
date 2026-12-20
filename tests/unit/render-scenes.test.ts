@@ -375,10 +375,15 @@ describe("the scenes of the CJA year", () => {
     for (const text of [
       String(cja.approved.approved),
       "segments and calculated metrics approved",
-      `${cja.approved.approved} of ${cja.approved.saying}`,
+      String(cja.approved.byFamily.segment),
+      "segments",
+      String(cja.approved.byFamily.calculatedMetric),
+      "calculated metrics",
+      `${cja.approved.changedThisYear} of them were created or edited this year.`,
     ]) {
       expect(approved).toContain(text);
     }
+    expect(approved).not.toContain(`${cja.approved.approved} of ${cja.approved.saying}`);
     for (const text of [
       "The family grew",
       String(cja.fields.january),
@@ -534,13 +539,27 @@ describe("the scenes of the CJA year", () => {
     }
   });
 
-  it("draw the approved share as a bar as long as its part of the card", () => {
+  it("draws the approved count of each family side by side, and no bar", () => {
     const scene = cjaScene("approved");
-    const track = shapes(scene).filter((shape) => shape.fill === COLORS.ruleOnInk && shape.height === 20);
-    const bar = shapes(scene).filter((shape) => shape.fill === COLORS.lime && shape.height === 20);
-    expect(track.map((shape) => shape.width)).toEqual([904]);
-    expect(bar).toHaveLength(1);
-    expect(bar[0]!.width / 904).toBeCloseTo(cja.approved.approved / cja.approved.saying, 3);
+    expect(shapes(scene).filter((shape) => shape.fill === COLORS.lime && shape.height === 20)).toEqual([]);
+    const [segments, metrics] = [cja.approved.byFamily.segment, cja.approved.byFamily.calculatedMetric].map((count) => {
+      const found = texts(scene).filter((item) => item.text === String(count));
+      expect(found, String(count)).toHaveLength(1);
+      return found[0]!;
+    });
+    expect(segments!.y).toBe(metrics!.y);
+    expect(segments!.x).toBeLessThan(metrics!.x);
+    expect(segments!.font.size).toBe(metrics!.font.size);
+  });
+
+  it("keeps 40 pixels or more between the groups of approved on the sample", () => {
+    const one = cardWords(buildCards(modelOf(loadFixtures("cja", "grader")), YEAR)).find((card) => card.key === "approved");
+    if (!one) throw new Error("There is no approved card.");
+    const groups = cardGroups(measure, one, { year: YEAR, implementation: cja.implementation.name, shape: "square" });
+    expect(groups).not.toBeNull();
+    // The header, the count, the two families, the line of the year and the footer.
+    expect(groups).toHaveLength(5);
+    expect(leastGap(groups!)).toBeGreaterThanOrEqual(40);
   });
 
   it("draw the most shared component in its box, as the vintage card does, and leave the box with its family when the name is hidden", () => {
@@ -765,6 +784,8 @@ function functionRows(names: readonly string[]) {
 
 /** What a test of a fuller card is called. */
 function called(one: CardWords): string {
+  if (one.key === "approved")
+    return `approved (${one.big}) with ${one.split.length} families and ${one.thisYear === "" ? "no" : "a"} line of the year`;
   const favorite = one.key === "favorite-function" ? ` (${one.favorite.slice(0, 12)})` : "";
   return `${one.key}${favorite} with ${"rows" in one ? one.rows.length : 0} rows`;
 }
@@ -1027,8 +1048,11 @@ describe("scenes with words that are hard to fit", () => {
       name: "Approved",
       big: "1,234,567",
       label: "segments and calculated metrics approved",
-      share: { big: "1,234,567 of 1,234,567", label: "approved" },
-      part: 1,
+      split: [
+        { big: "1,234,567", label: "segments" },
+        { big: "1,234,567", label: "calculated metrics" },
+      ],
+      thisYear: "1,234,567 of them were created or edited this year.",
       footnote: "Segments and calculated metrics, by approval, from cja_auto_sdr.",
     },
     {
@@ -1036,8 +1060,8 @@ describe("scenes with words that are hard to fit", () => {
       name: "Approved",
       big: "1",
       label: "segment approved",
-      share: { big: "1 of 1,234,567", label: "approved" },
-      part: 1 / 1_234_567,
+      split: [],
+      thisYear: "",
       footnote: "Segments, by approval, from cja_auto_sdr.",
     },
     {
@@ -1239,6 +1263,63 @@ describe("scenes with words that are hard to fit", () => {
       detail: "In 1 segment.",
       rows: [],
       footnote: "Segments, by the functions they use.",
+    },
+    {
+      key: "approved",
+      name: "Approved",
+      big: "1,234,567",
+      label: "segments and calculated metrics approved",
+      split: [
+        { big: "1,234,567", label: "segments" },
+        { big: "1,234,567", label: "calculated metrics" },
+      ],
+      thisYear: "1,234,567 of them were created or edited this year.",
+      footnote: "Segments and calculated metrics, by approval, from cja_auto_sdr.",
+    },
+    {
+      // A short headline at the largest size, two families and the line of the year.
+      key: "approved",
+      name: "Approved",
+      big: "1",
+      label: "segment or calculated metric approved",
+      split: [
+        { big: "1", label: "segment" },
+        { big: "1", label: "calculated metric" },
+      ],
+      thisYear: "1 of them was created or edited this year.",
+      footnote: "Segments and calculated metrics, by approval, from cja_auto_sdr.",
+    },
+    {
+      // The hardest case: the headline at its largest size, the counts of the families at theirs,
+      // and a line of two lines. The words do not add up, but each takes the most room it can.
+      key: "approved",
+      name: "Approved",
+      big: "1",
+      label: "segment or calculated metric approved",
+      split: [
+        { big: "1", label: "segment" },
+        { big: "1", label: "calculated metric" },
+      ],
+      thisYear: "1,234,567 of them were created or edited this year.",
+      footnote: "Segments and calculated metrics, by approval, from cja_auto_sdr.",
+    },
+    {
+      key: "approved",
+      name: "Approved",
+      big: "1,234,567",
+      label: "segments approved",
+      split: [],
+      thisYear: "1,234,567 of them were created or edited this year.",
+      footnote: "Segments, by approval, from cja_auto_sdr.",
+    },
+    {
+      key: "approved",
+      name: "Approved",
+      big: "1,234,567",
+      label: "segments approved",
+      split: [],
+      thisYear: "",
+      footnote: "Segments, by approval, from cja_auto_sdr.",
     },
   ];
 

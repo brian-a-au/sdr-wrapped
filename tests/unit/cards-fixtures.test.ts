@@ -151,7 +151,15 @@ describe("the cards on the CJA year", () => {
   });
 
   it("approved", () => {
-    expect(cards.approved).toEqual({ approved: cja.approved.approved, saying: cja.approved.saying, counted: cja.approved.families });
+    expect(cards.approved).toEqual({
+      approved: cja.approved.approved,
+      byFamily: [
+        { family: "segment", approved: cja.approved.byFamily.segment },
+        { family: "calculatedMetric", approved: cja.approved.byFamily.calculatedMetric },
+      ],
+      changedThisYear: cja.approved.changedThisYear,
+      counted: cja.approved.families,
+    });
   });
 
   it("busiest day, and the favorite weekday", () => {

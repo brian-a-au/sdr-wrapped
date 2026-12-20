@@ -166,10 +166,10 @@ export interface ApprovedWords extends Common<"approved"> {
   /** How many are approved, and what that counts. */
   big: string;
   label: string;
-  /** The approved ones out of those whose file says yes or no, e.g., "187 of 618". */
-  share: Row;
-  /** The same share, from 0 to 1, for the bar. */
-  part: number;
+  /** The approved ones of each family, e.g., "112" "segments". Empty when only one family has an approved one. */
+  split: Row[];
+  /** How many of them were created or edited this year, e.g., "150 of them were created or edited this year.". Empty for none. */
+  thisYear: string;
 }
 
 export interface FamilyGrewWords extends Common<"family-grew"> {
@@ -647,16 +647,23 @@ function mostSharedWords(card: MostSharedCard, options: TextOptions): MostShared
   };
 }
 
-/** The approved ones, and their share of those whose file says yes or no. No word here judges the rest. */
+/**
+ * The approved ones, each family's count, and how many of them were changed this year. No word
+ * here judges the rest, and none says how many say yes or no.
+ */
 function approvedWords(card: ApprovedCard): ApprovedWords {
+  const named = card.byFamily.map(({ family }) => family);
+  const changed = card.changedThisYear;
   return {
     key: "approved",
     name: "Approved",
     big: number(card.approved),
-    label: `${families(card.counted, card.approved)} approved`,
-    share: { big: `${number(card.approved)} of ${number(card.saying)}`, label: "approved" },
-    // The card is null with nothing approved, so `saying` is 1 or more.
-    part: card.approved / card.saying,
+    label: `${families(named, card.approved)} approved`,
+    split:
+      card.byFamily.length < 2
+        ? []
+        : card.byFamily.map(({ family, approved }) => ({ big: number(approved), label: families([family], approved) })),
+    thisYear: changed === 0 ? "" : `${number(changed)} of them ${changed === 1 ? "was" : "were"} created or edited this year.`,
     footnote: `${capital(families(card.counted))}, by approval, from cja_auto_sdr.`,
   };
 }
@@ -983,7 +990,7 @@ export function linesOf(words: CardWords | SummaryWords): string[] {
     case "most-shared":
       return [words.lead, words.kind, ...(words.component === null ? [] : [words.component]), words.detail, rowLine(words.stat)];
     case "approved":
-      return [`${words.big} ${words.label}`, rowLine(words.share)];
+      return [`${words.big} ${words.label}`, ...words.split.map(rowLine), ...(words.thisYear ? [words.thisYear] : [])];
     case "family-grew":
       return [words.title, words.lead, ...[words.before, words.after, words.added, words.removed].map(rowLine)];
     case "glow-up":

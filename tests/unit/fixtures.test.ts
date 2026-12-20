@@ -375,6 +375,21 @@ describe("the CJA year", () => {
     expect(expected.cja.approved.approved).toBeGreaterThan(0);
     expect(expected.cja.approved.approved).toBeLessThan(expected.cja.approved.saying);
     expect(expected.cja.approved.families).toEqual(["segment", "calculatedMetric"]);
+    // Family by family, and how many of the approved ones were created or edited in the year.
+    const year = String(expected.cja.year);
+    const { december } = edge(model);
+    for (const [family, components] of [
+      ["segment", december.segments],
+      ["calculatedMetric", december.calculatedMetrics],
+    ] as const) {
+      const yes = components.filter((component) => component.approved === true);
+      expect(yes, family).toHaveLength(expected.cja.approved.byFamily[family]);
+    }
+    const changed = all.filter(
+      (component) => component.approved === true && [component.created, component.modified].some((time) => time?.startsWith(year)),
+    );
+    expect(changed).toHaveLength(expected.cja.approved.changedThisYear);
+    expect(expected.cja.approved.byFamily.segment + expected.cja.approved.byFamily.calculatedMetric).toBe(expected.cja.approved.approved);
   });
 
   it("has the planted busiest day and favorite weekday", () => {

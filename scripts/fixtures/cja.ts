@@ -113,7 +113,10 @@ const SPEC: YearSpec = {
     oldestOtherModified: "2019-06-01T00:00:00Z",
     complexity: { top: TOP, highestOther: 89, untouchedScore: 97 },
     shared: { count: 143, top: SHARED_TOP },
-    approved: 187,
+    approved: [
+      { family: "segment", approved: 112, changedThisYear: 88 },
+      { family: "calculatedMetric", approved: 75, changedThisYear: 62 },
+    ],
   },
   naming: {
     described: 389,
@@ -303,6 +306,7 @@ export function cjaYear(): CjaYear {
   if (!first || !last) throw new Error("The year has no snapshots.");
   const builtInJanuary = first.segments + first.calculatedMetrics;
   const builtInDecember = last.segments + last.calculatedMetrics;
+  const approvals = dated.approved ?? [];
   const fieldsInJanuary = first.dimensions + first.metrics;
   const fieldsInDecember = last.dimensions + last.metrics;
   const namesInDecember = builtInDecember + fieldsInDecember;
@@ -379,8 +383,17 @@ export function cjaYear(): CjaYear {
       shared: dated.shared?.count,
       top: { kind: SHARED_TOP.family, name: SHARED_TOP.name, count: SHARED_TOP.sharedTo },
     },
-    /** Segments and calculated metrics in the December snapshot. Every one of them says yes or no. */
-    approved: { families: ["segment", "calculatedMetric"], approved: dated.approved, saying: builtInDecember },
+    /**
+     * Segments and calculated metrics in the December snapshot. Every one of them says yes or no.
+     * `changedThisYear` counts the approved ones created or edited in the year, each once.
+     */
+    approved: {
+      families: ["segment", "calculatedMetric"],
+      approved: sum(approvals.map(({ approved }) => approved)),
+      saying: builtInDecember,
+      byFamily: Object.fromEntries(approvals.map(({ family, approved }) => [family, approved])),
+      changedThisYear: sum(approvals.map(({ changedThisYear }) => changedThisYear)),
+    },
     ...plantedDays(DAYS, ["segment", "calculatedMetric"], MONTH_NAMES),
     ...dayTotals(items, CJA_YEAR),
     /**
