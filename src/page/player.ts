@@ -123,9 +123,10 @@ function stepByHand(to: Step): void {
 function step(to: Step): void {
   const at = move(index, cards.length, to);
   if (at === index) return;
-  const onCard = stage.contains(document.activeElement);
+  // "Replay" and "Download all as PNG" go with the last card, so they count as its buttons here.
+  const onCard = stage.contains(document.activeElement) || end.contains(document.activeElement);
   show(at, true);
-  // The focus was on a button of the card that left, e.g., an arrow pressed on "PNG", so it goes to "Next".
+  // The focus was on a button that left with the card, e.g., an arrow pressed on "PNG", so it goes to "Next".
   if (onCard) next.focus();
 }
 

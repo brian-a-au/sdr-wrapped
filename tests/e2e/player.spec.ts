@@ -947,3 +947,26 @@ test.describe("one gesture on the image is one move, and presses nothing else", 
     expect(await page.evaluate(() => String(getSelection()))).toBe("");
   });
 });
+
+for (const [button, how] of [
+  ["Replay", "the left arrow"],
+  ["Download all as PNG", "a tap on the left half of the image"],
+] as const) {
+  test(`at the last card, with the focus on "${button}", ${how} moves back and the focus goes to Next`, async ({ page }) => {
+    await loadSample(page);
+    const order = await playerOrder(page);
+    await openPlayer(page);
+    await goTo(page, "Summary");
+    const target = page.locator(button === "Replay" ? "#player-replay" : "#player-download");
+    await target.focus();
+    await expect(target).toBeFocused();
+    if (how === "the left arrow") await page.keyboard.press("ArrowLeft");
+    else {
+      const { x, y } = await onImage(page, 0.25);
+      await page.mouse.click(x, y);
+    }
+    await expect(page.locator("#player-count")).toHaveText(`${order.length - 1} of ${order.length}`);
+    await expect(page.locator("#player-end")).toBeHidden();
+    await expect(page.locator("#player-next")).toBeFocused();
+  });
+}
