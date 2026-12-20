@@ -124,6 +124,26 @@ describe("the year day by day in a zone", () => {
     );
     expect(buildCards(later, YEAR, TOKYO).busiestDay).toMatchObject({ knownDays: 365, end: null, asWritten: false });
   });
+
+  it("says 'or as written' only when the day the files end is the day of a snapshot as written", () => {
+    const utcFootnote = (model: Model) => cardWords(buildCards(model, YEAR, "UTC")).find((words) => words.key === "busiest-day")?.footnote;
+    // The snapshot is as written on June 30, and the last changes, on July 1, have a zone.
+    const july = [built("a", { created: "2026-07-01T02:50:00.000Z" }), built("b", { created: "2026-07-01T02:50:00.000Z" })];
+    const pastSnapshot = modelOf(takenAt("2026-06-30T20:00:00.000", { segments: july }));
+    expect(buildCards(pastSnapshot, YEAR, "UTC").busiestDay).toMatchObject({
+      day: "2026-07-01",
+      end: { key: "2026-07-01" },
+      asWritten: false,
+    });
+    expect(utcFootnote(pastSnapshot)).toMatch(/ Days in UTC\.$/);
+    // The busiest month takes July as known, as the grid does.
+    expect(viewYear(pastSnapshot, YEAR, "UTC")?.knownThrough).toBe(6);
+    // A snapshot as written on October 5, with no later change, still ends the files on its own day.
+    const march = [built("a", { created: at("2026-03-02") }), built("b", { created: at("2026-03-02") })];
+    const october = modelOf(takenAt("2026-10-05T20:00:00.000", { segments: march }));
+    expect(buildCards(october, YEAR, "UTC").busiestDay).toMatchObject({ end: { key: "2026-10-05" }, asWritten: true });
+    expect(utcFootnote(october)).toMatch(/ Days in UTC or as written\.$/);
+  });
 });
 
 describe("the lines a zone moves", () => {

@@ -276,6 +276,12 @@ describe("cardsNote", () => {
     expect(cardsNote(6, 2026, "square")).toBe("6 cards and a summary for 2026. Each is a 1080 by 1080 image.");
     expect(cardsNote(6, 2026, "story")).toBe("6 cards and a summary for 2026. Each is a 1080 by 1920 image.");
   });
+
+  it("says no summary when there is none", () => {
+    expect(cardsNote(2, 2026, "square", false)).toBe("2 cards for 2026. Each is a 1080 by 1080 image.");
+    expect(cardsNote(2, 2026, "square", true)).toBe("2 cards and a summary for 2026. Each is a 1080 by 1080 image.");
+    expect(cardsNote(1, 2026, "story", false)).toBe("1 card for 2026. It is a 1080 by 1920 image.");
+  });
 });
 
 /** A line as the alt text says it: the kind and a tile's label in their own letter case, and "/ 100" as "of 100". */

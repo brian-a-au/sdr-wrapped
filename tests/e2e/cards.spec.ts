@@ -1,7 +1,9 @@
 /** The words of the cards on the page, as a screen reader gets them. Every count comes from fixtures/expected.json. */
 import { readdirSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
 import { chooseFiles, expected, fixture, fixtureText } from "./helpers/files.ts";
+import { readZip } from "./helpers/png.ts";
 import { expect, test } from "./helpers/test.ts";
 
 const { cja, aa } = expected;
@@ -358,6 +360,31 @@ test("two grades with no snapshot show the glow-up and the summary", async ({ pa
   await expect(page.locator("#year-select option")).toHaveText([year]);
   await expect(page.locator("#card-name")).toHaveValue(cja.implementation.name);
   await expect(page.locator("#names-switch")).toBeHidden();
+});
+
+test("files with no card for the summary say so in the note, and Download all saves the cards alone", async ({ page }) => {
+  await page.goto("./");
+  // A made-up file whose only component is one derived field, with its functions and a score.
+  const december = JSON.parse(fixtureText("cja", "cja-sdr-2026-12.json")) as Record<string, unknown> & {
+    derived_fields: { fields: unknown[] };
+    segments: { segments: unknown[] };
+    calculated_metrics: { metrics: unknown[] };
+  };
+  const one = {
+    ...december,
+    metrics: [],
+    dimensions: [],
+    derived_fields: { ...december.derived_fields, fields: december.derived_fields.fields.slice(0, 1) },
+    segments: { ...december.segments, segments: [] },
+    calculated_metrics: { ...december.calculated_metrics, metrics: [] },
+  };
+  await chooseFiles(page, [{ name: "one.json", text: JSON.stringify(one) }]);
+  expect(await cardNames(page)).toEqual(["Favorite function", "Your archetype"]);
+  await expect(page.locator("#cards-note")).toHaveText(`2 cards for ${cja.year}. Each is a 1080 by 1080 image.`);
+
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download all as PNG" }).click()]);
+  const files = readZip(await readFile(await download.path()));
+  expect([...files.keys()]).toEqual([`sdr-wrapped-${cja.year}-1-favorite-function.png`, `sdr-wrapped-${cja.year}-2-archetype.png`]);
 });
 
 test("there are no cards for one grade alone, for a mixed set, or after Start over", async ({ page }) => {

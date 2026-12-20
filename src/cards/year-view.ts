@@ -55,7 +55,10 @@ export interface YearView {
    * then a change cannot be told from a creation: every change is in `edits`.
    */
   withCreated: DatedFamily[];
-  /** The last month of the year that the files know about, 0 for January. It is 11 once a snapshot was taken after the year. */
+  /**
+   * The last month of the year that the files know about, 0 for January: the month of the snapshot
+   * the cards read, or of a later change they count. It is 11 once a snapshot was taken after the year.
+   */
   knownThrough: number;
   /** True when a snapshot was taken after the year. Then the files know the whole year. */
   afterYear: boolean;
@@ -103,7 +106,7 @@ export function keyOf(family: DatedFamily, id: string): string {
  * The time of every create and edit in the year: the created date of each component created in
  * it, and each edit. The busiest month and the busiest day count these, so they never disagree.
  */
-export function changeTimes(view: YearView): string[] {
+export function changeTimes(view: Pick<YearView, "created" | "edits">): string[] {
   return [...view.created.flatMap((item) => (item.created === null ? [] : [item.created])), ...view.edits.map((edit) => edit.time)];
 }
 
@@ -149,7 +152,12 @@ export function viewYear(model: Model, year: number, zone: string): YearView | n
     }
   }
   const afterYear = model.snapshots.some((snapshot) => yearOf(snapshot.takenAt) > year);
-  const knownThrough = afterYear ? DECEMBER : dateOf(reference.takenAt).month - 1;
+  // The files know at least up to the last change they count, as the busiest day's grid does.
+  const lastMonth = changeTimes({ created, edits }).reduce(
+    (month, time) => Math.max(month, dateOf(time).month),
+    dateOf(reference.takenAt).month,
+  );
+  const knownThrough = afterYear ? DECEMBER : lastMonth - 1;
   return {
     year,
     zone,

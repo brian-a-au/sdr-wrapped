@@ -561,6 +561,7 @@ describe("the words of the summary", () => {
     const none: Cards = {
       year: YEAR,
       zone: "UTC",
+      snapshots: null,
       yearInNumbers: null,
       busiestMonth: null,
       busiestDay: null,
@@ -583,6 +584,7 @@ describe("the words of the summary", () => {
     const one: Cards = {
       year: YEAR,
       zone: "UTC",
+      snapshots: 1,
       yearInNumbers: { created: 1, edited: 0, change: null, snapshots: 1, counted: ["segment", "calculatedMetric"] },
       busiestMonth: null,
       busiestDay: null,

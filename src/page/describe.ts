@@ -130,10 +130,11 @@ export function yearsToTry(model: Model, zone = "UTC"): number[] {
   return Array.from({ length: Math.max(1, newest - oldest + 1) }, (_, index) => newest - index);
 }
 
-/** The line under "Your cards". */
-export function cardsNote(cards: number, year: number, shape: Shape = "square"): string {
+/** The line under "Your cards". `summary` is false when no card has a tile, so there is no summary card. */
+export function cardsNote(cards: number, year: number, shape: Shape = "square", summary = true): string {
   const height = shape === "story" ? STORY_HEIGHT : SIZE;
-  return `${cards} ${cards === 1 ? "card" : "cards"} and a summary for ${year}. Each is a ${SIZE} by ${height} image.`;
+  const each = cards === 1 && !summary ? "It is" : "Each is";
+  return `${cards} ${cards === 1 ? "card" : "cards"}${summary ? " and a summary" : ""} for ${year}. ${each} a ${SIZE} by ${height} image.`;
 }
 
 /**

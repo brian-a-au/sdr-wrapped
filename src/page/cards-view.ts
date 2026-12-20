@@ -306,7 +306,7 @@ function render(): void {
     names.hidden = !(cards.topBuilders?.ownersAreNames ?? false);
     names.setAttribute("aria-pressed", String(choices.showNames));
     element("year").textContent = String(year);
-    element("cards-note").textContent = count > 0 ? cardsNote(count, year, shape) : "";
+    element("cards-note").textContent = count > 0 ? cardsNote(count, year, shape, summary !== null) : "";
   } else {
     element("cards-note").textContent = "";
   }
