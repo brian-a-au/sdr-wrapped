@@ -891,6 +891,61 @@ for (const { where, width: pageWidth, height: pageHeight, works, share } of CASE
   });
 }
 
+/**
+ * The height of the image in the player in a short window, with four buttons, as measured before
+ * the card's buttons became a flex row. It is the same in the three browsers. The last card's is
+ * smaller, since "Replay" and "Download all as PNG" take a line of their own.
+ */
+const SHORT_WINDOWS = [
+  { pageWidth: 568, pageHeight: 320, floor: { card: 98, last: 44 } },
+  { pageWidth: 844, pageHeight: 390, floor: { card: 162, last: 162 } },
+] as const;
+
+for (const { pageWidth, pageHeight, floor } of SHORT_WINDOWS) {
+  for (const shape of ["square", "story"] as const) {
+    test(`in the player at ${pageWidth} by ${pageHeight}, ${shape}, four buttons stay on one line and the image keeps its room`, async ({
+      page,
+    }) => {
+      await stubAnswers(page, false, true);
+      await page.setViewportSize({ width: pageWidth, height: pageHeight });
+      await loadSample(page);
+      await page.getByLabel("Shape", { exact: true }).selectOption(shape);
+      await page.getByRole("button", { name: "Play", exact: true }).click();
+      const seen: string[] = [];
+      // A card with a hide button, one without, and the last card.
+      for (let step = 0; step < 16; step += 1) {
+        const key = ((await page.locator('#player-stage [id^="player-png-"]').getAttribute("id")) ?? "").slice("player-png-".length);
+        const last = (await page.locator("#player-next").getAttribute("aria-disabled")) === "true";
+        if (key === "vintage" || key === "busiest-month" || last) {
+          seen.push(key);
+          // The longest labels, forced: "Not copied" and "Not shared".
+          for (const action of ["copy", "share"]) await page.locator(`#player-${action}-${key}`).click();
+          await expect(page.locator(`#player-share-${key}`)).toHaveText("Not shared", { timeout: 10_000 });
+          await expect(page.locator(`#player-copy-${key}`)).toHaveText("Not copied", { timeout: 10_000 });
+          const row = await page.locator("#player-stage article").evaluate((card) => {
+            const buttons = [...card.querySelectorAll(".card-buttons button")];
+            return {
+              count: buttons.length,
+              tops: new Set(buttons.map((button) => Math.round(button.getBoundingClientRect().top))).size,
+              bar: card.querySelector(".card-bar")?.getBoundingClientRect().height ?? 0,
+              whole: buttons.every((button) => button.scrollWidth <= button.clientWidth),
+              image: card.querySelector(".card-image")?.getBoundingClientRect().height ?? 0,
+            };
+          });
+          expect(row.count, key).toBe(4);
+          expect(row.tops, `${key}: the buttons are on one line`).toBe(1);
+          expect(Math.abs(row.bar - 32), `${key}: the row is 32 high`).toBeLessThan(0.5);
+          expect(row.whole, `${key}: no label is cut`).toBe(true);
+          expect(row.image, `${key}: the image is as tall as before`).toBeGreaterThanOrEqual((last ? floor.last : floor.card) - 1);
+        }
+        if (last) break;
+        await page.keyboard.press("ArrowRight");
+      }
+      expect(seen).toEqual(expect.arrayContaining(["busiest-month", "vintage", "summary"]));
+    });
+  }
+}
+
 test("every button is one of two sizes, and the named ones are the size they should be", async ({ page }) => {
   await stubAnswers(page, true, true);
   await page.setViewportSize({ width: 1280, height: 900 });

@@ -757,8 +757,12 @@ h1 {
 
 /*
  * Four buttons in a row under 331 wide: two by two, so no label is cut and the row keeps its height.
- * The basis is a half under 331 and a quarter from 331. No container query: in Safari one moves
- * the page when the cards are drawn again.
+ * The middle term, times 9999, is very large when the row is even a little under 331 wide, so the
+ * basis is the most, a half, and it is zero or less from 331, so the basis is the least, a quarter.
+ * The "- 6px" is the gap of 6 between the buttons: with a gap of 8 four quarters only just fit, and
+ * with 10 they go 3 and 1, so change both together. Five buttons would need a new rule: they would
+ * go 4 and 1, or 2, 2 and 1, with the fifth stretched across its whole line. No container query:
+ * in Safari one moves the page when the cards are drawn again.
  */
 .card-buttons:has(> :nth-child(4)) > .button {
   flex-basis: clamp(25% - 6px, (331px - 100%) * 9999, 50% - 6px);
@@ -931,9 +935,13 @@ html.is-playing {
     flex: 1 1 0;
   }
 
-  /* The same width and place on every card, with a hide button or without, and room for four labels. */
+  /*
+   * The same width and place on every card, with a hide button or without, and room for four labels.
+   * The buttons never wrap here, whatever the width, so the row stays one line and the image keeps its room.
+   */
   .player-stage .card-buttons {
-    flex: 0 0 max(60%, 330px);
+    flex: 0 0 max(60%, 331px);
+    flex-wrap: nowrap;
   }
 }
 
