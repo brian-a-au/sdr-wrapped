@@ -29,7 +29,7 @@ import {
   type VintageWords,
   type YearInNumbersWords,
 } from "../cards/text.ts";
-import { arrow, type Block, boxed, column, ends, fit, flow, layers, row, shape, spread, text, textWidth, within } from "./layout.ts";
+import { arrow, type Block, boxed, column, ends, fit, flow, layers, row, shape, spread, text, textWidth, within, wrap } from "./layout.ts";
 import { COLORS, type Font, type Measure, type Scene, type Shape, SIZE, STORY_HEIGHT } from "./scene.ts";
 
 /** What every card shows besides its own words. */
@@ -459,6 +459,25 @@ const FAVORITE_SIZES = [150, 120, 96, 72] as const;
 /** The sizes of the line under the favorite function, largest first. */
 const DETAIL_SIZES = [34, 30, 26] as const;
 
+/** The favorite's line height, as a share of its size. */
+const FAVORITE_LINE = 0.95;
+
+/**
+ * How many lines the favorite function may take. One, whenever it fits whole on one line at the
+ * smallest size. A name too long for that takes two when the room holds two lines at the smallest
+ * size, so it is cut only when two lines do not hold it either.
+ */
+function favoriteLines(measure: Measure, favorite: string, room: number): 1 | 2 {
+  const size = FAVORITE_SIZES.at(-1) ?? 0;
+  const font = heading(size);
+  // The same test as `fit`: every word inside the width, and all of them on one line.
+  const words = favorite.split(/\s+/).filter((part) => part !== "");
+  const oneLine =
+    words.every((word) => textWidth(measure, word, font, TIGHT * size) <= WIDTH) &&
+    wrap(measure, favorite, font, WIDTH, TIGHT * size).length <= 1;
+  return oneLine || 2 * FAVORITE_LINE * size > room ? 1 : 2;
+}
+
 function favoriteFunctionGroups(measure: Measure, words: FavoriteFunctionWords, context: SceneContext): Block[] {
   const theme = INK;
   const head = header(measure, theme, context);
@@ -477,8 +496,8 @@ function favoriteFunctionGroups(measure: Measure, words: FavoriteFunctionWords, 
     sizes: FAVORITE_SIZES,
     fill: COLORS.lime,
     maxWidth: WIDTH,
-    maxLines: 1,
-    lineHeight: 0.95,
+    maxLines: favoriteLines(measure, words.favorite, room),
+    lineHeight: FAVORITE_LINE,
     maxHeight: room,
   });
   return [head, column([lead, favorite], LEAD_GAP), functions, foot];

@@ -462,7 +462,7 @@ describe("the scenes of the CJA year", () => {
     }
   });
 
-  it("draws the sample's favorite on one line at 120, so 40 pixels or more stay between the groups", () => {
+  it("draws the sample's favorite on one line at 120 under the test's measure of text, so 40 pixels or more stay between the groups", () => {
     const scene = cjaScene("favorite-function");
     const lime = texts(scene).filter((item) => item.fill === COLORS.lime);
     expect(lime.map((item) => [item.text, item.font.size])).toEqual([["Division", 120]]);
@@ -780,6 +780,37 @@ function builderRows(names: readonly string[]) {
 /** The next functions after the favorite, with these names and the longest counts. */
 function functionRows(names: readonly string[]) {
   return names.map((name, index) => ({ rank: String(index + 2), name, count: "1,234,567 components", share: 1 / (index + 2) }));
+}
+
+/** A text with no spaces, to compare a cut line with the name it was cut from. */
+function bare(text: string): string {
+  return text.replaceAll(/\s+/g, "");
+}
+
+/**
+ * The lines of the favorite function: every lime text on the card. They must be the lines of the
+ * one favorite, at one size, one under the other, so a second lime text that is not part of it
+ * fails. A favorite too long for its lines is cut with three dots.
+ */
+function expectFavorite(scene: Scene, favorite: string): TextItem[] {
+  const lime = texts(scene).filter((item) => item.fill === COLORS.lime);
+  const size = lime[0]?.font.size ?? 0;
+  expect(lime.length).toBeGreaterThanOrEqual(1);
+  expect(lime.length).toBeLessThanOrEqual(2);
+  for (const [index, line] of lime.entries()) {
+    expect(line.font.size).toBe(size);
+    expect(line.y - lime[0]!.y).toBeCloseTo(index * 0.95 * size, 1);
+  }
+  const joined = lime.map((line) => line.text).join(" ");
+  expect(joined === favorite || (joined.endsWith("…") && bare(favorite).startsWith(bare(joined.slice(0, -1))))).toBe(true);
+  return lime;
+}
+
+/** The lines of the detail under the favorite function: the body text from 26 to 34 at the regular weight. */
+function detailLines(scene: Scene): TextItem[] {
+  return texts(scene).filter(
+    (item) => item.font.family === "body" && item.font.weight === 400 && item.font.size >= 26 && item.font.size <= 34,
+  );
 }
 
 /** What a test of a fuller card is called. */
@@ -1265,6 +1296,16 @@ describe("scenes with words that are hard to fit", () => {
       footnote: "Segments, by the functions they use.",
     },
     {
+      // A real function's name too long for one line, with room for two lines.
+      key: "favorite-function",
+      name: "Favorite function",
+      lead: "Your favorite function is",
+      favorite: "Approximate count distinct",
+      detail: "In 96 calculated metrics. One of 14 functions in use.",
+      rows: functionRows(["Segment filter", "If"]),
+      footnote: "Calculated metrics and derived fields, by the functions they use.",
+    },
+    {
       key: "approved",
       name: "Approved",
       big: "1,234,567",
@@ -1325,19 +1366,12 @@ describe("scenes with words that are hard to fit", () => {
 
   describe("fuller cards", () => {
     for (const one of fuller.filter((card) => card.key === "favorite-function")) {
-      it(`draw the favorite as the one lime text, on one line, on ${called(one)}`, () => {
+      it(`draw the favorite as the only lime text, one favorite on one or two lines, on ${called(one)}`, () => {
         if (one.key !== "favorite-function") return;
         for (const implementation of ["Ours", long]) {
           for (const card of [one, { ...one, footnote: sentence }]) {
             for (const shape of ["square", "story"] as const) {
-              const lime = texts(cardScene(card, { year: YEAR, implementation, shape }, measure)).filter(
-                (item) => item.fill === COLORS.lime,
-              );
-              expect(lime).toHaveLength(1);
-              // A favorite too long for one line is cut with three dots.
-              expect(
-                lime[0]!.text === one.favorite || (lime[0]!.text.endsWith("…") && one.favorite.startsWith(lime[0]!.text.slice(0, -1))),
-              ).toBe(true);
+              expectFavorite(cardScene(card, { year: YEAR, implementation, shape }, measure), one.favorite);
             }
           }
         }
@@ -1363,6 +1397,98 @@ describe("scenes with words that are hard to fit", () => {
         expect(leastGap(groups!)).toBeGreaterThanOrEqual(16);
       });
     }
+  });
+
+  describe("a favorite function too long for one line", () => {
+    // Under the test's measure every letter is 0.6 of the size wide, wider than the real fonts. So
+    // with four rows the sample's detail takes two lines here, where the browser draws it on one,
+    // and the room left is 130: too little for two lines at 72, which take 136.8.
+    const sample = cardWords(buildCards(modelOf(loadFixtures("cja", "grader")), YEAR)).find((one) => one.key === "favorite-function");
+    if (sample?.key !== "favorite-function") throw new Error("There is no favorite function card.");
+    const approximate = "Approximate count distinct";
+    const regression = "Regression: correlation coefficient";
+    const most = "In 1,234,567 segments, 1,234,567 calculated metrics and 1,234,567 derived fields. One of 1,234,567 functions in use.";
+    const square = { year: YEAR, implementation: cja.implementation.name, shape: "square" } as const;
+    const story = { year: YEAR, implementation: long, shape: "story" } as const;
+    const drawn = (card: typeof sample, context: typeof square | typeof story) => ({
+      lines: expectFavorite(cardScene(card, context, measure), card.favorite),
+      gap: leastGap(cardGroups(measure, card, context)!),
+    });
+
+    it("stays on one line whenever a size fits it there, so a short name is drawn as before", () => {
+      for (const favorite of ["Division", "If", "Segment filter"]) {
+        const { lines } = drawn({ ...sample, favorite }, square);
+        expect(lines).toHaveLength(1);
+        expect(lines[0]!.text).toBe(favorite);
+      }
+    });
+
+    it("takes two lines, whole, when one line at 72 does not hold it and the room allows two", () => {
+      // Two next rows leave room for two lines at 96. At 120 the name takes three lines.
+      const two = drawn({ ...sample, favorite: approximate, rows: sample.rows.slice(0, 2) }, square);
+      expect(two.lines.map((line) => [line.text, line.font.size])).toEqual([
+        ["Approximate", 96],
+        ["count distinct", 96],
+      ]);
+      expect(two.gap).toBeGreaterThanOrEqual(40);
+      // Three next rows leave room for two lines at 72, not at 96.
+      const three = drawn({ ...sample, favorite: approximate, rows: sample.rows.slice(0, 3) }, square);
+      expect(three.lines.map((line) => line.font.size)).toEqual([72, 72]);
+      expect(three.lines.map((line) => line.text).join(" ")).toBe(approximate);
+      expect(three.gap).toBeGreaterThanOrEqual(40);
+    });
+
+    it("stays on one line at 72, cut, when the room does not allow two lines at 72, and the gaps stay", () => {
+      // The sample's four rows and detail, in the square, as the test's measure sets them.
+      const four = drawn({ ...sample, favorite: approximate }, square);
+      expect(four.lines).toHaveLength(1);
+      expect(four.lines[0]!.font.size).toBe(72);
+      expect(four.lines[0]!.text.endsWith("…")).toBe(true);
+      expect(four.gap).toBeGreaterThanOrEqual(40);
+      // The story with a footnote of four lines, with the sample's detail and with the longest one.
+      for (const detail of [sample.detail, most]) {
+        const hardest = drawn({ ...sample, favorite: approximate, detail, footnote: sentence }, story);
+        expect(hardest.lines).toHaveLength(1);
+        expect(hardest.lines[0]!.font.size).toBe(72);
+        expect(hardest.lines[0]!.text.endsWith("…")).toBe(true);
+        expect(hardest.gap).toBeGreaterThanOrEqual(16);
+      }
+    });
+
+    it("is cut on two lines at 72 when two lines at 72 do not hold it and the room allows them", () => {
+      // The test's measure needs three lines at 72 for this name. With no next rows there is room for two.
+      for (const favorite of [regression, long, sentence]) {
+        const card = { ...sample, favorite, rows: [] };
+        const scene = cardScene(card, square, measure);
+        const lines = expectFavorite(scene, favorite);
+        expect(lines.map((line) => line.font.size)).toEqual([72, 72]);
+        expect(lines[1]!.text.endsWith("…")).toBe(true);
+        checkScene(scene);
+        expect(leastGap(cardGroups(measure, card, square)!)).toBeGreaterThanOrEqual(40);
+      }
+      // With the sample's four rows the room allows one line only.
+      expect(drawn({ ...sample, favorite: regression }, square).lines).toHaveLength(1);
+    });
+
+    it("sets the detail at 34, 30 or 26, the largest whose two lines hold it, and cuts it at 26 only when none does", () => {
+      const sizes = (detail: string) => {
+        const lines = detailLines(cardScene({ ...sample, detail }, square, measure));
+        return { sizes: lines.map((line) => line.font.size), cut: lines.some((line) => line.text.endsWith("…")) };
+      };
+      expect(sizes(sample.detail)).toEqual({ sizes: [34, 34], cut: false });
+      expect(sizes("In 123 segments, 456 calculated metrics and 789 derived fields. One of 1,234 functions in use.")).toEqual({
+        sizes: [30, 30],
+        cut: false,
+      });
+      expect(sizes("In 12,345 segments, 12,345 calculated metrics and 12,345 derived fields. One of 12,345 functions in use.")).toEqual({
+        sizes: [26, 26],
+        cut: false,
+      });
+      // The longest detail there can be does not fit two lines at 26, so it is cut there, inside its width.
+      const cut = cardScene({ ...sample, detail: most }, square, measure);
+      expect(sizes(most)).toEqual({ sizes: [26, 26], cut: true });
+      checkScene(cut);
+    });
   });
 
   it("still keep every text inside the image and apart from the others", () => {
