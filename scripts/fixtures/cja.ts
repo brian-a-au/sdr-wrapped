@@ -61,6 +61,13 @@ const FIELD_FUNCTIONS: ReadonlyArray<readonly [string, number]> = [
   ["URL Parse", 4],
 ];
 
+/** How many calculated metrics and derived fields in the December snapshot use a function, with a family left out where it is none. */
+function byFamily(name: string): { calculatedMetric?: number; derivedField?: number } {
+  const metric = METRIC_FUNCTIONS.find(([one]) => one === name)?.[1] ?? 0;
+  const field = FIELD_FUNCTIONS.find(([one]) => one === name)?.[1] ?? 0;
+  return { ...(metric > 0 && { calculatedMetric: metric }), ...(field > 0 && { derivedField: field }) };
+}
+
 const SPEC: YearSpec = {
   seed: 2026_01,
   year: CJA_YEAR,
@@ -207,15 +214,24 @@ export function cjaYear(): CjaYear {
       metric_references: random.shuffle(steadyMetrics).slice(0, item === top ? TOP_METRIC_REFERENCES : random.int(1, 2)),
     });
   }
-  const functionLists = [
-    ...metrics.filter((item) => item.last === DECEMBER).map((item) => formulas.get(item)?.functions_used ?? []),
-    ...derivedFields.map((field) => field.functions_used),
-  ];
+  const metricLists = metrics.filter((item) => item.last === DECEMBER).map((item) => formulas.get(item)?.functions_used ?? []);
+  const fieldLists = derivedFields.map((field) => field.functions_used);
+  const functionLists = [...metricLists, ...fieldLists];
   const functions = [...METRIC_FUNCTIONS, ...FIELD_FUNCTIONS];
   for (const [name, count] of functions) {
     check(`components that use ${name} in December`, functionLists.filter((list) => list.includes(name)).length, count);
+    // Each family on its own too, since the favorite function card names the families its favorite is in.
+    const using = byFamily(name);
+    check(
+      `calculated metrics that use ${name} in December`,
+      metricLists.filter((list) => list.includes(name)).length,
+      using.calculatedMetric ?? 0,
+    );
+    check(`derived fields that use ${name} in December`, fieldLists.filter((list) => list.includes(name)).length, using.derivedField ?? 0);
   }
   check("functions in use in December", new Set(functionLists.flat()).size, functions.length);
+  const [favorite] = topOf(functions, 1);
+  if (!favorite) throw new Error("No function is in use in December.");
 
   const plain = (item: Item) => ({
     id: id(item),
@@ -351,7 +367,9 @@ export function cjaYear(): CjaYear {
     functions: {
       families: ["calculatedMetric", "derivedField"],
       inUse: functions.length,
-      top: topOf(functions),
+      top: topOf(functions, 5),
+      /** The first function, with how many components of each family use it. A family that does not use it is left out. */
+      favorite: { name: favorite.name, byFamily: byFamily(favorite.name) },
     },
     /** The tags in the December snapshot, over dimensions, metrics, segments and calculated metrics. */
     tags: { tagged: naming.tagged, different: naming.tags.length, top: topOf(naming.tags, 5) },

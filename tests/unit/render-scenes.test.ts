@@ -6,7 +6,17 @@ import { describe, expect, it } from "vitest";
 import { buildCards } from "../../src/cards/index.ts";
 import { cardWords, type CardWords, summaryWords, type SummaryWords } from "../../src/cards/text.ts";
 import { textWidth } from "../../src/render/layout.ts";
-import { COLORS, type Item, type Scene, type Shape, type ShapeItem, SIZE, STORY_HEIGHT, type TextItem } from "../../src/render/scene.ts";
+import {
+  COLORS,
+  FONT_METRICS,
+  type Item,
+  type Scene,
+  type Shape,
+  type ShapeItem,
+  SIZE,
+  STORY_HEIGHT,
+  type TextItem,
+} from "../../src/render/scene.ts";
 import { cardGroups, cardScene } from "../../src/render/scenes.ts";
 import type { Block } from "../../src/render/layout.ts";
 import { expectedCounts, loadFixtures, modelOf } from "./helpers/fixtures.ts";
@@ -45,6 +55,36 @@ function shapes(scene: Scene): ShapeItem[] {
 /** The text items of a scene that are one of the names given. */
 function namesIn(scene: Scene, rows: readonly string[]): TextItem[] {
   return texts(scene).filter((item) => rows.includes(item.text));
+}
+
+/** How far a line of text reaches below the baseline its item is drawn on, at the layout's line height of 1.2. */
+function below(item: TextItem): number {
+  const { ascent, descent } = FONT_METRICS[item.font.family];
+  const line = 1.2 * item.font.size;
+  return line - ((line - (ascent + descent) * item.font.size) / 2 + ascent * item.font.size);
+}
+
+/** The space between each row's line of name and count and the bar under it, from the places of the items. */
+function nameGaps(scene: Scene, rows: readonly string[]): number[] {
+  return namesIn(scene, rows).map((name) => {
+    const bottom = texts(scene)
+      .filter((item) => item.y === name.y)
+      .reduce((most, item) => Math.max(most, name.y + below(item)), 0);
+    const bar = shapes(scene)
+      .filter((shape) => shape.y > name.y && (shape.height === 16 || shape.height === 20))
+      .reduce((least, shape) => Math.min(least, shape.y), Number.POSITIVE_INFINITY);
+    return bar - bottom;
+  });
+}
+
+/** The top builders card of a year with one segment created by each of these owners. */
+function buildersOf(owners: readonly string[]): Scene {
+  const segments = owners.map((owner, index) => built(`s${index}`, { created: "2026-02-03T09:00:00.000Z", owner }));
+  const card = cardWords(buildCards(modelOfSnapshots(snapshot("2026-04-30", { segments })), YEAR)).find(
+    (one) => one.key === "top-builders",
+  );
+  if (!card) throw new Error("There is no top builders card.");
+  return cardScene(card, { year: YEAR, implementation: "Ours", shape: "square" }, measure);
 }
 
 /** The ink discs of a ranked list. */
@@ -300,15 +340,19 @@ describe("the scenes of the CJA year", () => {
     }
     for (const text of ["Your naming style is", "Chaotic", "page_name", "PageName", `${cja.naming.describedPercent}%`, "have a tag"])
       expect(naming).toContain(text);
-    const [first, second, third] = cja.functions.top;
+    const [, second, third, fourth, fifth] = cja.functions.top;
     for (const text of [
       "Your favorite function is",
       "Division",
-      `In ${first.components} calculated metrics and derived fields.`,
+      `In ${cja.functions.favorite.byFamily.calculatedMetric} calculated metrics. One of ${cja.functions.inUse} functions in use.`,
       "Segment filter",
       `${second.components} components`,
       "If",
       `${third.components} components`,
+      "Multiplication",
+      `${fourth.components} components`,
+      "Addition",
+      `${fifth.components} components`,
     ]) {
       expect(favorite).toContain(text);
     }
@@ -402,13 +446,26 @@ describe("the scenes of the CJA year", () => {
   });
 
   it("draw each function's bar as a share of the first", () => {
-    // The first function is the big line, with a bar as wide as the card under it.
-    const bars = shapes(cjaScene("favorite-function")).filter((shape) => shape.fill === COLORS.lime && shape.height === 20);
-    const [first, second, third] = cja.functions.top as Array<{ components: number }>;
-    expect(bars).toHaveLength(3);
-    expect(bars[0]!.width).toBe(904);
-    expect(bars[1]!.width / bars[0]!.width).toBeCloseTo(second!.components / first!.components, 2);
-    expect(bars[2]!.width / bars[0]!.width).toBeCloseTo(third!.components / first!.components, 2);
+    // The first function is the big line, with a bar as wide as the card under it. The next four are rows with thinner bars.
+    const lime = shapes(cjaScene("favorite-function")).filter((shape) => shape.fill === COLORS.lime);
+    const [favorite, ...rows] = lime;
+    expect([favorite?.width, favorite?.height]).toEqual([904, 20]);
+    const top = cja.functions.top as Array<{ components: number }>;
+    expect(rows.map((bar) => bar.height)).toEqual([16, 16, 16, 16]);
+    for (const [index, bar] of rows.entries()) {
+      expect(bar.width / 904).toBeCloseTo(top[index + 1]!.components / top[0]!.components, 2);
+    }
+  });
+
+  it("draws the sample's favorite on one line at 120, so 40 pixels or more stay between the groups", () => {
+    const scene = cjaScene("favorite-function");
+    const lime = texts(scene).filter((item) => item.fill === COLORS.lime);
+    expect(lime.map((item) => [item.text, item.font.size])).toEqual([["Division", 120]]);
+    const favorite = cardWords(buildCards(modelOf(loadFixtures("cja", "grader")), YEAR)).find((one) => one.key === "favorite-function");
+    if (!favorite) throw new Error("There is no favorite function card.");
+    const groups = cardGroups(measure, favorite, { year: YEAR, implementation: cja.implementation.name, shape: "square" });
+    expect(groups).not.toBeNull();
+    expect(leastGap(groups!)).toBeGreaterThanOrEqual(40);
   });
 
   it("draw each tag's bar as a share of the first", () => {
@@ -420,6 +477,26 @@ describe("the scenes of the CJA year", () => {
     for (const [index, tag] of top.entries()) {
       expect(bars[index]!.width / bars[0]!.width).toBeCloseTo(tag.components / top[0]!.components, 2);
     }
+  });
+
+  it("lay out exactly four rows at the smaller sizes, on top builders and on the favorite function's next rows", () => {
+    const four = buildersOf(["Owner A", "Owner B", "Owner C", "Owner D"]);
+    expect(namesIn(four, ["Builder 1", "Builder 2", "Builder 3", "Builder 4"]).map((item) => item.font.size)).toEqual([44, 44, 44, 44]);
+    expect(discs(four).map((disc) => disc.width)).toEqual([72, 72, 72, 72]);
+    // The favorite function hands its next four functions to the same list, with no discs.
+    const favorite = cjaScene("favorite-function");
+    expect(namesIn(favorite, ["Segment filter", "If", "Multiplication", "Addition"]).map((item) => item.font.size)).toEqual([
+      44, 44, 44, 44,
+    ]);
+  });
+
+  it("keep 8 pixels between a row's name and its bar with four or five rows, and 10 with one to three", () => {
+    const five = ["Builder 1", "Builder 2", "Builder 3", "Builder 4", "Builder 5"];
+    for (const gap of nameGaps(cjaScene("top-builders"), five)) expect(gap).toBeCloseTo(8, 1);
+    for (const gap of nameGaps(buildersOf(["Owner A", "Owner B", "Owner C", "Owner D"]), five)) expect(gap).toBeCloseTo(8, 1);
+    for (const gap of nameGaps(buildersOf(["Owner A", "Owner B", "Owner C"]), five)) expect(gap).toBeCloseTo(10, 1);
+    expect(nameGaps(buildersOf(["Owner A", "Owner B", "Owner C"]), five)).toHaveLength(3);
+    expect(nameGaps(cjaScene("top-builders"), five)).toHaveLength(5);
   });
 
   it("lay out four or five rows smaller than three, with the same sizes on both cards", () => {
@@ -679,6 +756,17 @@ describe("the year day by day on the busiest day card", () => {
 /** Rows of top builders with these names and the longest counts. */
 function builderRows(names: readonly string[]) {
   return names.map((builder, index) => ({ rank: String(index + 1), builder, count: "1,234,567 created", share: 1 / (index + 1) }));
+}
+
+/** The next functions after the favorite, with these names and the longest counts. */
+function functionRows(names: readonly string[]) {
+  return names.map((name, index) => ({ rank: String(index + 2), name, count: "1,234,567 components", share: 1 / (index + 2) }));
+}
+
+/** What a test of a fuller card is called. */
+function called(one: CardWords): string {
+  const favorite = one.key === "favorite-function" ? ` (${one.favorite.slice(0, 12)})` : "";
+  return `${one.key}${favorite} with ${"rows" in one ? one.rows.length : 0} rows`;
 }
 
 /** Rows of top tags with these names and the longest counts. */
@@ -1123,11 +1211,60 @@ describe("scenes with words that are hard to fit", () => {
       rows: tagRows([long]),
       footnote: "Dimensions, metrics, segments and calculated metrics, by tag.",
     },
+    {
+      key: "favorite-function",
+      name: "Favorite function",
+      lead: "Your favorite function is",
+      favorite: long,
+      detail: "In 1,234,567 calculated metrics. One of 1,234,567 functions in use.",
+      rows: functionRows([sentence, sentence, sentence, sentence]),
+      footnote: "Segments, calculated metrics and derived fields, by the functions they use.",
+    },
+    {
+      // The hardest case: a short favorite, four rows and a detail of two lines. With a footnote of
+      // four lines in the story, the favorite is made smaller so the gaps stay.
+      key: "favorite-function",
+      name: "Favorite function",
+      lead: "Your favorite function is",
+      favorite: "If",
+      detail: "In 1,234,567 segments, 1,234,567 calculated metrics and 1,234,567 derived fields. One of 1,234,567 functions in use.",
+      rows: functionRows(["Segment filter", "Multiplication", "Addition", "Subtraction"]),
+      footnote: "Segments, calculated metrics and derived fields, by the functions they use.",
+    },
+    {
+      key: "favorite-function",
+      name: "Favorite function",
+      lead: "Your favorite function is",
+      favorite: "If",
+      detail: "In 1 segment.",
+      rows: [],
+      footnote: "Segments, by the functions they use.",
+    },
   ];
 
   describe("fuller cards", () => {
+    for (const one of fuller.filter((card) => card.key === "favorite-function")) {
+      it(`draw the favorite as the one lime text, on one line, on ${called(one)}`, () => {
+        if (one.key !== "favorite-function") return;
+        for (const implementation of ["Ours", long]) {
+          for (const card of [one, { ...one, footnote: sentence }]) {
+            for (const shape of ["square", "story"] as const) {
+              const lime = texts(cardScene(card, { year: YEAR, implementation, shape }, measure)).filter(
+                (item) => item.fill === COLORS.lime,
+              );
+              expect(lime).toHaveLength(1);
+              // A favorite too long for one line is cut with three dots.
+              expect(
+                lime[0]!.text === one.favorite || (lime[0]!.text.endsWith("…") && one.favorite.startsWith(lime[0]!.text.slice(0, -1))),
+              ).toBe(true);
+            }
+          }
+        }
+      });
+    }
+
     for (const one of fuller) {
-      it(`keep every text inside the image on ${one.key} with ${"rows" in one ? one.rows.length : 0} rows, in the square and the story`, () => {
+      it(`keep every text inside the image on ${called(one)}, in the square and the story`, () => {
         for (const implementation of ["Ours", long, sentence]) {
           checkScene(cardScene(one, { year: YEAR, implementation, shape: "square" }, measure));
           for (const card of [one, { ...one, footnote: sentence }]) {
@@ -1139,7 +1276,7 @@ describe("scenes with words that are hard to fit", () => {
         }
       });
 
-      it(`keep 16 pixels or more between the groups of ${one.key} with ${"rows" in one ? one.rows.length : 0} rows and a footnote of four lines`, () => {
+      it(`keep 16 pixels or more between the groups of ${called(one)} and a footnote of four lines`, () => {
         const groups = cardGroups(measure, { ...one, footnote: sentence }, { year: YEAR, implementation: long, shape: "story" });
         expect(groups).not.toBeNull();
         expect(leastGap(groups!)).toBeGreaterThanOrEqual(16);

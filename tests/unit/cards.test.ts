@@ -600,9 +600,86 @@ describe("favorite function", () => {
         { name: "Division", components: 3 },
         { name: "Absolute Value", components: 2 },
         { name: "Trim", components: 2 },
+        { name: "Case When", components: 1 },
+        { name: "Ceiling", components: 1 },
       ],
+      favoriteIn: [{ family: "calculatedMetric", components: 3 }],
+      inUse: 5,
       counted: ["segment", "calculatedMetric", "derivedField"],
     });
+  });
+
+  it("names the favorite's families, each with its count, in two families and in three", () => {
+    // Two families: the segments list a function, but not the favorite, so they are counted and not named.
+    const two = modelOf(
+      snapshot("2026-04-30", {
+        segments: [built("s1", { functionsUsed: ["Trim"] })],
+        calculatedMetrics: [built("c1", { functionsUsed: ["Division"] }), built("c2", { functionsUsed: ["Division", "Trim"] })],
+        derivedFields: [derived("d1", { functionsUsed: ["Division"] })],
+      }),
+    );
+    expect(buildCards(two, YEAR).favoriteFunction).toMatchObject({
+      favoriteIn: [
+        { family: "calculatedMetric", components: 2 },
+        { family: "derivedField", components: 1 },
+      ],
+      inUse: 2,
+      counted: ["segment", "calculatedMetric", "derivedField"],
+    });
+    const three = modelOf(
+      snapshot("2026-04-30", {
+        segments: [built("s1", { functionsUsed: ["Division"] })],
+        calculatedMetrics: [built("c1", { functionsUsed: ["Division"] }), built("c2", { functionsUsed: ["Division", "Trim"] })],
+        derivedFields: [
+          derived("d1", { functionsUsed: ["Division"] }),
+          derived("d2", { functionsUsed: ["Division"] }),
+          derived("d3", { functionsUsed: ["Division", "Case When"] }),
+        ],
+      }),
+    );
+    expect(buildCards(three, YEAR).favoriteFunction).toMatchObject({
+      functions: [
+        { name: "Division", components: 6 },
+        { name: "Case When", components: 1 },
+        { name: "Trim", components: 1 },
+      ],
+      favoriteIn: [
+        { family: "segment", components: 1 },
+        { family: "calculatedMetric", components: 2 },
+        { family: "derivedField", components: 3 },
+      ],
+      inUse: 3,
+    });
+  });
+
+  it("counts every function in use, also past the fifth, and leaves the sixth out by name at a level count", () => {
+    const uses = { Division: 3, Trim: 2, "Absolute Value": 1, Ceiling: 1, Floor: 1, Lowercase: 1, Uppercase: 1 };
+    const calculatedMetrics = Object.entries(uses).flatMap(([name, count]) =>
+      Array.from({ length: count }, (_, index) => built(`${name} ${index}`, { functionsUsed: [name] })),
+    );
+    const card = buildCards(modelOf(snapshot("2026-04-30", { calculatedMetrics })), YEAR).favoriteFunction;
+    // Floor is fifth and Lowercase sixth, level at 1, so Lowercase is left out by its name. Both are counted.
+    expect(card?.functions).toEqual([
+      { name: "Division", components: 3 },
+      { name: "Trim", components: 2 },
+      { name: "Absolute Value", components: 1 },
+      { name: "Ceiling", components: 1 },
+      { name: "Floor", components: 1 },
+    ]);
+    expect(card?.inUse).toBe(7);
+  });
+
+  it("counts the same functions as the architect", () => {
+    const functionsUsed = ["A", "B", "C", "D", "E", "F", "G", "H"];
+    const model = modelOf(
+      snapshot("2026-06-30", {
+        segments: [built("s1", { functionsUsed: functionsUsed.slice(0, 3) })],
+        calculatedMetrics: [built("c1", { created: at("2020-01-01"), functionsUsed: functionsUsed.slice(2), complexityScore: 80 })],
+      }),
+    );
+    const cards = buildCards(model, YEAR);
+    expect(cards.archetype).toMatchObject({ label: "The architect", functionsInUse: 8 });
+    expect(cards.favoriteFunction?.inUse).toBe(8);
   });
 
   it("reads the newest snapshot of the year only", () => {
@@ -613,7 +690,7 @@ describe("favorite function", () => {
     expect(buildCards(modelOf(march, june), YEAR).favoriteFunction?.functions).toEqual([{ name: "Division", components: 1 }]);
   });
 
-  it("names only the families that list a function, and shows fewer than three when there are fewer", () => {
+  it("names only the families that list a function, and shows fewer than five when there are fewer", () => {
     const model = modelOf(
       snapshot("2026-04-30", {
         segments: [built("s1"), built("s2")],
@@ -622,6 +699,8 @@ describe("favorite function", () => {
     );
     expect(buildCards(model, YEAR).favoriteFunction).toEqual({
       functions: [{ name: "Lowercase", components: 1 }],
+      favoriteIn: [{ family: "derivedField", components: 1 }],
+      inUse: 1,
       counted: ["derivedField"],
     });
   });

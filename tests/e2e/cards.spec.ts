@@ -130,14 +130,17 @@ test("the sample data shows the fourteen cards, with the mockup's words, and the
     "Room to grow: Librarians describe and tag 80%.",
   ]);
 
-  const [favorite, second, third] = cja.functions.top;
-  expect(favorite.name).toBe("Division");
+  const [favorite, ...next] = cja.functions.top as Array<{ name: string; components: number }>;
+  expect(favorite?.name).toBe(cja.functions.favorite.name);
+  expect(favorite?.name).toBe("Division");
+  // The card writes a function's name in sentence case, and "Conditional (If)" as "If".
+  const shown = ["Segment filter", "If", "Multiplication", "Addition"];
+  expect(next).toHaveLength(shown.length);
   expect(await linesOf(page, "Favorite function")).toEqual([
     "Your favorite function is",
     "Division",
-    `In ${favorite.components} calculated metrics and derived fields.`,
-    `Segment filter, ${second.components} components`,
-    `If, ${third.components} components`,
+    `In ${cja.functions.favorite.byFamily.calculatedMetric} calculated metrics. One of ${cja.functions.inUse} functions in use.`,
+    ...next.map((one, index) => `${shown[index]}, ${one.components} components`),
     "Calculated metrics and derived fields, by the functions they use.",
   ]);
 

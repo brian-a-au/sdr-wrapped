@@ -72,9 +72,21 @@ const tagsLead = (tagged: number, different: number) =>
     }),
   )["top-tags"]?.lines[1];
 
-/** The line under the favorite function, which names the families it counted. */
-const functionsDetail = (counted: Array<"segment" | "calculatedMetric" | "derivedField">, components: number) =>
-  byKey(cardTexts({ ...none, favoriteFunction: { functions: [{ name: "Trim", components }], counted } }))["favorite-function"]?.lines[2];
+type Family = "segment" | "calculatedMetric" | "derivedField";
+
+/** The line under the favorite function, which names the families it is in and counts the functions in use. */
+const functionsDetail = (favoriteIn: Array<{ family: Family; components: number }>, inUse: number) =>
+  byKey(
+    cardTexts({
+      ...none,
+      favoriteFunction: {
+        functions: [{ name: "Trim", components: favoriteIn.reduce((total, one) => total + one.components, 0) }],
+        favoriteIn,
+        inUse,
+        counted: favoriteIn.map((one) => one.family),
+      },
+    }),
+  )["favorite-function"]?.lines[2];
 
 /** The busiest day card of March 1, a Sunday with 2, and Monday as the favorite weekday. */
 const busiestDayText = (createdKnown: boolean, count: number) =>
@@ -222,20 +234,29 @@ describe("the words of the cards on the CJA year", () => {
   });
 
   it("favorite function", () => {
-    const [first, second, third] = cja.functions.top;
+    const [first, second, third, fourth, fifth] = cja.functions.top;
     expect(cards["favorite-function"]).toEqual({
       key: "favorite-function",
       name: "Favorite function",
       lines: [
         "Your favorite function is",
         "Division",
-        `In ${first.components} calculated metrics and derived fields.`,
+        `In ${cja.functions.favorite.byFamily.calculatedMetric} calculated metrics. One of ${cja.functions.inUse} functions in use.`,
         `Segment filter, ${second.components} components`,
         `If, ${third.components} components`,
+        `Multiplication, ${fourth.components} components`,
+        `Addition, ${fifth.components} components`,
       ],
       footnote: "Calculated metrics and derived fields, by the functions they use.",
     });
-    expect([first.name, second.name, third.name]).toEqual(["Division", "Segment Filter", "Conditional (If)"]);
+    expect(cja.functions.top.map((one: { name: string }) => one.name)).toEqual([
+      "Division",
+      "Segment Filter",
+      "Conditional (If)",
+      "Multiplication",
+      "Addition",
+    ]);
+    expect(first.name).toBe(cja.functions.favorite.name);
   });
 
   it("top tags, with the tags shown", () => {
@@ -493,7 +514,12 @@ describe("the words for other numbers", () => {
     const cards = byKey(
       cardTexts({
         ...none,
-        favoriteFunction: { functions: [{ name: "Case When", components: 1 }], counted: ["derivedField"] },
+        favoriteFunction: {
+          functions: [{ name: "Case When", components: 1 }],
+          favoriteIn: [{ family: "derivedField", components: 1 }],
+          inUse: 1,
+          counted: ["derivedField"],
+        },
         topTags: { tags: [{ name: "web", components: 1 }], tagged: 1, different: 1, counted: ["dimension"] },
       }),
     );
@@ -544,12 +570,31 @@ describe("the words for other numbers", () => {
     expect(lines).toEqual(["Your most shared build", "SEGMENT", "Shared with 1,234 people or groups.", "2 segments shared with others"]);
   });
 
-  it("name one or more of the families the favorite function counted", () => {
-    expect(functionsDetail(["segment", "calculatedMetric", "derivedField"], 5)).toBe(
-      "In 5 segments, calculated metrics and derived fields.",
+  it("name each family the favorite function is in, with its count, then how many functions are in use", () => {
+    expect(
+      functionsDetail(
+        [
+          { family: "calculatedMetric", components: 2 },
+          { family: "derivedField", components: 1 },
+        ],
+        3,
+      ),
+    ).toBe("In 2 calculated metrics and 1 derived field. One of 3 functions in use.");
+    expect(
+      functionsDetail(
+        [
+          { family: "segment", components: 1 },
+          { family: "calculatedMetric", components: 2 },
+          { family: "derivedField", components: 3 },
+        ],
+        4,
+      ),
+    ).toBe("In 1 segment, 2 calculated metrics and 3 derived fields. One of 4 functions in use.");
+    expect(functionsDetail([{ family: "calculatedMetric", components: 1_234 }], 1_234_567)).toBe(
+      "In 1,234 calculated metrics. One of 1,234,567 functions in use.",
     );
-    expect(functionsDetail(["segment", "derivedField"], 1)).toBe("In 1 segment or derived field.");
-    expect(functionsDetail(["calculatedMetric"], 1_234)).toBe("In 1,234 calculated metrics.");
+    // With one function in use, there is no second sentence.
+    expect(functionsDetail([{ family: "derivedField", components: 1 }], 1)).toBe("In 1 derived field.");
   });
 
   it("say fewer, or the same number, when the change is not up", () => {

@@ -333,6 +333,18 @@ describe("the CJA year", () => {
     const all = ranked(lists);
     expectClearLead(all, expected.cja.functions.top);
     expect(all).toHaveLength(expected.cja.functions.inUse);
+    // The favorite's count in each family, counted from the files. A family with none is left out.
+    const { favorite } = expected.cja.functions;
+    expect(favorite.name).toBe(expected.cja.functions.top[0].name);
+    const byFamily = Object.fromEntries(
+      families
+        .map(
+          ([family, components]) =>
+            [family, components.filter((component) => component.functionsUsed.includes(favorite.name)).length] as const,
+        )
+        .filter(([, count]) => count > 0),
+    );
+    expect(byFamily).toEqual(favorite.byFamily);
     // The most complex card shows the functions of its component. They stay as planted.
     expect(december.calculatedMetrics.find((metric) => metric.name === expected.cja.mostComplex.name)?.functionsUsed).toEqual(
       expected.cja.mostComplex.functions,

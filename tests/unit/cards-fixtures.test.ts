@@ -119,9 +119,16 @@ describe("the cards on the CJA year", () => {
   });
 
   it("favorite function, over the families that list a function", () => {
-    expect(cards.favoriteFunction).toEqual({ functions: cja.functions.top, counted: cja.functions.families });
+    expect(cards.favoriteFunction).toEqual({
+      functions: cja.functions.top,
+      // The favorite is in calculated metrics only.
+      favoriteIn: [{ family: "calculatedMetric", components: cja.functions.favorite.byFamily.calculatedMetric }],
+      inUse: cja.functions.inUse,
+      counted: cja.functions.families,
+    });
     // Segments list no function in these files, so they are not counted.
     expect(cards.favoriteFunction?.counted).not.toContain("segment");
+    expect(cja.functions.favorite.byFamily).toEqual({ calculatedMetric: cja.functions.top[0].components });
   });
 
   it("top tags", () => {

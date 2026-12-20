@@ -139,9 +139,9 @@ export interface FavoriteFunctionWords extends Common<"favorite-function"> {
   lead: string;
   /** The name of the function used by the most components. */
   favorite: string;
-  /** What its count counts. */
+  /** The families it is in, each with its count, then how many functions are in use. */
   detail: string;
-  /** The next two functions. */
+  /** The next four functions. */
   rows: RankedRow[];
 }
 
@@ -581,6 +581,16 @@ function components(count: number): string {
   return `${number(count)} ${count === 1 ? "component" : "components"}`;
 }
 
+/**
+ * "In 96 calculated metrics. One of 14 functions in use.": each family the favorite is in, with
+ * its count, then how many functions are in use when there are two or more.
+ */
+function functionDetail(card: FavoriteFunctionCard): string {
+  const parts = card.favoriteIn.map(({ family, components: count }) => `${number(count)} ${FAMILY_NAMES[family]}${count === 1 ? "" : "s"}`);
+  const inUse = card.inUse > 1 ? ` One of ${number(card.inUse)} functions in use.` : "";
+  return `In ${joined(parts, false)}.${inUse}`;
+}
+
 function favoriteFunctionWords(card: FavoriteFunctionCard): FavoriteFunctionWords {
   const [first, ...next] = card.functions;
   const most = first?.components ?? 0;
@@ -589,7 +599,7 @@ function favoriteFunctionWords(card: FavoriteFunctionCard): FavoriteFunctionWord
     name: "Favorite function",
     lead: "Your favorite function is",
     favorite: functionName(first?.name ?? ""),
-    detail: `In ${number(most)} ${familyNames(card.counted, most)}.`,
+    detail: functionDetail(card),
     rows: next.map((one, index) => ({
       rank: String(index + 2),
       name: functionName(one.name),

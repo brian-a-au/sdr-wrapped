@@ -171,17 +171,19 @@ describe("the parts of the busiest day and archetype cards", () => {
 });
 
 describe("the parts of the ranked cards on the CJA year", () => {
-  it("favorite function: the first function is the big line, and the next two are rows with a share of its count", () => {
-    const [first, second, third] = cja.functions.top;
+  it("favorite function: the first function is the big line, and the next four are rows with a share of its count", () => {
+    const [first, second, third, fourth, fifth] = cja.functions.top;
     expect(word(cjaCards, "favorite-function")).toEqual({
       key: "favorite-function",
       name: "Favorite function",
       lead: "Your favorite function is",
       favorite: "Division",
-      detail: `In ${first.components} calculated metrics and derived fields.`,
+      detail: `In ${cja.functions.favorite.byFamily.calculatedMetric} calculated metrics. One of ${cja.functions.inUse} functions in use.`,
       rows: [
         { rank: "2", name: "Segment filter", count: `${second.components} components`, share: second.components / first.components },
         { rank: "3", name: "If", count: `${third.components} components`, share: third.components / first.components },
+        { rank: "4", name: "Multiplication", count: `${fourth.components} components`, share: fourth.components / first.components },
+        { rank: "5", name: "Addition", count: `${fifth.components} components`, share: fifth.components / first.components },
       ],
       footnote: "Calculated metrics and derived fields, by the functions they use.",
     });

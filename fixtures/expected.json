@@ -198,8 +198,22 @@
         {
           "name": "Conditional (If)",
           "components": 48
+        },
+        {
+          "name": "Multiplication",
+          "components": 33
+        },
+        {
+          "name": "Addition",
+          "components": 27
         }
-      ]
+      ],
+      "favorite": {
+        "name": "Division",
+        "byFamily": {
+          "calculatedMetric": 96
+        }
+      }
     },
     "tags": {
       "tagged": 218,

@@ -114,6 +114,18 @@ function card(measure: Measure, key: string, theme: Theme, context: SceneContext
 
 /** The least space between the groups of a card, top to bottom. */
 const GROUP_GAP = 24;
+/** The least space between the groups of a card that 0.6.0 made fuller, on the samples. */
+const LEAST_GAP = 40;
+
+/**
+ * The room left for the one block of a card that is made smaller to fit: the height between the
+ * pads, less `used`, the height of everything else on the card with its inner gaps, and less the
+ * least gap between each two of its groups.
+ */
+function roomLeft(used: number, groups: number): number {
+  return SIZE - 2 * PAD - used - (groups - 1) * LEAST_GAP;
+}
+
 /** The sizes of a label beside a big number, largest first. */
 const ROW_LABEL_SIZES = [34, 30, 26, 22] as const;
 
@@ -339,6 +351,8 @@ function busiestDay(measure: Measure, words: BusiestDayWords, context: SceneCont
 }
 
 const DISC_GAP = 28;
+/** The space between a lead and the big line under it. */
+const LEAD_GAP = 16;
 const TRACK = 20;
 const RANK_GAP = 28;
 
@@ -440,30 +454,34 @@ function topBuildersGroups(measure: Measure, words: TopBuildersWords, context: S
   ]);
 }
 
-function favoriteFunction(measure: Measure, words: FavoriteFunctionWords, context: SceneContext): Scene {
+/** The sizes of the favorite function, largest first. It is drawn at the largest that leaves the least gap. */
+const FAVORITE_SIZES = [150, 120, 96, 72] as const;
+/** The sizes of the line under the favorite function, largest first. */
+const DETAIL_SIZES = [34, 30, 26] as const;
+
+function favoriteFunctionGroups(measure: Measure, words: FavoriteFunctionWords, context: SceneContext): Block[] {
   const theme = INK;
-  const top = column(
-    [
-      text(measure, words.lead, { font: body(36), fill: theme.text, maxWidth: WIDTH }),
-      fit(measure, words.favorite, {
-        spacing: TIGHT,
-        font: heading(0),
-        sizes: [150, 120, 96, 72],
-        fill: COLORS.lime,
-        maxWidth: WIDTH,
-        maxLines: 2,
-        lineHeight: 0.95,
-      }),
-    ],
-    16,
-  );
-  // The first function's bar is full, and the bars of the next two are shares of it.
-  const first = column(
-    [text(measure, words.detail, { font: body(34), fill: theme.text, maxWidth: WIDTH, maxLines: 2 }), rankBar(WIDTH, 1, RANK_ON_INK)],
-    14,
-  );
+  const head = header(measure, theme, context);
+  const foot = footer(measure, theme, words.footnote, CREDIT, WIDTH);
+  const lead = text(measure, words.lead, { font: body(36), fill: theme.text, maxWidth: WIDTH });
+  const detail = fit(measure, words.detail, { font: body(0), sizes: DETAIL_SIZES, fill: theme.text, maxWidth: WIDTH, maxLines: 2 });
+  // The first function's bar is full, and the bars of the next four are shares of it.
+  const first = column([detail, rankBar(WIDTH, 1, RANK_ON_INK)], 14);
   const next = words.rows.length === 0 ? [] : [ranked(measure, words.rows, RANK_ON_INK, false)];
-  return card(measure, words.key, theme, context, words.footnote, [top, column([first, ...next], RANK_GAP)]);
+  const functions = column([first, ...next], RANK_GAP);
+  // The favorite takes the room the rest leaves, so the four groups keep the least gap between them.
+  const room = roomLeft(head.height + lead.height + LEAD_GAP + functions.height + foot.height, 4);
+  const favorite = fit(measure, words.favorite, {
+    spacing: TIGHT,
+    font: heading(0),
+    sizes: FAVORITE_SIZES,
+    fill: COLORS.lime,
+    maxWidth: WIDTH,
+    maxLines: 1,
+    lineHeight: 0.95,
+    maxHeight: room,
+  });
+  return [head, column([lead, favorite], LEAD_GAP), functions, foot];
 }
 
 function topTagsGroups(measure: Measure, words: TopTagsWords, context: SceneContext): Block[] {
@@ -968,6 +986,8 @@ export function cardGroups(measure: Measure, words: CardWords | SummaryWords, co
   switch (words.key) {
     case "top-builders":
       return topBuildersGroups(measure, words, context);
+    case "favorite-function":
+      return favoriteFunctionGroups(measure, words, context);
     case "top-tags":
       return topTagsGroups(measure, words, context);
     default:
@@ -993,7 +1013,7 @@ export function cardScene(words: CardWords | SummaryWords, context: SceneContext
     case "naming-style":
       return namingStyle(measure, words, context);
     case "favorite-function":
-      return favoriteFunction(measure, words, context);
+      return scene(words.key, INK, PAD, context.shape, favoriteFunctionGroups(measure, words, context));
     case "top-tags":
       return scene(words.key, PAPER, PAD, context.shape, topTagsGroups(measure, words, context));
     case "most-shared":
