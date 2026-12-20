@@ -246,13 +246,19 @@ h1 {
   opacity: 0.6;
 }
 
+/* Off at an end of the player, with the look of a button that is off, and still in the tab order. */
+.button[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.6;
+}
+
 .button-solid {
   border: 1px solid var(--ink);
   background: var(--ink);
   color: #ffffff;
 }
 
-.button-solid:hover:not(:disabled) {
+.button-solid:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--ink-hover);
 }
 
@@ -264,7 +270,7 @@ h1 {
   color: var(--ink);
 }
 
-.button-outline:hover:not(:disabled),
+.button-outline:hover:not(:disabled, [aria-disabled="true"]),
 .button-small:hover:not(:disabled) {
   background: var(--ink);
   color: #ffffff;
@@ -612,17 +618,17 @@ h1 {
 }
 
 /*
- * The player: one card at a time, large, on a dark ground. The image is sized from the window, so
- * the image, the rail, the card's buttons and "Previous" and "Next" fit without scrolling. In a
- * window too short for that, the dialog scrolls inside, and the page behind it never does.
- * --player-room is the height of everything in the dialog but the image.
+ * The player: one card at a time, large, on a dark ground. The dialog is a column no taller than
+ * the window. The rail, the card's name and buttons, and "Previous" and "Next" take the room they
+ * need, and the image takes the room that is left, in its own shape. The page behind never scrolls,
+ * and keeps the room of its scrollbar, so it does not shift sideways.
  */
 html.is-playing {
   overflow: hidden;
+  scrollbar-gutter: stable;
 }
 
 .player {
-  --player-room: 260px;
   width: min(calc(100vw - 16px), 760px);
   max-width: none;
   max-height: calc(100vh - 16px);
@@ -636,6 +642,11 @@ html.is-playing {
   color: var(--ink);
 }
 
+.player[open] {
+  display: flex;
+  flex-direction: column;
+}
+
 /* The ink of the page, a little see-through. */
 .player::backdrop {
   background: rgb(20 24 38 / 0.88);
@@ -644,8 +655,10 @@ html.is-playing {
 /* It fills the dialog's whole box, so a click with the dialog itself as its target is on the ground. */
 .player-frame {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: 16px;
+  min-height: 0;
   padding: 16px 20px 20px;
 }
 
@@ -686,17 +699,35 @@ html.is-playing {
   color: var(--text-note);
 }
 
-.player-stage .card-image {
-  align-self: center;
-  width: min(100%, max(160px, calc(100vh - var(--player-room))));
-  width: min(100%, max(160px, calc(100dvh - var(--player-room))));
-  border-radius: 24px;
+/* The stage grows into the room the other parts leave, and the card's name and buttons go under the image. */
+.player-stage {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
 }
 
-/* A story is as tall as the room allows, and as wide as its shape then makes it. */
-.player-stage .card-image[viewBox="0 0 1080 1920"] {
-  width: min(100%, max(90px, calc((100vh - var(--player-room)) * 1080 / 1920)));
-  width: min(100%, max(90px, calc((100dvh - var(--player-room)) * 1080 / 1920)));
+.player-stage .card {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-height: 0;
+}
+
+/*
+ * The image is as large as the room allows, in its own shape. Its line is a shadow, not a border,
+ * since WebKit adds a border to the width it works out from the height.
+ */
+.player-stage .card-image {
+  justify-self: center;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 100%;
+  min-height: 0;
+  border: 0;
+  border-radius: 24px;
+  box-shadow: 0 0 0 1px var(--line);
 }
 
 .player-moves {
@@ -887,11 +918,6 @@ html.is-playing {
 
   .card-featured {
     grid-column: auto;
-  }
-
-  /* On a phone the card's name and its buttons take two lines. */
-  .player {
-    --player-room: 300px;
   }
 
   .player-frame {

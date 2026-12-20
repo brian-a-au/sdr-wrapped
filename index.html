@@ -154,8 +154,9 @@
     </main>
 
     <!-- The player: the cards one at a time, large. It holds one card at a time, drawn by the page, and nothing while it is shut. -->
-    <dialog id="player" class="player" aria-label="Your cards, one at a time">
+    <dialog id="player" class="player" aria-labelledby="player-title">
       <div class="player-frame">
+        <h2 id="player-title" class="visually-hidden">Your cards, one at a time</h2>
         <div class="player-top">
           <div id="player-rail" class="player-rail" aria-hidden="true"></div>
           <div class="player-head">

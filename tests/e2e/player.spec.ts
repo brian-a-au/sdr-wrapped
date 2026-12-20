@@ -167,15 +167,85 @@ for (const how of ["Escape", "Close", "a click on the ground"] as const) {
   });
 }
 
-test("while the player is open, no id is in the document twice", async ({ page }) => {
+test("while the player is open, no id is in the document twice, on any card", async ({ page }) => {
+  await loadSample(page);
+  const order = await playerOrder(page);
+  await openPlayer(page);
+  const seen: string[] = [];
+  for (const [at, name] of order.entries()) {
+    await expect(shownName(page)).toHaveText(name);
+    const ids = await page.evaluate(() => [...document.querySelectorAll("[id]")].map((node) => node.id));
+    expect(
+      ids.filter((id, index) => ids.indexOf(id) !== index),
+      name,
+    ).toEqual([]);
+    seen.push(...ids);
+    if (at < order.length - 1) await page.locator("#player-next").click();
+  }
+  expect(seen).toContain("player-hide-vintage");
+  expect(seen).toContain("hide-vintage");
+  expect(seen).toContain("player-png-summary");
+});
+
+test("the dialog is named by its own heading, a level above the cards' headings", async ({ page }) => {
   await loadSample(page);
   await openPlayer(page);
-  await goTo(page, "Vintage award");
-  const ids = await page.evaluate(() => [...document.querySelectorAll("[id]")].map((node) => node.id));
-  expect(ids.filter((id, index) => ids.indexOf(id) !== index)).toEqual([]);
-  expect(ids).toContain("player-hide-vintage");
-  expect(ids).toContain("hide-vintage");
+  const heading = player(page).getByRole("heading", { level: 2, name: "Your cards, one at a time" });
+  await expect(heading).toHaveCount(1);
+  const id = await heading.getAttribute("id");
+  await expect(page.locator("#player")).toHaveAttribute("aria-labelledby", id ?? "");
+  await expect(page.locator("#player")).not.toHaveAttribute("aria-label");
+  await expect(player(page).getByRole("heading", { level: 3 })).toHaveCount(1);
 });
+
+test("the first card is said once the dialog is open, so a screen reader reads it", async ({ page }) => {
+  await loadSample(page);
+  // Notes whether the dialog was open at the moment each text was put in the status.
+  await page.evaluate(() => {
+    const said: Array<{ text: string; open: boolean }> = [];
+    Object.assign(globalThis, { said });
+    const status = document.getElementById("player-status");
+    const dialog = document.getElementById("player");
+    const text = Object.getOwnPropertyDescriptor(Node.prototype, "textContent");
+    if (!(status && dialog instanceof HTMLDialogElement && text)) throw new Error("No player.");
+    Object.defineProperty(status, "textContent", {
+      get: () => text.get?.call(status),
+      set: (value: string) => {
+        if (value) said.push({ text: value, open: dialog.open });
+        text.set?.call(status, value);
+      },
+    });
+  });
+  const order = await playerOrder(page);
+  await openPlayer(page);
+  await expect(page.locator("#player-status")).toHaveText(`${order[0]}, 1 of ${order.length}.`);
+  const said = await page.evaluate(() => (globalThis as unknown as { said: Array<{ text: string; open: boolean }> }).said);
+  expect(said).toEqual([{ text: `${order[0]}, 1 of ${order.length}.`, open: true }]);
+});
+
+for (const [button, from, key] of [
+  ["Next", "the card before the last", "Enter"],
+  ["Previous", "the second card", "Enter"],
+] as const) {
+  test(`with the focus on ${button} at ${from}, a held ${key} stops at the end and the focus stays on ${button}`, async ({ page }) => {
+    await loadSample(page);
+    const order = await playerOrder(page);
+    await openPlayer(page);
+    const count = page.locator("#player-count");
+    const target = page.locator(button === "Next" ? "#player-next" : "#player-previous");
+    if (button === "Next") await goTo(page, order.at(-2) ?? "");
+    else await goTo(page, order[1] ?? "");
+    await target.focus();
+    for (let press = 0; press < 5; press += 1) await page.keyboard.press(key);
+    await expect(count).toHaveText(button === "Next" ? `${order.length} of ${order.length}` : `1 of ${order.length}`);
+    await expect(target).toBeFocused();
+    await expect(target).toBeDisabled();
+    await expect(target).toHaveAttribute("aria-disabled", "true");
+    // A click on it does nothing there either. Playwright waits for a button that is off to turn on, so it is told not to.
+    await target.click({ force: true });
+    await expect(count).toHaveText(button === "Next" ? `${order.length} of ${order.length}` : `1 of ${order.length}`);
+  });
+}
 
 test("the hide switch in the player hides the name in both cards, and the focus stays on it", async ({ page }) => {
   await loadSample(page);
@@ -258,6 +328,7 @@ test("each move says the card's name and count in the player's status", async ({
 for (const [width, height] of [
   [1280, 800],
   [390, 844],
+  [844, 390],
 ] as const) {
   for (const shape of ["square", "story"] as const) {
     test(`at ${width} by ${height}, the ${shape} image and the player's controls are inside the window`, async ({ page }) => {
@@ -296,8 +367,9 @@ for (const [width, height] of [
         const drawnWidth = (svg?.right ?? 0) - (svg?.left ?? 0);
         const drawnHeight = (svg?.bottom ?? 0) - (svg?.top ?? 0);
         expect(Math.abs(drawnHeight - (drawnWidth * (shape === "story" ? 1920 : 1080)) / 1080)).toBeLessThan(1.5);
-        // Large: it takes most of the window's width or of its height.
-        expect(Math.max(drawnWidth / width, drawnHeight / height)).toBeGreaterThan(0.6);
+        // Large: it takes most of the window's width or of its height. A phone held sideways has
+        // little height, so there the image takes the room the controls leave, and it must be whole.
+        if (height >= 800) expect(Math.max(drawnWidth / width, drawnHeight / height)).toBeGreaterThan(0.6);
       }
     });
   }

@@ -34,8 +34,27 @@ let cards: PlayerCard[] = [];
 /** The card shown, counted from 0. */
 let index = 0;
 
-/** Shows the card at `at`. `say` tells a screen reader which card it is, as on a move. */
-function show(at: number, say: boolean): void {
+/**
+ * Marks a move button off at an end. It keeps the focus and stays in the tab order, so a key held
+ * on it never sends the focus, and the key, to the other button. A press on it does nothing.
+ */
+function setOff(button: HTMLButtonElement, off: boolean): void {
+  if (off) button.setAttribute("aria-disabled", "true");
+  else button.removeAttribute("aria-disabled");
+}
+
+function isOff(button: HTMLButtonElement): boolean {
+  return button.getAttribute("aria-disabled") === "true";
+}
+
+/** Tells a screen reader which card is shown and where it is. */
+function say(): void {
+  const card = cards[index];
+  if (card) status.textContent = playerSays(card.name, index, cards.length);
+}
+
+/** Shows the card at `at`. `andSay` tells a screen reader which card it is, as on a move. */
+function show(at: number, andSay: boolean): void {
   const card = cards[at];
   if (!card) return;
   index = at;
@@ -48,13 +67,9 @@ function show(at: number, say: boolean): void {
       return part;
     }),
   );
-  const focused = document.activeElement;
-  previous.disabled = index === 0;
-  next.disabled = index === cards.length - 1;
-  // A button that was just turned off loses the focus, so it goes to the other one.
-  if (focused === next && next.disabled) (previous.disabled ? close : previous).focus();
-  if (focused === previous && previous.disabled) (next.disabled ? close : next).focus();
-  if (say) status.textContent = playerSays(card.name, index, cards.length);
+  setOff(previous, index === 0);
+  setOff(next, index === cards.length - 1);
+  if (andSay) say();
 }
 
 function step(to: Step): void {
@@ -62,8 +77,8 @@ function step(to: Step): void {
   if (at === index) return;
   const onCard = stage.contains(document.activeElement);
   show(at, true);
-  // The focus was on a button of the card that left, e.g., an arrow pressed on "PNG", so it goes to a move.
-  if (onCard) (next.disabled ? previous : next).focus();
+  // The focus was on a button of the card that left, e.g., an arrow pressed on "PNG", so it goes to "Next".
+  if (onCard) next.focus();
 }
 
 /**
@@ -81,13 +96,19 @@ play.addEventListener("click", () => {
   if (cards.length === 0) return;
   // The page behind does not scroll while the player is open.
   document.documentElement.classList.add("is-playing");
-  show(0, true);
+  show(0, false);
   dialog.showModal();
-  (next.disabled ? close : next).focus();
+  next.focus();
+  // Said once the dialog is open: a live region that holds its text before it is shown is often not read.
+  say();
 });
 
-previous.addEventListener("click", () => step("previous"));
-next.addEventListener("click", () => step("next"));
+previous.addEventListener("click", () => {
+  if (!isOff(previous)) step("previous");
+});
+next.addEventListener("click", () => {
+  if (!isOff(next)) step("next");
+});
 close.addEventListener("click", () => dialog.close());
 
 document.addEventListener("keydown", (event) => {
