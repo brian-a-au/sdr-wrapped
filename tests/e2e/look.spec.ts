@@ -350,11 +350,15 @@ test("every note has the one size and the one color", async ({ page }) => {
 test("the drop zone is smaller after a load, and as large as before after Start over", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("./");
+  const line = () => page.locator("#drop-zone").evaluate((element) => getComputedStyle(element).borderTopColor);
   const before = await page.locator("#drop-zone").boundingBox();
+  const lineBefore = await line();
   await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
   await expect(page.locator("#status")).toHaveText(/^Done\./);
   const after = await page.locator("#drop-zone").boundingBox();
   expect(after?.height ?? 0).toBeLessThan((before?.height ?? 0) * 0.85);
+  // The dashed line keeps its color, so it keeps 3 to 1 against the zone's own ground.
+  expect(await line()).toBe(lineBefore);
   await page.getByRole("button", { name: "Start over" }).click();
   await expect(page.locator("#loaded")).toBeHidden();
   const again = await page.locator("#drop-zone").boundingBox();
@@ -1031,6 +1035,37 @@ test.describe("in a forced colors mode, e.g., Windows high contrast", () => {
       expect(parts.line, `pressed ${pressed}: the track has a line`).toBe("solid");
       expect(parts.knob, `pressed ${pressed}: the knob differs from the track`).not.toBe(parts.track);
       if (!pressed) await page.locator("#names-switch").click();
+    }
+  });
+
+  test("each badge's dot differs from its pill, for a file read, left out and not read", async ({ page }) => {
+    await page.emulateMedia({ forcedColors: "active" });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("./");
+    await chooseFiles(page, [
+      { name: "cja-sdr-2026-01.json", text: fixtureText("cja", "cja-sdr-2026-01.json") },
+      { name: "notes.json", text: '{"hello": "world"}' },
+    ]);
+    await expect(page.locator("#files-summary")).toHaveText("Read 1 of 2 files.");
+    await chooseFiles(page, [fixture("cja", "cja-sdr-2026-01.json")]);
+    await expect(page.locator("#files-summary")).toHaveText("Read 1 of 3 files.");
+    const badges = await page.locator("#files .file-label").evaluateAll((labels) =>
+      labels.map((label) => {
+        // A pill with no ground of its own shows the page's ground.
+        const pill = getComputedStyle(label).backgroundColor;
+        return {
+          label: label.textContent ?? "",
+          pill: pill.endsWith(", 0)") ? getComputedStyle(document.body).backgroundColor : pill,
+          word: getComputedStyle(label).color,
+          dot: getComputedStyle(label, "::before").backgroundColor,
+        };
+      }),
+    );
+    expect(badges.map((badge) => badge.label)).toEqual(["Read", "Left out", "Not read"]);
+    for (const badge of badges) {
+      expect(badge.dot, `${badge.label}: the dot differs from its pill`).not.toBe(badge.pill);
+      // A system color only: the dot is the color of the badge's word.
+      expect(badge.dot, `${badge.label}: the dot is the color of the word`).toBe(badge.word);
     }
   });
 });

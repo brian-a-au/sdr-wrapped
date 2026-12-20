@@ -31,7 +31,7 @@ sdr-wrapped makes shareable "year in review" cards from the SDR snapshots you sa
 
 ![The page with the CJA sample loaded, with the year, the time zone, the shape, the name on the cards, the names switch, "Play", "Download all as PNG", and the cards](docs/images/page.png)
 
-![The player on the third of fifteen cards, the busiest day, with a rail of fifteen segments, "Auto-play", "Close", the card's buttons, "Previous" and "Next"](docs/images/player.png)
+![The player showing the fifteen cards of the CJA sample one at a time, with a rail of fifteen segments, "Auto-play", "Close", the card's buttons, "Previous" and "Next"](docs/images/player.gif)
 
 ## Make your files
 

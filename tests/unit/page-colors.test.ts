@@ -64,14 +64,15 @@ describe("the colors of the page", () => {
   });
 
   it.each([
-    // A field or a switch in the controls panel, and the quieter drop zone's dashed line.
+    // A field or a switch in the controls panel.
     ["control", "panel"],
     ["control", "paper"],
-    // The drop zone's dashed line before a load.
+    // The drop zone's dashed line, before a load and after it, against the page outside it.
     ["line-strong", "paper"],
     // The dot of a badge on its pill: "Read" and "Not read" on white, "Left out" on the chip.
     ["dot-read", "#ffffff"],
     ["dot-bad", "#ffffff"],
+    // The "Left out" dot on its pill, and the drop zone's dashed line against its own ground.
     ["line-strong", "chip"],
   ])("a border or a dot in %s on %s is 3 to 1 or more", (line, ground) => {
     expect(contrast(line, ground)).toBeGreaterThanOrEqual(3);
