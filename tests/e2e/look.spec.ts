@@ -56,6 +56,7 @@ async function rows(page: Page, list: string): Promise<Row[]> {
 }
 
 const height = (box: Box) => box.bottom - box.top;
+const middle = (box: { top: number; bottom: number }) => (box.top + box.bottom) / 2;
 const width = (box: Box) => box.right - box.left;
 
 /** Line one holds the name and the hide button on one line. Line two holds the action buttons, equal, filling the line. */
@@ -72,17 +73,25 @@ function checkRow(row: Row): void {
   const [first] = row.actions;
   const last = row.actions.at(-1);
   if (!first || !last) return;
+  // One line of actions, or, with four in a narrow row, two lines of two.
+  const lines = [...new Set(row.actions.map((action) => Math.round(action.top)))];
+  expect(lines.length === 1 || (lines.length === 2 && row.actions.length === 4), `${name}: the actions share one top, or two by two`).toBe(
+    true,
+  );
   for (const action of row.actions) {
-    expect(Math.abs(action.top - first.top), `${name}: the actions share one top`).toBeLessThan(1);
     expect(Math.abs(width(action) - width(first)), `${name}: the actions are equal in width`).toBeLessThan(1);
     expect(action.top, `${name}: the actions are below line one`).toBeGreaterThanOrEqual(
       Math.max(row.title.bottom, row.hide?.bottom ?? row.title.bottom),
     );
   }
-  expect(Math.abs(first.left - row.bar.left), `${name}: the actions start at the left`).toBeLessThan(1);
-  // Two to four fill the line. One alone is as wide as one of three, at the line's start.
-  if (row.actions.length > 1) expect(Math.abs(last.right - row.bar.right), `${name}: the actions end at the right`).toBeLessThan(1);
-  else expect(width(first), `${name}: a lone action does not fill the line`).toBeLessThan(width(row.bar) / 2);
+  for (const top of lines) {
+    const line = row.actions.filter((action) => Math.round(action.top) === top);
+    expect(Math.abs((line[0]?.left ?? 0) - row.bar.left), `${name}: the actions start at the left`).toBeLessThan(1);
+    // Two to four fill the line. One alone is as wide as one of three, at the line's start.
+    if (row.actions.length > 1)
+      expect(Math.abs((line.at(-1)?.right ?? 0) - row.bar.right), `${name}: the actions end at the right`).toBeLessThan(1);
+  }
+  if (row.actions.length === 1) expect(width(first), `${name}: a lone action does not fill the line`).toBeLessThan(width(row.bar) / 2);
 }
 
 for (const pageWidth of [1280, 390]) {
@@ -466,7 +475,7 @@ test("a badge is a bordered pill with a dot, and a row not read and the message 
       label: "Read",
       border: "1px",
       pill: true,
-      dot: "rgb(200, 241, 105)",
+      dot: "rgb(111, 154, 18)",
       dotSize: "6px",
       ground: "rgba(0, 0, 0, 0)",
       edge: expect.stringMatching(/^0px /),
@@ -476,7 +485,7 @@ test("a badge is a bordered pill with a dot, and a row not read and the message 
       label: "Left out",
       border: "1px",
       pill: true,
-      dot: "rgb(133, 135, 127)",
+      dot: "rgb(109, 113, 112)",
       dotSize: "6px",
       ground: "rgba(0, 0, 0, 0)",
       edge: expect.stringMatching(/^0px /),
@@ -486,7 +495,7 @@ test("a badge is a bordered pill with a dot, and a row not read and the message 
       label: "Not read",
       border: "1px",
       pill: true,
-      dot: "rgb(255, 107, 74)",
+      dot: "rgb(229, 83, 47)",
       dotSize: "6px",
       ground: "rgb(255, 227, 220)",
       edge: "3px rgb(179, 52, 26)",
@@ -505,17 +514,55 @@ test("a badge is a bordered pill with a dot, and a row not read and the message 
   expect(box).toEqual({ ground: "rgb(255, 227, 220)", edge: "3px rgb(179, 52, 26)" });
 });
 
-test('"What was read" is in the heading font, with its count under it and "Start over" at the right', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await loadSample(page);
-  const title = page.locator("#files-toggle");
-  expect(await title.evaluate((element) => getComputedStyle(element).fontFamily)).toContain("Space Grotesk");
-  const [toggle, summary, over, head] = await Promise.all(
-    ["#files-toggle", "#files-summary", "#start-over", ".files-head"].map((selector) => page.locator(selector).boundingBox()),
-  );
-  expect(summary?.y ?? 0).toBeGreaterThanOrEqual((toggle?.y ?? 0) + (toggle?.height ?? 0) - 12);
-  expect(Math.abs((over?.x ?? 0) + (over?.width ?? 0) - (head?.x ?? 0) - (head?.width ?? 0))).toBeLessThan(1);
-});
+for (const pageWidth of [1280, 390]) {
+  test(`at ${pageWidth} wide, "What was read" and its list share one left edge and one right edge`, async ({ page }) => {
+    await page.setViewportSize({ width: pageWidth, height: 900 });
+    await page.goto("./");
+    await chooseFiles(page, [
+      { name: "cja-sdr-2026-01.json", text: fixtureText("cja", "cja-sdr-2026-01.json") },
+      { name: "notes.json", text: '{"hello": "world"}' },
+    ]);
+    await chooseFiles(page, [fixture("cja", "cja-sdr-2026-01.json")]);
+    await expect(page.locator("#files-summary")).toHaveText("Read 1 of 3 files.");
+    expect(await page.locator("#files-toggle").evaluate((element) => getComputedStyle(element).fontFamily)).toContain("Space Grotesk");
+    const edges = await page.locator(".ledger").evaluate((ledger) => {
+      // The box of each element's own words, without its padding or an icon.
+      const selectors = [
+        "#files-toggle",
+        "#files-summary",
+        "#start-over",
+        ...[...ledger.querySelectorAll(".file-name")].map((_, index) => `.file:nth-child(${index + 1}) .file-name`),
+      ];
+      const [title, count, over, ...names] = selectors.map((selector) => {
+        const text = [...(ledger.querySelector(selector)?.childNodes ?? [])].find(
+          (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+        );
+        const range = document.createRange();
+        if (text) range.selectNodeContents(text);
+        const box = range.getBoundingClientRect();
+        return { left: box.left, right: box.right, top: box.top, bottom: box.bottom };
+      });
+      return {
+        title: title ?? { left: -1, right: -1, top: -1, bottom: -1 },
+        count: count ?? { left: -1, right: -1, top: -1, bottom: -1 },
+        over: over ?? { left: -1, right: -1, top: -1, bottom: -1 },
+        names: names.map((name) => name.left),
+        badges: [...ledger.querySelectorAll(".file-label")].map((badge) => badge.getBoundingClientRect().right),
+        badgeLefts: [...ledger.querySelectorAll(".file-label")].map((badge) => badge.getBoundingClientRect().left),
+      };
+    });
+    const left = edges.title.left;
+    expect(Math.abs(edges.count.left - left), "the count").toBeLessThan(1);
+    for (const name of edges.names) expect(Math.abs(name - left), "a file's name").toBeLessThan(1);
+    const [right = 0] = edges.badges;
+    // On a wide window the badges end at one right edge. On a phone each is under its name, at the names' left edge.
+    if (pageWidth > 640) for (const badge of edges.badges) expect(Math.abs(badge - right), "a badge").toBeLessThan(1);
+    else for (const badge of edges.badgeLefts) expect(Math.abs(badge - left), "a badge under its name").toBeLessThan(1);
+    if (pageWidth > 640) expect(Math.abs(edges.over.right - right), '"Start over" ends where the badges do').toBeLessThan(1);
+    // "Start over" is on the title's line.
+    expect(Math.abs(middle(edges.over) - middle(edges.title)), '"Start over" on the title\'s line').toBeLessThan(2);
+  });
+}
 
 /** The ground, the text color and the outline of a button, as shown now. */
 async function looksOf(page: Page, selector: string) {
@@ -545,7 +592,9 @@ for (const where of ["page", "player"] as const) {
     const plainHover = await looksOf(page, selector);
     await hide.click();
     await expect(page.locator(selector)).toHaveAttribute("aria-pressed", "true");
-    // At once, with the pointer still on the button.
+    // At once, with the pointer still on the button. A browser may wait for the pointer to move to see the new button under it.
+    const box = await page.locator(selector).boundingBox();
+    await page.mouse.move((box?.x ?? 0) + (box?.width ?? 0) / 2 + 1, (box?.y ?? 0) + (box?.height ?? 0) / 2);
     const clicked = await looksOf(page, selector);
     await page.mouse.move(0, 0);
     await page.locator(selector).blur();
@@ -682,6 +731,21 @@ for (const where of ["page", "player"] as const) {
     const expected = ["copy", "alt", "share", "png"].map((key) => `${prefix}${key}-vintage`).filter((id) => shown.includes(id));
     expect(expected.length).toBeGreaterThanOrEqual(3);
     expect(ids.slice(0, expected.length)).toEqual(expected);
+    // On screen too, the buttons follow the document: left to right, then top to bottom.
+    const places = await page
+      .locator(`#${prefix}hide-vintage`)
+      .locator("xpath=..")
+      .locator(".card-buttons button")
+      .evaluateAll((buttons) =>
+        buttons.map((button) => [button.getBoundingClientRect().top, button.getBoundingClientRect().left] as const),
+      );
+    for (const [index, [top, left]] of places.entries()) {
+      const [beforeTop, beforeLeft] = places[index - 1] ?? [top, left - 1];
+      expect(
+        top > beforeTop + 1 || (Math.abs(top - beforeTop) < 1 && left > beforeLeft),
+        `button ${index + 1} comes after the one before`,
+      ).toBe(true);
+    }
   });
 }
 
@@ -720,4 +784,198 @@ test("with no clipboard and no share, a lone PNG button is as wide as one of thr
     const gap = 6;
     expect(Math.abs(width(row.actions[0] ?? row.bar) - (width(row.bar) - 2 * gap) / 3), `${row.name}: one of three`).toBeLessThan(1);
   }
+});
+
+/** Every label a card's action button can show: its own word, and how a copy or a share went. */
+const LABELS = ["Copied", "Not copied", "Not shared"] as const;
+
+/** Makes the clipboard and the share sheet answer as the test needs, so every button is there and every label can be forced. */
+async function stubAnswers(page: Page, works: boolean, share: boolean): Promise<void> {
+  await page.addInitScript(
+    ([ok, withShare]) => {
+      const answer = async () => {
+        if (!ok) throw new DOMException("Refused by the test.", "NotAllowedError");
+      };
+      Object.defineProperty(Navigator.prototype, "clipboard", { get: () => ({ write: answer, writeText: answer }), configurable: true });
+      Object.defineProperty(globalThis, "ClipboardItem", {
+        value: Object.assign(function ClipboardItem() {}, { supports: () => true }),
+        configurable: true,
+      });
+      Object.defineProperty(navigator, "canShare", { value: withShare ? () => true : undefined, configurable: true });
+      Object.defineProperty(navigator, "share", { value: withShare ? answer : undefined, configurable: true });
+    },
+    [works, share] as const,
+  );
+}
+
+interface RowNow {
+  bar: number;
+  widths: number[];
+  heights: number[];
+  whole: boolean[];
+  labels: string[];
+}
+
+async function rowNow(page: Page, hide: string): Promise<RowNow> {
+  return page
+    .locator(hide)
+    .locator("xpath=..")
+    .evaluate((bar) => {
+      const buttons = [...bar.querySelectorAll(".card-buttons button")];
+      return {
+        bar: bar.getBoundingClientRect().height,
+        widths: buttons.map((button) => button.getBoundingClientRect().width),
+        heights: buttons.map((button) => button.getBoundingClientRect().height),
+        whole: buttons.map((button) => button.scrollWidth <= button.clientWidth),
+        labels: buttons.map((button) => button.textContent ?? ""),
+      };
+    });
+}
+
+const CASES = [
+  // Where the row is narrowest: a phone, the three-column grid just past 900, and a laptop.
+  { where: "page", width: 320, height: 900, works: false, share: true },
+  { where: "page", width: 390, height: 900, works: false, share: true },
+  { where: "page", width: 768, height: 900, works: false, share: true },
+  { where: "page", width: 901, height: 900, works: false, share: true },
+  { where: "page", width: 901, height: 900, works: false, share: false },
+  { where: "page", width: 1024, height: 900, works: false, share: true },
+  { where: "page", width: 1024, height: 900, works: true, share: true },
+  { where: "page", width: 1180, height: 900, works: false, share: true },
+  { where: "page", width: 1280, height: 900, works: false, share: true },
+  { where: "player", width: 320, height: 568, works: false, share: true },
+  { where: "player", width: 568, height: 320, works: false, share: true },
+  { where: "player", width: 844, height: 390, works: false, share: true },
+  { where: "player", width: 1280, height: 800, works: false, share: true },
+] as const;
+
+for (const { where, width: pageWidth, height: pageHeight, works, share } of CASES) {
+  test(`on the ${where} at ${pageWidth} by ${pageHeight}, ${works ? "a copy that works" : "a copy or share that fails"}${share ? "" : " with no share"}: no label wraps or is cut, and the row keeps its size`, async ({
+    page,
+  }) => {
+    await stubAnswers(page, works, share);
+    await page.setViewportSize({ width: pageWidth, height: pageHeight });
+    await loadSample(page);
+    const prefix = where === "page" ? "" : "player-";
+    if (where === "player") {
+      await page.getByRole("button", { name: "Play", exact: true }).click();
+      for (let step = 0; step < 15 && !(await page.locator("#player-hide-vintage").count()); step += 1)
+        await page.keyboard.press("ArrowRight");
+    }
+    const hide = `#${prefix}hide-vintage`;
+    const before = await rowNow(page, hide);
+    expect(before.labels.length).toBe(share ? 4 : 3);
+    for (const whole of before.whole) expect(whole).toBe(true);
+    // A share that works says nothing on its button, so only a failed share is forced.
+    for (const key of share && !works ? ["copy", "alt", "share"] : ["copy", "alt"]) {
+      const button = page.locator(`#${prefix}${key}-vintage`);
+      await button.click();
+      const said = key === "share" ? "Not shared" : works ? "Copied" : "Not copied";
+      expect(LABELS).toContain(said);
+      await expect(button).toHaveText(said, { timeout: 10_000 });
+      const now = await rowNow(page, hide);
+      expect(Math.abs(now.bar - before.bar), `${said}: the row keeps its height`).toBeLessThan(0.5);
+      for (const [index, size] of now.widths.entries()) {
+        expect(Math.abs(size - (before.widths[index] ?? 0)), `${said}: a button keeps its width`).toBeLessThan(0.5);
+        expect(Math.abs((now.heights[index] ?? 0) - 32), `${said}: a button is one line, 32 high`).toBeLessThan(0.5);
+        expect(now.whole[index], `${said}: "${now.labels[index]}" is not cut`).toBe(true);
+      }
+    }
+    if (where === "page") {
+      // Every card of the grid still has the same row, the wider summary aside.
+      const heights = await page
+        .locator("#card-list article:not(.card-featured) .card-bar")
+        .evaluateAll((bars) => bars.map((bar) => bar.getBoundingClientRect().height));
+      for (const one of heights) expect(Math.abs(one - (heights[0] ?? 0))).toBeLessThan(0.5);
+    }
+  });
+}
+
+test("every button is one of two sizes, and the named ones are the size they should be", async ({ page }) => {
+  await stubAnswers(page, true, true);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const sizes = (scope: string) =>
+    page.locator(`${scope} button.button:visible`).evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const style = getComputedStyle(button);
+        return {
+          name: button.id || button.textContent?.trim() || "",
+          kind: button.classList.contains("button-link") ? "link" : button.classList.contains("button-small") ? "small" : "regular",
+          size: `${Math.round(button.getBoundingClientRect().height * 2) / 2} ${style.borderTopLeftRadius} ${style.fontSize} ${style.fontWeight}`,
+        };
+      }),
+    );
+  const SIZE = { regular: "44 8px 15px 500", small: "32 6px 13px 500", link: "44 8px 13px 500" };
+  const check = (found: Array<{ name: string; kind: string; size: string }>) => {
+    expect(found.length).toBeGreaterThan(0);
+    for (const one of found) expect(one.size, `${one.name} (${one.kind})`).toBe(SIZE[one.kind as keyof typeof SIZE]);
+  };
+  await page.goto("./");
+  const start = await sizes("body");
+  check(start);
+  const kind = (found: typeof start, name: string) => found.find((one) => one.name === name)?.kind;
+  expect([kind(start, "choose-files"), kind(start, "try-sample-aa"), kind(start, "try-sample-cja")]).toEqual(["regular", "small", "small"]);
+  await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
+  await expect(page.locator("#status")).toHaveText(/^Done\./);
+  const loaded = await sizes("body");
+  check(loaded);
+  expect([
+    kind(loaded, "play"),
+    kind(loaded, "download-all"),
+    kind(loaded, "hide-vintage"),
+    kind(loaded, "png-vintage"),
+    kind(loaded, "start-over"),
+  ]).toEqual(["regular", "regular", "small", "small", "link"]);
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  const first = await sizes("#player");
+  check(first);
+  expect([kind(first, "player-close"), kind(first, "player-previous"), kind(first, "player-next")]).toEqual([
+    "small",
+    "regular",
+    "regular",
+  ]);
+  for (let step = 0; step < 14; step += 1) await page.keyboard.press("ArrowRight");
+  const last = await sizes("#player");
+  check(last);
+  expect([kind(last, "player-replay"), kind(last, "player-download")]).toEqual(["regular", "regular"]);
+});
+
+test.describe("in a forced colors mode, e.g., Windows high contrast", () => {
+  test.skip(({ browserName }) => browserName !== "chromium", "Only Chromium can emulate forced colors.");
+
+  test("a pressed hide button differs from one not pressed, and each switch shows its track and knob", async ({ page }) => {
+    await page.emulateMedia({ forcedColors: "active" });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await loadSample(page);
+    await page.mouse.move(0, 0);
+    const look = (selector: string) =>
+      page.locator(selector).evaluate((element) => {
+        // A ground with no color shows the page's ground, so two buttons that look alike compare alike.
+        const style = getComputedStyle(element);
+        const ground = style.backgroundColor.endsWith(", 0)") ? getComputedStyle(document.body).backgroundColor : style.backgroundColor;
+        return `${ground} ${style.color}`;
+      });
+    const off = await look("#hide-vintage");
+    await page.locator("#hide-vintage").click();
+    await expect(page.locator("#hide-vintage")).toHaveAttribute("aria-pressed", "true");
+    await page.mouse.move(0, 0);
+    await page.locator("#hide-vintage").blur();
+    expect(await look("#hide-vintage")).not.toBe(off);
+    // The names switch: a track with a line, and a knob of its own color, off and on.
+    for (const pressed of [false, true]) {
+      const parts = await page.locator("#names-switch").evaluate((button) => {
+        const track = button.querySelector(".switch-track");
+        const knob = button.querySelector(".switch-knob");
+        const [trackStyle, knobStyle] = [track, knob].map((part) => (part ? getComputedStyle(part) : null));
+        return {
+          line: trackStyle?.borderTopStyle ?? "",
+          track: trackStyle?.backgroundColor ?? "",
+          knob: knobStyle?.backgroundColor ?? "",
+        };
+      });
+      expect(parts.line, `pressed ${pressed}: the track has a line`).toBe("solid");
+      expect(parts.knob, `pressed ${pressed}: the knob differs from the track`).not.toBe(parts.track);
+      if (!pressed) await page.locator("#names-switch").click();
+    }
+  });
 });

@@ -69,7 +69,11 @@ describe("the colors of the page", () => {
     ["control", "paper"],
     // The drop zone's dashed line before a load.
     ["line-strong", "paper"],
-  ])("a border in %s on %s is 3 to 1 or more", (line, ground) => {
+    // The dot of a badge on its pill: "Read" and "Not read" on white, "Left out" on the chip.
+    ["dot-read", "#ffffff"],
+    ["dot-bad", "#ffffff"],
+    ["line-strong", "chip"],
+  ])("a border or a dot in %s on %s is 3 to 1 or more", (line, ground) => {
     expect(contrast(line, ground)).toBeGreaterThanOrEqual(3);
   });
 });

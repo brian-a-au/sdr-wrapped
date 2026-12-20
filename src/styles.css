@@ -35,6 +35,9 @@
   --text-soft: #4f525a;
   --text-note: #595c63;
   --chip: #e4e4dc;
+  /* The dots of the badges in "What was read": 3 to 1 or more on their pills. */
+  --dot-read: #6f9a12;
+  --dot-bad: #e5532f;
   /* A hairline around a chip or a badge. It is not a control's border, so it needs no contrast. */
   --hairline: rgb(20 24 38 / 0.14);
   --on-ink-soft: #e6e6e6;
@@ -247,8 +250,11 @@ h1 {
   text-align: center;
 }
 
-/* Under dragged files: a solid line and a ground a step deeper than at rest. */
-.drop-zone.is-over {
+/*
+ * Under dragged files: a solid line and a ground a step deeper than at rest. ".page" makes it as
+ * strong as ".page.is-loaded .drop-zone", and it comes after that rule, so it wins after a load too.
+ */
+.page .drop-zone.is-over {
   border-style: solid;
   border-color: var(--ink);
   background: var(--line);
@@ -348,7 +354,6 @@ h1 {
   font-size: 13px;
 }
 
-/* A pressed toggle, e.g., "Hide name": the ink ground, as a solid button. */
 /*
  * A toggle, e.g., "Hide name", has four looks. Off: outline, and a light ground under the pointer.
  * On: the ink ground, the only dark one, and a softer dark ground under the pointer.
@@ -380,7 +385,10 @@ h1 {
   color: var(--text-soft);
 }
 
-/* One style for every small note: one size and one color. */
+/*
+ * One style for every small note: one size and one color. The rules for one note further down,
+ * e.g., ".cards-note", set only its margin or its line, and win over "margin: 0" by coming after.
+ */
 .status,
 .controls-note,
 .cards-note,
@@ -521,6 +529,7 @@ h1 {
   letter-spacing: -0.02em;
 }
 
+/* After the one note rule, so this margin wins. */
 .cards-note {
   margin-top: 4px;
 }
@@ -577,7 +586,7 @@ h1 {
   font: 400 14px var(--body);
 }
 
-/* The line about the time zone, under a hairline in the panel. */
+/* The line about the time zone, under a hairline in the panel. After the one note rule, so its margin wins. */
 .controls-note {
   margin-top: 14px;
   padding-top: 12px;
@@ -707,6 +716,8 @@ h1 {
   grid-template-rows: 32px auto;
   gap: 8px;
   align-items: center;
+  /* The action line goes two by two when the row is too narrow for four labels side by side. */
+  container-type: inline-size;
 }
 
 .card-name {
@@ -731,8 +742,18 @@ h1 {
   gap: 6px;
 }
 
+/* A label never wraps. The longest, "Not shared", fits a button of a quarter of a row 330 wide. */
 .card-buttons .button {
-  padding: 0 6px;
+  padding: 0 4px;
+  white-space: nowrap;
+}
+
+/* Four buttons in a row under 330 wide: two by two, so no label is cut and the row keeps its height. */
+@container (width < 330px) {
+  .card-buttons:has(> :nth-child(4)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: row;
+  }
 }
 
 /* One button alone, e.g., "PNG" with no clipboard, is as wide as one of three, at the line's start. */
@@ -902,9 +923,9 @@ html.is-playing {
     flex: 1 1 0;
   }
 
-  /* The same width and place on every card, with a hide button or without. */
+  /* The same width and place on every card, with a hide button or without, and room for four labels. */
   .player-stage .card-buttons {
-    flex: 0 0 60%;
+    flex: 0 0 max(60%, 330px);
   }
 }
 
@@ -945,14 +966,16 @@ html.is-playing {
   align-items: center;
 }
 
-/* Under the title, in line with its words. */
+/* Under the title, in line with its words. After the one note rule, so its margin wins. */
 .files-summary {
   margin-top: -8px;
   padding-left: 26px;
 }
 
+/* On the title's line, its words ending where the badges end (the button has 4 px of padding). */
 #start-over {
-  grid-area: 1 / 2 / 3;
+  grid-area: 1 / 2;
+  margin-right: 10px;
 }
 
 .files-title {
@@ -994,7 +1017,8 @@ html.is-playing {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 2px 24px;
-  padding: 12px 14px;
+  /* A file's name starts where the title's words do, past the chevron. */
+  padding: 12px 14px 12px 26px;
 }
 
 .file + .file {
@@ -1004,7 +1028,7 @@ html.is-playing {
 /* A file not read: easy to spot, and no alarm. */
 .file.file-bad {
   margin: 4px 0;
-  padding-left: 11px;
+  padding-left: 23px;
   border: 0;
   border-left: 3px solid var(--problem-line);
   border-radius: 8px;
@@ -1039,8 +1063,7 @@ html.is-playing {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--control);
-  box-shadow: 0 0 0 1px var(--hairline);
+  background: var(--line-strong);
 }
 
 .file-read .file-label,
@@ -1050,11 +1073,11 @@ html.is-playing {
 }
 
 .file-read .file-label::before {
-  background: var(--lime);
+  background: var(--dot-read);
 }
 
 .file-bad .file-label::before {
-  background: var(--coral);
+  background: var(--dot-bad);
 }
 
 .file-detail,
@@ -1063,6 +1086,7 @@ html.is-playing {
   overflow-wrap: anywhere;
 }
 
+/* After the one note rule, so its margin wins. */
 .footnote {
   margin-top: 24px;
   padding-top: 32px;
@@ -1199,5 +1223,28 @@ html.is-playing {
 @media (max-width: 360px) {
   .sample-label {
     flex-basis: 100%;
+  }
+}
+
+/*
+ * In a forced colors mode, e.g., Windows high contrast, the system paints every ground alike. A
+ * pressed toggle takes the system's highlight, and a switch keeps a line around its track and a knob.
+ */
+@media (forced-colors: active) {
+  .button-small[aria-pressed="true"],
+  .button-small[aria-pressed="true"]:hover,
+  .switch[aria-pressed="true"] .switch-track {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .switch-track {
+    border: 1px solid CanvasText;
+  }
+
+  .switch-knob {
+    forced-color-adjust: none;
+    background: CanvasText;
   }
 }
