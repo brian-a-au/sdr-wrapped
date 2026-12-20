@@ -6,7 +6,7 @@ All notable changes to sdr-wrapped are listed here. The project follows [semanti
 
 ### Added
 
-- A "Play" button beside "Download all as PNG" shows the cards one at a time, large, in the shape you chose, with the summary last. A rail on top and a count, e.g., "4 of 15", say where you are. "Previous" and "Next", the left and right arrows, and Space move between the cards, and Escape, "Close" or a click on the dark ground around it closes it. Each card keeps its own buttons: "Hide name" or "Hide tags", "Copy", "Alt text", "Share" and "PNG", and a name hidden there is hidden on the page too.
+- A "Play" button beside "Download all as PNG" shows the cards one at a time, large, in the shape you chose, with the summary last. A rail on top and a count, e.g., "4 of 15", say where you are. "Previous" and "Next", the left and right arrows, and Space move between the cards, and Escape, "Close" or a click on the dark ground around it closes it. Each card keeps its own buttons: "Hide name" or "Hide tags", "Copy", "Alt text", "Share" and "PNG", and a name hidden there is hidden on the page too. An "Auto-play" switch shows each card for six seconds while its segment of the rail fills, and stops on the last card, on a move by hand, on a press of a card's button, on close, and when the tab is hidden. A swipe to the left or the right on the image, or a tap on its right or left half, moves too, with a finger or a mouse. The last card has "Replay", which goes back to the first card, and "Download all as PNG", which closes the player and saves every image in one file.
 
 ### Fixed
 

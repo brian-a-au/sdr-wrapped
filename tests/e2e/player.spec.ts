@@ -4,6 +4,7 @@ import type { Download, Page, Route } from "@playwright/test";
 import { expected } from "./helpers/files.ts";
 import { cardsInPageFonts } from "./helpers/fonts.ts";
 import { holdPng, releasePng } from "./helpers/hold-png.ts";
+import { readZip } from "./helpers/png.ts";
 import { expect, test } from "./helpers/test.ts";
 
 const { cja } = expected;
@@ -351,6 +352,9 @@ for (const [width, height] of [
             "#player-next",
             "#player-stage h3",
             "#player-stage .card-buttons",
+            "#player-auto",
+            // On the last card only.
+            ...(document.querySelector("#player-end:not([hidden])") ? ["#player-replay", "#player-download"] : []),
           ].map((selector) => {
             const box = document.querySelector(selector)?.getBoundingClientRect();
             return { selector, left: box?.left ?? -1, top: box?.top ?? -1, right: box?.right ?? 1e6, bottom: box?.bottom ?? 1e6 };
@@ -428,4 +432,359 @@ test("Play is off while the page is busy, e.g., making the archive, so nothing i
   await saving;
   await expect(play).toBeEnabled();
   await openPlayer(page);
+});
+
+/**
+ * Stops the page's clock where it is. Installed before the page loads, the clock runs on its own
+ * while the page loads, so the page's wait for its fonts ends as it does without it. From here, the
+ * page's timers run only when the test moves the clock.
+ */
+async function stopClock(page: Page): Promise<void> {
+  // A second on, since the clock goes on running while the test asks for the time.
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1_000);
+}
+
+/** The sample, on a clock the test moves. */
+async function loadOnClock(page: Page): Promise<void> {
+  await page.clock.install();
+  await loadSample(page);
+  await stopClock(page);
+}
+
+function autoSwitch(page: Page) {
+  return page.locator("#player-auto");
+}
+
+async function turnAutoOn(page: Page): Promise<void> {
+  await autoSwitch(page).click();
+  await expect(autoSwitch(page)).toHaveAttribute("aria-pressed", "true");
+}
+
+/** The name of the CSS animation on the rail's segment for the card shown. */
+async function fillAnimation(page: Page): Promise<string> {
+  return page.locator("#player-rail > .is-shown").evaluate((segment) => getComputedStyle(segment).animationName);
+}
+
+/** Where on the image, as a share of its width and its height, in the window's pixels. */
+async function onImage(page: Page, across: number, down = 0.5): Promise<{ x: number; y: number }> {
+  const box = await page.locator("#player-stage svg").boundingBox();
+  if (!box) throw new Error("No image in the player.");
+  return { x: box.x + box.width * across, y: box.y + box.height * down };
+}
+
+/**
+ * A swipe with the mouse, from one place on the image to another, as a share of its width. It
+ * starts halfway down the image and ends at `down`.
+ */
+async function mouseSwipe(page: Page, from: number, to: number, down = 0.5): Promise<void> {
+  const start = await onImage(page, from);
+  const end = await onImage(page, to, down);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(end.x, end.y, { steps: 6 });
+  await page.mouse.up();
+}
+
+/**
+ * A swipe of a finger, sent as the pointer events of type "touch" that a touch screen gives.
+ * Playwright makes a real tap on a touch screen in every browser, but a real swipe only in Chromium.
+ */
+async function touchSwipe(page: Page, from: number, to: number, down = 0.5): Promise<void> {
+  const start = await onImage(page, from);
+  const end = await onImage(page, to, down);
+  const image = page.locator("#player-stage svg");
+  const touch = { pointerId: 11, pointerType: "touch", isPrimary: true, button: 0, bubbles: true };
+  await image.dispatchEvent("pointerdown", { ...touch, clientX: start.x, clientY: start.y });
+  await image.dispatchEvent("pointermove", { ...touch, clientX: end.x, clientY: end.y });
+  await image.dispatchEvent("pointerup", { ...touch, clientX: end.x, clientY: end.y });
+}
+
+test.describe("auto-play", () => {
+  test("is off when the player opens, and then nothing moves", async ({ page }) => {
+    await loadOnClock(page);
+    await openPlayer(page);
+    await expect(autoSwitch(page)).toHaveAttribute("aria-pressed", "false");
+    await expect(autoSwitch(page)).toHaveText("Auto-play");
+    // Off, the segment shown is full and does not fill over time.
+    expect(await fillAnimation(page)).toBe("none");
+    await page.clock.runFor(20_000);
+    await expect(page.locator("#player-count")).toHaveText(/^1 of /);
+  });
+
+  test("shows each card for six seconds, fills its segment, and stops on the last card with the switch off", async ({ page }) => {
+    await loadOnClock(page);
+    const order = await playerOrder(page);
+    await openPlayer(page);
+    const count = page.locator("#player-count");
+    await turnAutoOn(page);
+    expect(await fillAnimation(page)).toBe("player-fill");
+    await page.clock.runFor(5_999);
+    await expect(count).toHaveText(`1 of ${order.length}`);
+    await page.clock.runFor(1);
+    await expect(count).toHaveText(`2 of ${order.length}`);
+    await expect(page.locator("#player-status")).toHaveText(`${order[1]}, 2 of ${order.length}.`);
+    await page.clock.runFor(6_000);
+    await expect(count).toHaveText(`3 of ${order.length}`);
+    await expect(autoSwitch(page)).toHaveAttribute("aria-pressed", "true");
+    for (let at = 3; at < order.length; at += 1) await page.clock.runFor(6_000);
+    await expect(count).toHaveText(`${order.length} of ${order.length}`);
+    // The last card has its six seconds too, and then auto-play is over.
+    await expect(autoSwitch(page)).toHaveAttribute("aria-pressed", "true");
+    await page.clock.runFor(6_000);
+    await expect(autoSwitch(page)).toHaveAttribute("aria-pressed", "false");
+    expect(await fillAnimation(page)).toBe("none");
+    await page.clock.runFor(20_000);
+    await expect(count).toHaveText(`${order.length} of ${order.length}`);
+  });
+
+  test("starts the fill again for each card", async ({ page }) => {
+    await loadOnClock(page);
+    await openPlayer(page);
+    await turnAutoOn(page);
+    // The fill runs on the browser's own time, not the test's clock, so the test moves it near its end.
+    const before = await page.locator("#player-rail > .is-shown").evaluate((segment) => {
+      const [fill] = segment.getAnimations();
+      if (!fill) return -1;
+      fill.currentTime = 5_500;
+      return fill.currentTime;
+    });
+    expect(before).toBe(5_500);
+    await page.clock.runFor(6_000);
+    await expect(page.locator("#player-count")).toHaveText(/^2 of /);
+    const after = await page
+      .locator("#player-rail > .is-shown")
+      .evaluate((segment) =>
+        segment.getAnimations().map((fill) => ({ name: (fill as CSSAnimation).animationName, time: Number(fill.currentTime) })),
+      );
+    expect(after).toHaveLength(1);
+    expect(after[0]?.name).toBe("player-fill");
+    expect(after[0]?.time).toBeLessThan(2_000);
+  });
+
+  for (const how of ["Next", "the right arrow", "a swipe", "a tap"] as const) {
+    test(`turns off on a move by hand with ${how}, and no card comes after`, async ({ page }) => {
+      await loadOnClock(page);
+      await openPlayer(page);
+      await turnAutoOn(page);
+      await page.clock.runFor(3_000);
+      if (how === "Next") await page.locator("#player-next").click();
+      else if (how === "the right arrow") await page.keyboard.press("ArrowRight");
+      else if (how === "a swipe") await mouseSwipe(page, 0.8, 0.2);
+      else {
+        const { x, y } = await onImage(page, 0.75);
+        await page.mouse.click(x, y);
+      }
+      await expect(page.locator("#player-count")).toHaveText(/^2 of /);
+      await expect(autoSwitch(page)).toHaveAttribute("aria-pressed", "false");
+      await page.clock.runFor(20_000);
+      await expect(page.locator("#player-count")).toHaveText(/^2 of /);
+    });
+  }
+
+  test("turns off when a control of the card is pressed, e.g., Alt text", async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator.clipboard, "writeText", { value: async () => {} });
+    });
+    await loadOnClock(page);
+    await openPlayer(page);
+    await turnAutoOn(page);
+    await page
+      .locator("#player-stage")
+      .getByRole("button", { name: /^Copy alt text for / })
+      .click();
+    await expect(autoSwitch(page)).toHaveAttribute("aria-pressed", "false");
+    await page.clock.runFor(20_000);
+    await expect(page.locator("#player-count")).toHaveText(/^1 of /);
+  });
+
+  test("turns off when the player closes, and is off when it opens again", async ({ page }) => {
+    await loadOnClock(page);
+    await openPlayer(page);
+    await turnAutoOn(page);
+    await page.keyboard.press("Escape");
+    await expect(player(page)).toBeHidden();
+    await page.clock.runFor(20_000);
+    await openPlayer(page);
+    await expect(autoSwitch(page)).toHaveAttribute("aria-pressed", "false");
+    await page.clock.runFor(20_000);
+    await expect(page.locator("#player-count")).toHaveText(/^1 of /);
+  });
+
+  test("turns off when the tab is hidden", async ({ page }) => {
+    await loadOnClock(page);
+    await openPlayer(page);
+    await turnAutoOn(page);
+    await page.evaluate(() => {
+      Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await expect(autoSwitch(page)).toHaveAttribute("aria-pressed", "false");
+    await page.clock.runFor(20_000);
+    await expect(page.locator("#player-count")).toHaveText(/^1 of /);
+  });
+
+  test("a redraw of the cards while it is on starts no second timer", async ({ page }) => {
+    const held: Route[] = [];
+    await page.route("**/*.woff2", (route) => {
+      held.push(route);
+    });
+    await page.clock.install();
+    await page.goto("./", { waitUntil: "domcontentloaded" });
+    // The page gives up on its fonts after ten seconds, on the test's clock, and lays the cards out with the stand-in.
+    await page.clock.fastForward(10_000);
+    await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
+    await expect(page.locator("#status")).toHaveText(/^Done\./);
+    await stopClock(page);
+    await openPlayer(page);
+    await turnAutoOn(page);
+    await page.clock.runFor(3_000);
+    const before = await page.locator("#player-stage svg").elementHandle();
+    for (const route of held) await route.continue();
+    // The page tries the fonts again every 50 milliseconds on the clock, until they are in use.
+    let waited = 0;
+    while ((await before?.evaluate((node) => node.isConnected)) && waited < 2_000) {
+      await page.clock.runFor(50);
+      waited += 50;
+    }
+    expect(await before?.evaluate((node) => node.isConnected)).toBe(false);
+    await expect(page.locator("#player-count")).toHaveText(/^1 of /);
+    // The redraw started the six seconds again. The timer from before it is gone, so one card comes, not two.
+    await page.clock.runFor(6_000);
+    await expect(page.locator("#player-count")).toHaveText(/^2 of /);
+    await expect(autoSwitch(page)).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test.describe("with reduced motion", () => {
+    test.use({ reducedMotion: "reduce" });
+
+    test("the segment shown does not fill over time, and auto-play still moves", async ({ page }) => {
+      await loadOnClock(page);
+      await openPlayer(page);
+      await turnAutoOn(page);
+      expect(await fillAnimation(page)).toBe("none");
+      await page.clock.runFor(6_000);
+      await expect(page.locator("#player-count")).toHaveText(/^2 of /);
+      expect(await fillAnimation(page)).toBe("none");
+    });
+  });
+});
+
+for (const pointer of ["the mouse", "a touch screen"] as const) {
+  test.describe(`with ${pointer}`, () => {
+    test.use({ hasTouch: pointer === "a touch screen" });
+
+    test("a swipe to the left goes on, to the right goes back, and does nothing past an end", async ({ page }) => {
+      await loadSample(page);
+      const order = await playerOrder(page);
+      await openPlayer(page);
+      const count = page.locator("#player-count");
+      const swipe = pointer === "the mouse" ? mouseSwipe : touchSwipe;
+      // On the first card, a swipe to the right changes nothing.
+      await swipe(page, 0.3, 0.8);
+      await expect(count).toHaveText(`1 of ${order.length}`);
+      await swipe(page, 0.8, 0.3);
+      await expect(count).toHaveText(`2 of ${order.length}`);
+      await expect(shownName(page)).toHaveText(order[1] ?? "");
+      await swipe(page, 0.3, 0.8);
+      await expect(count).toHaveText(`1 of ${order.length}`);
+      // Down, with a little to the left, is no swipe.
+      await swipe(page, 0.6, 0.5, 0.95);
+      await expect(count).toHaveText(`1 of ${order.length}`);
+      await goTo(page, "Summary");
+      // On the last card, a swipe to the left changes nothing.
+      await swipe(page, 0.8, 0.3);
+      await expect(count).toHaveText(`${order.length} of ${order.length}`);
+    });
+
+    test("a tap on the right half goes on and on the left half goes back, one card for one tap", async ({ page }) => {
+      await loadSample(page);
+      const order = await playerOrder(page);
+      await openPlayer(page);
+      const count = page.locator("#player-count");
+      const tap = async (across: number) => {
+        const { x, y } = await onImage(page, across);
+        if (pointer === "the mouse") await page.mouse.click(x, y);
+        else await page.touchscreen.tap(x, y);
+      };
+      await tap(0.25);
+      await expect(count).toHaveText(`1 of ${order.length}`);
+      await tap(0.75);
+      await expect(count).toHaveText(`2 of ${order.length}`);
+      await tap(0.75);
+      await expect(count).toHaveText(`3 of ${order.length}`);
+      await tap(0.25);
+      await expect(count).toHaveText(`2 of ${order.length}`);
+      await expect(player(page)).toBeVisible();
+      // Nothing was selected on the way.
+      expect(await page.evaluate(() => String(getSelection()))).toBe("");
+    });
+  });
+}
+
+test("a real swipe of a finger moves, in Chromium, where Playwright can make one", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "Only Chromium takes a touch that moves from Playwright.");
+  await loadSample(page);
+  await openPlayer(page);
+  const start = await onImage(page, 0.8);
+  const end = await onImage(page, 0.2);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: start.x, y: start.y }] });
+  for (let step = 1; step <= 6; step += 1)
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [{ x: start.x + ((end.x - start.x) * step) / 6, y: start.y }],
+    });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect(page.locator("#player-count")).toHaveText(/^2 of /);
+});
+
+test.describe("the last card", () => {
+  test("has Replay and Download all as PNG, and no other card has them", async ({ page }) => {
+    await loadSample(page);
+    const order = await playerOrder(page);
+    await openPlayer(page);
+    const end = page.locator("#player-end");
+    for (let at = 0; at < order.length - 1; at += 1) {
+      await expect(end).toBeHidden();
+      await page.locator("#player-next").click();
+    }
+    await expect(page.locator("#player-count")).toHaveText(`${order.length} of ${order.length}`);
+    await expect(end).toBeVisible();
+    await expect(end.getByRole("button")).toHaveText(["Replay", "Download all as PNG"]);
+  });
+
+  test("Replay goes to the first card with auto-play off and the focus on Next", async ({ page }) => {
+    await loadOnClock(page);
+    const order = await playerOrder(page);
+    await openPlayer(page);
+    await goTo(page, "Summary");
+    await turnAutoOn(page);
+    const replay = page.locator("#player-replay");
+    await replay.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#player-count")).toHaveText(`1 of ${order.length}`);
+    await expect(shownName(page)).toHaveText(order[0] ?? "");
+    await expect(autoSwitch(page)).toHaveAttribute("aria-pressed", "false");
+    await expect(page.locator("#player-end")).toBeHidden();
+    await expect(page.locator("#player-next")).toBeFocused();
+    await page.clock.runFor(20_000);
+    await expect(page.locator("#player-count")).toHaveText(`1 of ${order.length}`);
+  });
+
+  test("Download all as PNG closes the player and saves the archive the page's button saves", async ({ page }) => {
+    await loadSample(page);
+    const order = await playerOrder(page);
+    await openPlayer(page);
+    await goTo(page, "Summary");
+    const [fromPlayer] = await Promise.all([page.waitForEvent("download"), page.locator("#player-download").click()]);
+    await expect(player(page)).toBeHidden();
+    await expect(page.locator("#status")).toHaveText(`Done. ${order.length} images saved in one file.`);
+    await expect(page.locator("#play")).toBeFocused();
+    const [fromPage] = await Promise.all([page.waitForEvent("download"), page.locator("#download-all").click()]);
+    expect(fromPlayer.suggestedFilename()).toBe(`sdr-wrapped-${cja.year}.zip`);
+    expect(fromPlayer.suggestedFilename()).toBe(fromPage.suggestedFilename());
+    const names = [...readZip(await saved(fromPlayer)).keys()];
+    expect(names).toHaveLength(order.length);
+    expect(names).toEqual([...readZip(await saved(fromPage)).keys()]);
+  });
 });

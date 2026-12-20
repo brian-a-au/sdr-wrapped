@@ -685,6 +685,22 @@ html.is-playing {
   background: var(--ink);
 }
 
+/*
+ * With auto-play on, the segment of the card shown fills over the six seconds the card stays
+ * (AUTO_MS in src/page/steps.ts, which a unit test holds this to). Each card gets a new segment,
+ * so the fill starts again for each one.
+ */
+.player.is-auto .player-segment.is-shown {
+  background: linear-gradient(var(--ink), var(--ink)) left / 0% 100% no-repeat var(--control);
+  animation: player-fill 6000ms linear forwards;
+}
+
+@keyframes player-fill {
+  to {
+    background-size: 100% 100%;
+  }
+}
+
 .player-head {
   display: flex;
   flex-wrap: wrap;
@@ -697,6 +713,13 @@ html.is-playing {
   margin: 0;
   font-size: 14px;
   color: var(--text-note);
+}
+
+.player-head-buttons {
+  display: flex;
+  gap: 8px 16px;
+  align-items: center;
+  margin-left: auto;
 }
 
 /* The stage grows into the room the other parts leave, and the card's name and buttons go under the image. */
@@ -728,16 +751,33 @@ html.is-playing {
   border: 0;
   border-radius: 24px;
   box-shadow: 0 0 0 1px var(--line);
+  /* A swipe sideways is the player's, and up or down scrolls. A drag selects no text. */
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .player-moves {
   display: flex;
   gap: 10px;
+  align-items: center;
   justify-content: space-between;
 }
 
 .player-moves .button {
   min-width: 120px;
+}
+
+/* "Replay" and "Download all as PNG", between "Previous" and "Next" on the last card. */
+.player-end {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+}
+
+.player-end .button {
+  min-width: 0;
 }
 
 /* What was read: one line, folded shut. It opens by itself when a file was not read. */
@@ -865,6 +905,12 @@ html.is-playing {
   *::after {
     transition-duration: 0.01ms !important;
   }
+
+  /* Auto-play still moves the cards, and the segment shown is full at once. */
+  .player.is-auto .player-segment.is-shown {
+    background: var(--ink);
+    animation: none;
+  }
 }
 
 @media (max-width: 900px) {
@@ -922,6 +968,16 @@ html.is-playing {
 
   .player-frame {
     padding: 14px 16px 16px;
+  }
+
+  /* On a phone, "Replay" and "Download all as PNG" take a line of their own, above "Previous" and "Next". */
+  .player-moves {
+    flex-wrap: wrap;
+  }
+
+  .player-end {
+    flex-basis: 100%;
+    order: -1;
   }
 
   .file {

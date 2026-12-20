@@ -1,5 +1,7 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { move, stepForKey } from "../../src/page/steps.ts";
+import { AUTO_MS, move, stepForKey, stepForPointer } from "../../src/page/steps.ts";
 
 describe("stepForKey", () => {
   it("goes to the next card on the right arrow, on a button or not", () => {
@@ -41,5 +43,56 @@ describe("move", () => {
   it("stays on the one card of a list of one", () => {
     expect(move(0, 1, "next")).toBe(0);
     expect(move(0, 1, "previous")).toBe(0);
+  });
+});
+
+describe("stepForPointer", () => {
+  // An image 400 pixels wide, so its middle is at 200.
+  const width = 400;
+
+  it("goes to the next card on a swipe to the left, and to the one before on a swipe to the right", () => {
+    expect(stepForPointer(-40, 0, 300, width)).toBe("next");
+    expect(stepForPointer(40, 0, 100, width)).toBe("previous");
+    expect(stepForPointer(-120, 30, 50, width)).toBe("next");
+    expect(stepForPointer(120, -30, 350, width)).toBe("previous");
+  });
+
+  it("needs 40 pixels sideways for a swipe", () => {
+    expect(stepForPointer(-39, 0, 300, width)).toBeNull();
+    expect(stepForPointer(39, 0, 100, width)).toBeNull();
+  });
+
+  it("takes a move as far up or down as sideways, or farther, as no swipe", () => {
+    expect(stepForPointer(-60, 60, 300, width)).toBeNull();
+    expect(stepForPointer(60, -60, 100, width)).toBeNull();
+    expect(stepForPointer(-60, 61, 300, width)).toBeNull();
+    expect(stepForPointer(0, 200, 300, width)).toBeNull();
+  });
+
+  it("takes a move of less than 10 pixels each way as a tap: on the left half the card before, else the next", () => {
+    expect(stepForPointer(0, 0, 100, width)).toBe("previous");
+    expect(stepForPointer(0, 0, 300, width)).toBe("next");
+    expect(stepForPointer(9, -9, 199, width)).toBe("previous");
+    expect(stepForPointer(-9, 9, 201, width)).toBe("next");
+  });
+
+  it("takes a tap on the middle as a tap on the right half", () => {
+    expect(stepForPointer(0, 0, 200, width)).toBe("next");
+  });
+
+  it("takes a move of 10 pixels, or between a tap and a swipe, as nothing", () => {
+    expect(stepForPointer(10, 0, 100, width)).toBeNull();
+    expect(stepForPointer(0, 10, 100, width)).toBeNull();
+    expect(stepForPointer(-10, 0, 300, width)).toBeNull();
+    expect(stepForPointer(25, 5, 300, width)).toBeNull();
+  });
+});
+
+describe("AUTO_MS", () => {
+  it("is six seconds, and the fill of the rail's segment in styles.css lasts as long", () => {
+    expect(AUTO_MS).toBe(6000);
+    const css = readFileSync(path.join(import.meta.dirname, "..", "..", "src", "styles.css"), "utf8");
+    const lengths = [...css.matchAll(/animation:\s*player-fill\s+(\d+)ms/g)].map((found) => Number(found[1]));
+    expect(lengths).toEqual([AUTO_MS]);
   });
 });

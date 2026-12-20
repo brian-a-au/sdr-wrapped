@@ -5,7 +5,7 @@
  * a time, and none while it is shut. Nothing the person does here is stored.
  */
 import { playerCount, playerSays } from "./describe.ts";
-import { move, type Step, stepForKey } from "./steps.ts";
+import { AUTO_MS, move, type Step, stepForKey, stepForPointer } from "./steps.ts";
 
 export interface PlayerCard {
   name: string;
@@ -28,11 +28,46 @@ const status = element("player-status", HTMLElement);
 const previous = element("player-previous", HTMLButtonElement);
 const next = element("player-next", HTMLButtonElement);
 const close = element("player-close", HTMLButtonElement);
+const auto = element("player-auto", HTMLButtonElement);
+const end = element("player-end", HTMLElement);
+const replay = element("player-replay", HTMLButtonElement);
+const downloadAll = element("player-download", HTMLButtonElement);
+// The page's own "Download all as PNG", which the one on the last card runs.
+const pageDownloadAll = element("download-all", HTMLButtonElement);
 
 /** The cards of the last draw, in the order the player shows them. */
 let cards: PlayerCard[] = [];
 /** The card shown, counted from 0. */
 let index = 0;
+/** The one timer of auto-play, while it is on. */
+let timer: ReturnType<typeof setTimeout> | undefined;
+
+function isAuto(): boolean {
+  return auto.getAttribute("aria-pressed") === "true";
+}
+
+/**
+ * Turns auto-play off: its timer, its switch and the fill of the rail. Every way it ends comes
+ * here: a move by hand, a press of a control of the card, the end of the last card, a close and a
+ * hidden tab.
+ */
+function stopAuto(): void {
+  clearTimeout(timer);
+  timer = undefined;
+  auto.setAttribute("aria-pressed", "false");
+  dialog.classList.remove("is-auto");
+}
+
+/** Starts the six seconds of the card shown again, with no other timer left running. */
+function startTimer(): void {
+  clearTimeout(timer);
+  timer = setTimeout(() => {
+    timer = undefined;
+    // After the last card's six seconds, auto-play is over, and the player stays there.
+    if (index >= cards.length - 1 || !dialog.open) stopAuto();
+    else step("next");
+  }, AUTO_MS);
+}
 
 /**
  * Marks a move button off at an end. It keeps the focus and stays in the tab order, so a key held
@@ -63,13 +98,24 @@ function show(at: number, andSay: boolean): void {
   rail.replaceChildren(
     ...cards.map((_, segment) => {
       const part = document.createElement("span");
-      part.className = segment <= index ? "player-segment is-full" : "player-segment";
+      // A new segment for each card shown, so its fill starts again.
+      part.className =
+        segment < index ? "player-segment is-full" : segment === index ? "player-segment is-full is-shown" : "player-segment";
       return part;
     }),
   );
   setOff(previous, index === 0);
   setOff(next, index === cards.length - 1);
+  end.hidden = index !== cards.length - 1;
   if (andSay) say();
+  if (isAuto()) startTimer();
+}
+
+/** A move by the person, which ends auto-play. Past an end there is no move, and nothing changes. */
+function stepByHand(to: Step): void {
+  if (move(index, cards.length, to) === index) return;
+  stopAuto();
+  step(to);
 }
 
 function step(to: Step): void {
@@ -104,12 +150,76 @@ play.addEventListener("click", () => {
 });
 
 previous.addEventListener("click", () => {
-  if (!isOff(previous)) step("previous");
+  if (!isOff(previous)) stepByHand("previous");
 });
 next.addEventListener("click", () => {
-  if (!isOff(next)) step("next");
+  if (!isOff(next)) stepByHand("next");
 });
 close.addEventListener("click", () => dialog.close());
+
+auto.addEventListener("click", () => {
+  if (isAuto()) {
+    stopAuto();
+    return;
+  }
+  auto.setAttribute("aria-pressed", "true");
+  dialog.classList.add("is-auto");
+  startTimer();
+});
+
+// "Replay" goes back to the first card. It hides itself there, so the focus goes to "Next".
+replay.addEventListener("click", () => {
+  stopAuto();
+  show(0, true);
+  next.focus();
+});
+
+// Closes the player and runs the page's own button, so the page's status says how it went. The
+// focus goes to "Play" first: the page gives it back there when the archive is made.
+downloadAll.addEventListener("click", () => {
+  stopAuto();
+  dialog.close();
+  play.focus();
+  pageDownloadAll.click();
+});
+
+// A press of a control of the card, e.g., "Alt text" or the hide switch, ends auto-play. This runs
+// before the control's own click, so a redraw by the hide switch starts no timer.
+stage.addEventListener(
+  "click",
+  (event) => {
+    if (event.target instanceof Element && event.target.closest("button")) stopAuto();
+  },
+  true,
+);
+
+// A hidden tab ends auto-play, so no card goes by unseen.
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") stopAuto();
+});
+
+/**
+ * A swipe or a tap on the image. Only a pointer that goes down on the image is followed, so the
+ * card's buttons stay buttons. The move is made on the pointer's way up, once: the mouse events
+ * and the click that a touch also gives are not listened to.
+ */
+let down: { id: number; x: number; y: number; at: number; width: number } | null = null;
+stage.addEventListener("pointerdown", (event) => {
+  const image = event.target instanceof Element ? event.target.closest(".card-image") : null;
+  if (!image || !event.isPrimary || event.button !== 0) return;
+  const box = image.getBoundingClientRect();
+  down = { id: event.pointerId, x: event.clientX, y: event.clientY, at: event.clientX - box.left, width: box.width };
+});
+dialog.addEventListener("pointerup", (event) => {
+  if (!down || event.pointerId !== down.id) return;
+  const to = stepForPointer(event.clientX - down.x, event.clientY - down.y, down.at, down.width);
+  down = null;
+  if (to) stepByHand(to);
+});
+// The browser took the pointer, e.g., for a scroll up or down.
+dialog.addEventListener("pointercancel", () => {
+  down = null;
+});
 
 document.addEventListener("keydown", (event) => {
   if (!dialog.open || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
@@ -117,7 +227,7 @@ document.addEventListener("keydown", (event) => {
   if (!to) return;
   // Space would scroll the dialog, and an arrow would move the page's own focus.
   event.preventDefault();
-  step(to);
+  stepByHand(to);
 });
 
 // A click on the dark ground closes. The ground belongs to the dialog itself, whose frame fills
@@ -134,6 +244,8 @@ dialog.addEventListener("click", (event) => {
 
 // Escape, "Close" and a click on the ground all end here.
 dialog.addEventListener("close", () => {
+  stopAuto();
+  down = null;
   stage.replaceChildren();
   rail.replaceChildren();
   count.textContent = "";

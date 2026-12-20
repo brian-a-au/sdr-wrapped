@@ -161,12 +161,23 @@
           <div id="player-rail" class="player-rail" aria-hidden="true"></div>
           <div class="player-head">
             <p id="player-count" class="player-count"></p>
-            <button type="button" id="player-close" class="button button-small">Close</button>
+            <div class="player-head-buttons">
+              <button type="button" id="player-auto" class="switch" aria-pressed="false">
+                <span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
+                <span>Auto-play</span>
+              </button>
+              <button type="button" id="player-close" class="button button-small">Close</button>
+            </div>
           </div>
         </div>
         <div id="player-stage" class="player-stage"></div>
         <div class="player-moves">
           <button type="button" id="player-previous" class="button button-outline">Previous</button>
+          <!-- On the last card only. -->
+          <div id="player-end" class="player-end" hidden>
+            <button type="button" id="player-replay" class="button button-outline">Replay</button>
+            <button type="button" id="player-download" class="button button-outline">Download all as PNG</button>
+          </div>
           <button type="button" id="player-next" class="button button-solid">Next</button>
         </div>
         <p id="player-status" class="visually-hidden" role="status"></p>
