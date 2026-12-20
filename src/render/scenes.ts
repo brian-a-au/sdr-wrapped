@@ -510,7 +510,9 @@ function roomForTwo(functionsAt: (sizes: readonly number[]) => Block, used: (fun
  * It takes one line at the largest size that fits, or two lines for a name too long for one line
  * at the smallest size. When two lines at the smallest size have no room, the detail is set
  * smaller first, then the space between the groups goes down, to no less than 16. Only when that
- * is not enough is the name cut. No row is ever dropped, since the alt text says every row.
+ * is not enough is the name cut after one line. A name that two lines do not hold either gets the
+ * same help, since two lines show more of it, and is cut with three dots at the end of the second.
+ * No row is ever dropped, since the alt text says every row.
  */
 function favoriteFunctionGroups(measure: Measure, words: FavoriteFunctionWords, context: SceneContext): Grouped {
   const theme = INK;
@@ -534,7 +536,7 @@ function favoriteFunctionGroups(measure: Measure, words: FavoriteFunctionWords, 
   const functions = functionsAt(DETAIL_SIZES);
   // The favorite takes the room the rest leaves, so the four groups keep the least gap between them.
   const room = roomLeft(used(functions), 4);
-  if (room < two && wholeLines(measure, words.favorite, smallest) === 2) {
+  if (room < two && wholeLines(measure, words.favorite, smallest) > 1) {
     const smaller = roomForTwo(functionsAt, used, two);
     if (smaller !== null) {
       const favorite = text(measure, words.favorite, {

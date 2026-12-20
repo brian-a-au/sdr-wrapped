@@ -1704,10 +1704,12 @@ describe("scenes with words that are hard to fit", () => {
       const three = drawn({ ...sample, favorite: approximate, detail: twoFamilies, rows: sample.rows.slice(0, 3) }, square);
       expect(three.detail).toEqual([34, 34]);
       expect(three.gap).toBeGreaterThanOrEqual(40);
-      // A name that two lines at 72 cannot hold is cut, and nothing gives way for it.
+      // A name that two lines at 72 cannot hold is cut, yet the detail gives way for it as for a name
+      // of two lines, since two lines show more of it than one.
       const cut = drawn({ ...sample, favorite: regression, detail: twoFamilies }, square);
-      expect(cut.detail).toEqual([34, 34]);
-      expect(cut.lines).toHaveLength(1);
+      expect(cut.detail).toEqual([30, 30]);
+      expect(cut.lines.map((line) => line.font.size)).toEqual([72, 72]);
+      expect(cut.lines[1]!.text.endsWith("…")).toBe(true);
       expect(cut.gap).toBeGreaterThanOrEqual(40);
     });
 
@@ -1736,9 +1738,43 @@ describe("scenes with words that are hard to fit", () => {
         checkScene(scene);
         expect(leastGap(cardGroups(measure, card, square)!)).toBeGreaterThanOrEqual(40);
       }
-      // With the sample's four rows the room allows one line only, and since two lines would not hold
-      // the name either, nothing gives way for it.
-      expect(drawn({ ...sample, favorite: regression }, square).lines).toHaveLength(1);
+      // With the sample's four rows the room allows one line only, so the detail gives way, and the
+      // name is still cut after two lines, not one.
+      const four = drawn({ ...sample, favorite: regression }, square);
+      expect(four.lines.map((line) => line.font.size)).toEqual([72, 72]);
+      expect(four.lines[1]!.text.endsWith("…")).toBe(true);
+      expect(four.detail).toEqual([30, 30]);
+    });
+
+    it("is cut after two lines at 72, not one, with a detail of two lines and four next rows, in the square and the story", () => {
+      // The test's measure needs three lines at 72 for the first name. The second is one word wider
+      // than the card, which is broken into pieces of a line each. Neither is whole on two lines,
+      // yet two lines show more of it than one, so the detail and the gaps give way as for a name of two lines.
+      expect(sample.rows).toHaveLength(4);
+      for (const favorite of [
+        "Approximate count distinct percentage change over time",
+        "Approximatecountdistinctpercentagechangeovertime",
+      ]) {
+        const card = { ...sample, favorite, detail: twoFamilies };
+        for (const context of [square, story]) {
+          const { lines, detail, gap } = drawn(card, context);
+          expect(
+            lines.map((line) => line.font.size),
+            `${favorite} in the ${context.shape}`,
+          ).toEqual([72, 72]);
+          expect(lines[1]!.text.endsWith("…")).toBe(true);
+          expect(detail).toHaveLength(2);
+          for (const size of detail) expect(size).toBeLessThan(34);
+          expect(gap).toBeGreaterThanOrEqual(16);
+          const scene = cardScene(card, context, measure);
+          expect(
+            namesIn(
+              scene,
+              sample.rows.map((row) => row.name),
+            ),
+          ).toHaveLength(4);
+        }
+      }
     });
 
     it("sets the detail at 34, 30 or 26, the largest whose two lines hold it, and cuts it at 26 only when none does", () => {
