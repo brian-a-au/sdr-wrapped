@@ -389,8 +389,8 @@ function busiestMonthWords(card: BusiestMonthCard): BusiestMonthWords {
     name: "Busiest month",
     lead: "Your busiest month was",
     month: MONTHS[card.busiest] ?? "",
-    detail: `${createsAndEdits(card.months[card.busiest] ?? 0)}. Something was launching.`,
-    chartLabel: `Creates and edits by month: highest in ${at(card.busiest)}${lowest}.`,
+    detail: `${changes(card.months[card.busiest] ?? 0, card.createdKnown, card.counted)}. Something was launching.`,
+    chartLabel: `${card.createdKnown ? "Creates and edits" : "Created or edited"} by month: highest in ${at(card.busiest)}${lowest}.`,
     bars: card.months.map((value, month) => {
       const name = MONTHS[month] ?? "";
       return { letter: name.charAt(0), short: name.slice(0, 3), value, top: month === card.busiest };
@@ -856,10 +856,12 @@ export function summaryWords(cards: Cards, options: SummaryOptions): SummaryWord
     else tiles.push({ label: "CREATED", big: number(count), small: counted });
   }
   if (busiestMonth) {
+    const most = busiestMonth.months[busiestMonth.busiest] ?? 0;
+    // The tile is small, so it names no family, as "5 creates and edits" names none. The card names them.
     tiles.push({
       label: "BUSIEST MONTH",
       big: MONTHS[busiestMonth.busiest] ?? "",
-      small: createsAndEdits(busiestMonth.months[busiestMonth.busiest] ?? 0),
+      small: busiestMonth.createdKnown ? createsAndEdits(most) : `${number(most)} created or edited`,
     });
   }
   const first = topBuilders?.builders[0];
@@ -888,14 +890,16 @@ export function summaryWords(cards: Cards, options: SummaryOptions): SummaryWord
   if (mostComplex) tiles.push({ label: "MOST COMPLEX", big: `${Math.round(mostComplex.score)} / ${MAX_SCORE}`, small: "complexity score" });
   if (tiles.length === 0) return null;
 
-  const snapshots = yearInNumbers?.snapshots ?? 0;
-  // A year with grades and no snapshot says how many grades it is from. A glow-up has two or more.
+  // The tiles come from the snapshots the cards read. Only a year with no snapshot at all is from its grades. A glow-up has two or more.
+  const { snapshots } = cards;
   const from =
-    snapshots > 0
-      ? `From ${number(snapshots)} ${snapshots === 1 ? "snapshot" : "snapshots"}.`
-      : glowUp
+    snapshots === null
+      ? glowUp
         ? `From ${number(glowUp.grades)} grades.`
-        : "";
+        : ""
+      : snapshots === 0
+        ? "From a later snapshot."
+        : `From ${number(snapshots)} ${snapshots === 1 ? "snapshot" : "snapshots"}.`;
   return {
     key: "summary",
     name: "Summary",

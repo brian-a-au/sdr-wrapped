@@ -186,6 +186,20 @@ describe("fileRows", () => {
     ).toEqual(["no-zone.json", "with-zone.json"]);
   });
 
+  it("lists the read files by their days in the zone, as the chip and the cards take them", () => {
+    // By digits, the time as written is first. In Los Angeles, the moment falls on June 30.
+    const files = load([
+      ["written.json", cjaAt("2026-07-01 00:30:00")],
+      ["moment.json", cjaAt("2026-07-01 01:00:00 UTC")],
+    ]).files;
+    const days = (zone: string) => fileRows(files, zone).map((row) => `${row.name} ${row.detail.split(".")[0] ?? ""}`);
+    expect(days("America/Los_Angeles")).toEqual([
+      "moment.json Data view snapshot, Jun 30, 2026",
+      "written.json Data view snapshot, Jul 1, 2026",
+    ]);
+    expect(days("UTC")).toEqual(["written.json Data view snapshot, Jul 1, 2026", "moment.json Data view snapshot, Jul 1, 2026"]);
+  });
+
   it("writes each day in the zone, and a time with no zone as written", () => {
     const files = load([
       ["moment.json", cjaAt("2026-01-28 20:00:00 UTC")],
@@ -275,6 +289,12 @@ describe("cardsNote", () => {
   it("names the size of the shape chosen", () => {
     expect(cardsNote(6, 2026, "square")).toBe("6 cards and a summary for 2026. Each is a 1080 by 1080 image.");
     expect(cardsNote(6, 2026, "story")).toBe("6 cards and a summary for 2026. Each is a 1080 by 1920 image.");
+  });
+
+  it("says no summary when there is none", () => {
+    expect(cardsNote(2, 2026, "square", false)).toBe("2 cards for 2026. Each is a 1080 by 1080 image.");
+    expect(cardsNote(2, 2026, "square", true)).toBe("2 cards and a summary for 2026. Each is a 1080 by 1080 image.");
+    expect(cardsNote(1, 2026, "story", false)).toBe("1 card for 2026. It is a 1080 by 1920 image.");
   });
 });
 

@@ -22,6 +22,11 @@ function firstRecord(data: Json, section: string, key: string): Json {
   return ((data[section] as Json)[key] as Json[])[0]!;
 }
 
+/** Made-up tags, e.g., "t0", "t1". */
+function names(count: number): string[] {
+  return Array.from({ length: count }, (_, index) => `t${index}`);
+}
+
 describe("cja_auto_sdr JSON output", () => {
   it("reads the data view, the time inside the file, and every family", () => {
     const { snapshot, notes } = readSnapshot(cjaOutput());
@@ -128,6 +133,65 @@ describe("cja_auto_sdr JSON output", () => {
       (_, index) => `metrics/test_${index}`,
     );
     expect(readSnapshot(many).snapshot.calculatedMetrics[0]?.metricReferences).toBe(75);
+  });
+
+  it("says when a list of tags or metric references has more than 50,000 entries, written as a list, a comma list or a JSON list in text", () => {
+    const ways: Array<[string, (count: number) => unknown]> = [
+      ["a list", (count) => names(count)],
+      ["a comma list", (count) => names(count).join(",")],
+      ["a JSON list in text", (count) => JSON.stringify(names(count))],
+    ];
+    for (const [way, write] of ways) {
+      const tags = cjaOutput();
+      firstRecord(tags, "segments", "segments").tags = write(50_001);
+      expect(badMessage(tags), way).toBe(
+        "This looks like cja_auto_sdr output, but segments.segments[0].tags has more than 50,000 entries.",
+      );
+      const references = cjaOutput();
+      firstRecord(references, "calculated_metrics", "metrics").metric_references = write(50_001);
+      expect(badMessage(references), way).toBe(
+        "This looks like cja_auto_sdr output, but calculated_metrics.metrics[0].metric_references has more than 50,000 entries.",
+      );
+
+      const most = cjaOutput();
+      firstRecord(most, "segments", "segments").tags = write(50_000);
+      firstRecord(most, "calculated_metrics", "metrics").metric_references = write(50_000);
+      const { snapshot } = readSnapshot(most);
+      expect(snapshot.segments[0]?.tags, way).toEqual(names(50));
+      expect(snapshot.calculatedMetrics[0]?.metricReferences, way).toBe(50_000);
+    }
+  });
+
+  it("reads a comma list of 60 tags, and keeps the first 50", () => {
+    const sixty = cjaOutput();
+    const tags = Array.from({ length: 60 }, (_, index) => `tag ${index}`);
+    firstRecord(sixty, "segments", "segments").tags = tags.join(", ");
+    expect(readSnapshot(sixty).snapshot.segments[0]?.tags).toEqual(tags.slice(0, 50));
+  });
+
+  it("says when a share count is not a whole number of 0 or more, and reads 3.0 as 3", () => {
+    for (const [key, value] of [
+      ["shared_to_count", 3.5],
+      ["shared_to_count", -1],
+      ["shared_to", 0.5],
+    ] as const) {
+      const data = cjaOutput();
+      const record = firstRecord(data, "segments", "segments");
+      delete record.shared_to_count;
+      record[key] = value;
+      expect(badMessage(data), `${key} ${value}`).toBe(
+        `This looks like cja_auto_sdr output, but segments.segments[0].${key} is not a whole number of 0 or more.`,
+      );
+    }
+    for (const [written, count] of [
+      ["3.0", 3],
+      ["0", 0],
+    ] as const) {
+      const data = cjaOutput();
+      firstRecord(data, "segments", "segments").shared_to_count = "COUNT";
+      const reading = readFile("any-name.json", text(data).replace('"COUNT"', written));
+      expect(reading.status === "read" && reading.item.kind === "snapshot" && reading.item.segments[0]?.sharedTo, written).toBe(count);
+    }
   });
 
   it("says when the functions or the metric references are of the wrong type", () => {

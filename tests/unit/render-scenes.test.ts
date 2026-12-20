@@ -956,6 +956,40 @@ describe("scenes with words that are hard to fit", () => {
       footnote: "Every component in the data view.",
     },
     {
+      // The longest busiest month tile: the files give no created dates.
+      key: "summary",
+      name: "Summary",
+      eyebrow: "SDR WRAPPED",
+      title: sentence,
+      year: "2026",
+      tiles: [
+        { label: "CHANGES", big: "1,234,567", small: "segments and calc metrics, created or edited" },
+        { label: "BUSIEST MONTH", big: "September", small: "1,234,567 created or edited" },
+        { label: "NAMING STYLE", big: "Version Collector", small: "100% described" },
+        { label: "GREW BY", big: "+1,234,567", small: "dimensions and metrics" },
+        { label: "VINTAGE AWARD", big: "Since 2009", small: "17 years without an edit" },
+        { label: "MOST COMPLEX", big: "100 / 100", small: "complexity score" },
+      ],
+      footnote: "From a later snapshot.",
+      credit: "Made with sdr-wrapped · brian-a-au.github.io/sdr-wrapped",
+    },
+    {
+      // The longest detail: the files give no created dates.
+      key: "busiest-month",
+      name: "Busiest month",
+      lead: "Your busiest month was",
+      month: "September",
+      detail: "1,234,567 segments and calculated metrics created or edited. Something was launching.",
+      chartLabel: "Created or edited by month: highest in September at 1,234,567, lowest in February at 0.",
+      bars: Array.from({ length: 12 }, (_, month) => ({
+        letter: "JFMAMJJASOND".charAt(month),
+        short: "",
+        value: month === 8 ? 1_234_567 : month * 99_999,
+        top: month === 8,
+      })),
+      footnote: "Segments and calculated metrics, by modified dates. The files give no created dates.",
+    },
+    {
       key: "summary",
       name: "Summary",
       eyebrow: "SDR WRAPPED",
@@ -1060,6 +1094,13 @@ describe("scenes with words that are hard to fit", () => {
       const drawn = words(cardScene(summary, { year: YEAR, implementation: "Ours", shape: "square" }, measure));
       expect(drawn).toContain("…, 2026");
     }
+  });
+
+  it("draw the longest busiest month tile with no created dates whole, with no family named and nothing cut", () => {
+    const summary = hard.find((one) => one.key === "summary") as SummaryWords;
+    const scene = cardScene({ ...summary, title: "Ours" }, { year: YEAR, implementation: "Ours", shape: "square" }, measure);
+    // It may take two lines, as other tiles do, but every word is there and nothing is cut.
+    expect(words(scene)).toContain("BUSIEST MONTH September 1,234,567 created or edited NAMING STYLE");
   });
 
   it("put a short score on one line of its tile, also a score of 100", () => {

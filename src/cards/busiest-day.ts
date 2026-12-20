@@ -28,7 +28,7 @@ export interface BusiestDayCard {
   createdKnown: boolean;
   /**
    * True when a time it counts is as the file writes it, so its day is not cut in the zone. Also
-   * true when the files end on a day of the year and the time of the snapshot that ends them is as written.
+   * true when the files end on the day of the snapshot, before the year ends, and its time is as written.
    */
   asWritten: boolean;
   /** The creates and edits of each day of the year in the zone, January 1 first: 365 or 366 days. */
@@ -74,8 +74,10 @@ export function busiestDay(view: YearView): BusiestDayCard | null {
   const most = Math.max(...byWeekday);
   // The files speak for the whole year once a snapshot was taken after it. Else up to the day of the newest snapshot.
   const taken = view.dateOf(view.reference.takenAt);
-  const knownDays = view.afterYear ? days.length : Math.max(dayOfYear(year, taken.month, taken.day) + 1, last);
-  const endWritten = knownDays < days.length && isWritten(view.reference.takenAt);
+  const takenDays = dayOfYear(year, taken.month, taken.day) + 1;
+  const knownDays = view.afterYear ? days.length : Math.max(takenDays, last);
+  // The end is as written only when the files end on the day of the snapshot, not of a later change.
+  const endWritten = knownDays < days.length && knownDays === takenDays && isWritten(view.reference.takenAt);
   return {
     day: top.key,
     weekday: WEEKDAYS[top.weekday] ?? "Monday",

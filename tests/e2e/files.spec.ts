@@ -61,6 +61,94 @@ test("files loaded in two steps are kept together, and a file loaded twice is le
   ]);
 });
 
+test("a load that fails while it is shown leaves the files held before it, and the next load works", async ({ page }) => {
+  await page.goto("./");
+  // The test, not the page, makes the browser fail once while the page shows the files.
+  await page.evaluate(() => {
+    Object.defineProperty(HTMLElement.prototype, "replaceChildren", {
+      configurable: true,
+      value() {
+        Reflect.deleteProperty(HTMLElement.prototype, "replaceChildren");
+        throw new Error("A failure made by the test.");
+      },
+    });
+  });
+  await chooseFiles(page, [fixture("cja", "cja-sdr-2026-01.json")]);
+  await expect(page.locator("#status")).toHaveText("Something went wrong while reading. Reload the page and try again.");
+
+  await chooseFiles(page, [fixture("cja", "cja-sdr-2026-02.json")]);
+  await expect(page.locator("#status")).toHaveText("Done. 1 of 1 read.");
+  await expect(page.locator("#chips > *").nth(2)).toHaveText("1 snapshot, Feb 2026");
+});
+
+test("after a load that fails, a change of the zone or the year draws the files held, never the failed ones", async ({ page }) => {
+  await page.goto("./");
+  await chooseFiles(page, [fixture("cja", "cja-sdr-2026-01.json")]);
+  await expect(page.locator("#chips > *").nth(2)).toHaveText("1 snapshot, Jan 2026");
+  const cards = await page.locator("#card-list article").count();
+  // The test, not the page, makes the browser fail once while the page shows the next file.
+  await page.evaluate(() => {
+    Object.defineProperty(HTMLElement.prototype, "replaceChildren", {
+      configurable: true,
+      value() {
+        Reflect.deleteProperty(HTMLElement.prototype, "replaceChildren");
+        throw new Error("A failure made by the test.");
+      },
+    });
+  });
+  await chooseFiles(page, [fixture("cja", "cja-sdr-2026-02.json")]);
+  await expect(page.locator("#status")).toHaveText("Something went wrong while reading. Reload the page and try again.");
+  // The cards, and so "Download all", are those of the files held.
+  await expect(page.locator("#card-list article")).toHaveCount(cards);
+
+  await page.getByLabel("Time zone", { exact: true }).selectOption("America/Los_Angeles");
+  await expect(page.locator("#chips > *").nth(2)).toHaveText("1 snapshot, Jan 2026");
+  await expect(page.locator("#card-list article")).toHaveCount(cards);
+  await page.getByLabel("Year", { exact: true }).selectOption(String(cja.year));
+  await expect(page.locator("#chips > *").nth(2)).toHaveText("1 snapshot, Jan 2026");
+  await expect(page.locator("#card-list article")).toHaveCount(cards);
+
+  // The same file loads now, and its cards are more than those of the file held: the checks above could tell them apart.
+  await chooseFiles(page, [fixture("cja", "cja-sdr-2026-02.json")]);
+  await expect(page.locator("#chips > *").nth(2)).toHaveText("2 snapshots, Jan to Feb");
+  expect(await page.locator("#card-list article").count()).toBeGreaterThan(cards);
+});
+
+test("after a load of another implementation that fails while its cards are drawn, the name typed stays on the field and the cards", async ({
+  page,
+}) => {
+  await page.goto("./");
+  await page.getByRole("button", { name: "Try with sample AA SDR data" }).click();
+  await expect(page.locator("#card-list article svg")).toHaveCount(10);
+  const field = page.getByLabel("Name on the cards");
+  await field.fill("Orbit Lab");
+  const summary = page.getByRole("article", { name: "Summary", exact: true }).locator("svg text");
+  await expect.poll(async () => (await summary.allTextContents()).join(" ")).toContain("Orbit Lab, ");
+  // The test, not the page, makes the browser fail once, as the cards of the next load are put on the page.
+  // Every other call goes through. The stand-in removes itself when it throws.
+  await page.evaluate(() => {
+    Object.defineProperty(HTMLElement.prototype, "replaceChildren", {
+      configurable: true,
+      value(this: HTMLElement, ...nodes: Array<Node | string>) {
+        if (this.id !== "card-list") return Element.prototype.replaceChildren.apply(this, nodes);
+        Reflect.deleteProperty(HTMLElement.prototype, "replaceChildren");
+        throw new Error("A failure made by the test.");
+      },
+    });
+  });
+  // Files of the person's own from another implementation take the sample's place.
+  await chooseFiles(page, [fixture("cja", "cja-sdr-2026-01.json")]);
+  await expect(page.locator("#status")).toHaveText("Something went wrong while reading. Reload the page and try again.");
+
+  await expect(field).toHaveValue("Orbit Lab");
+  await expect.poll(async () => (await summary.allTextContents()).join(" ")).toContain("Orbit Lab, ");
+  expect((await summary.allTextContents()).join(" ")).not.toContain(cja.implementation.name);
+  // A redraw keeps it too.
+  await page.getByLabel("Time zone", { exact: true }).selectOption("America/Los_Angeles");
+  await expect(field).toHaveValue("Orbit Lab");
+  await expect.poll(async () => (await summary.allTextContents()).join(" ")).toContain("Orbit Lab, ");
+});
+
 test("a file the page cannot use gets a plain message", async ({ page }) => {
   await page.goto("./");
   const fallback = JSON.parse(fixtureText("grader", "grade-2026-01.json")) as Record<string, unknown>;

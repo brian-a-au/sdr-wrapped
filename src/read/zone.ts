@@ -5,8 +5,10 @@
  * with no "Z" (see src/read/time.ts). A moment falls on the date it has in the zone. A time as
  * written keeps its own digits in every zone, since the page cannot tell which moment it was.
  *
- * This file imports nothing, so the readers and the cards can both use it.
+ * It imports only compare.ts and time.ts, which import no card, so the readers and the cards can both use it.
  */
+import { byCodeUnit } from "./compare.ts";
+import { digitsOf } from "./time.ts";
 
 export interface LocalDate {
   year: number;
@@ -87,4 +89,28 @@ export function localDate(time: string, zone: string): LocalDate {
     // The formatter always gives a weekday. Were it missing, the weekday would be Monday.
     Math.max(0, WEEKDAYS.indexOf(parts.get("weekday") ?? "")),
   );
+}
+
+/** Cuts each time once, in one zone, since cutting is the slow part. */
+export function cutIn(zone: string): (time: string) => LocalDate {
+  const dates = new Map<string, LocalDate>();
+  return (time) => {
+    let date = dates.get(time);
+    if (!date) {
+      date = localDate(time, zone);
+      dates.set(time, date);
+    }
+    return date;
+  };
+}
+
+/**
+ * Compares two model times by their dates in the zone, and by their digits when the dates are level.
+ * The model orders its times by their digits alone. A time as written and a moment a few hours apart
+ * can then be in one order by digits and in the other by date, so whatever shows a first and a last
+ * day takes them in this order. With times all of one kind, it is the order of the digits.
+ * `cut` gives the date of a time in the zone, e.g., from cutIn.
+ */
+export function byDate(cut: (time: string) => LocalDate): (a: string, b: string) => number {
+  return (a, b) => byCodeUnit(cut(a).key, cut(b).key) || byCodeUnit(digitsOf(a), digitsOf(b));
 }

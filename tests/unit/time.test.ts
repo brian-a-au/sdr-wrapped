@@ -86,6 +86,14 @@ describe("parseTimestamp", () => {
     }
   });
 
+  it("gives null for a short word it does not know as a zone after a date with no time, and reads a short zone it knows", () => {
+    for (const bad of ["2026-03-28 notes", "2026-03-28 XYZ", "2026-03-28 JST"]) expect(parseTimestamp(bad), bad).toBeNull();
+    expect(parseTimestamp("2026-03-28 UTC")).toEqual({ iso: "2026-03-28T00:00:00.000Z", zoneGuessed: null });
+    expect(parseTimestamp("2026-03-28 PST")).toEqual({ iso: "2026-03-28T08:00:00.000Z", zoneGuessed: null });
+    // After a time, a short word it does not know is kept for the note, and the time is kept as written.
+    expect(parseTimestamp("2026-03-28 09:00 JST")).toEqual({ iso: "2026-03-28T09:00:00.000", zoneGuessed: "JST" });
+  });
+
   it("gives null for text that is not a time", () => {
     for (const bad of [
       "",

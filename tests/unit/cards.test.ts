@@ -1,7 +1,9 @@
 /** The rules of each card, on small hand-made models. */
 import { describe, expect, it } from "vitest";
+import { archetype } from "../../src/cards/archetype.ts";
 import { ARCHETYPE_RULES } from "../../src/cards/archetype-rules.ts";
 import { buildCards } from "../../src/cards/index.ts";
+import { viewYear } from "../../src/cards/year-view.ts";
 import { at, built, derived, field, modelOf, snapshot } from "./helpers/model.ts";
 
 const YEAR = 2026;
@@ -1006,5 +1008,25 @@ describe("archetype", () => {
     expect(buildCards(keeper, YEAR - 1).archetype).toBeNull();
     // The same snapshot in its own year is the keeper.
     expect(buildCards(keeper, YEAR).archetype).toMatchObject({ label: "The keeper", snapshots: 1 });
+  });
+
+  it("reads the highest score of a very large snapshot, with 50,000 scored components in each of three families", () => {
+    const functionsUsed = ["A", "B", "C", "D", "E", "F", "G", "H"];
+    const scored = (index: number) => ({ functionsUsed, complexityScore: index === 77_777 ? 93 : index % 80 });
+    const model = modelOf(
+      snapshot("2026-06-30", {
+        segments: Array.from({ length: 50_000 }, (_, index) => built(`s${index}`, scored(index))),
+        calculatedMetrics: Array.from({ length: 50_000 }, (_, index) => built(`c${index}`, scored(50_000 + index))),
+        derivedFields: Array.from({ length: 50_000 }, (_, index) => derived(`f${index}`, scored(100_000 + index))),
+      }),
+    );
+    const view = viewYear(model, YEAR, "UTC");
+    expect(view).not.toBeNull();
+    expect(archetype(view!)).toEqual({
+      label: "The architect",
+      functionsInUse: 8,
+      highestScore: 93,
+      counted: ["segment", "calculatedMetric", "derivedField"],
+    });
   });
 });

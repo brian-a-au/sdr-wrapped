@@ -1,9 +1,9 @@
 /** The words of each card. The CJA year must read as the mockup does. */
 import { describe, expect, it } from "vitest";
 import { buildCards, type Cards } from "../../src/cards/index.ts";
-import { cardTexts, type CardText } from "../../src/cards/text.ts";
+import { cardTexts, type CardText, summaryWords } from "../../src/cards/text.ts";
 import { expectedCounts, loadFixtures, modelOf as fixtureModel } from "./helpers/fixtures.ts";
-import { at, built, field, modelOf, snapshot } from "./helpers/model.ts";
+import { at, built, derived, field, grade, modelOf, snapshot, withGrades } from "./helpers/model.ts";
 
 const { cja, aa } = expectedCounts();
 const YEAR = 2026;
@@ -15,6 +15,7 @@ function byKey(texts: CardText[]): Record<string, CardText> {
 const none: Cards = {
   year: YEAR,
   zone: "UTC",
+  snapshots: null,
   yearInNumbers: null,
   busiestMonth: null,
   busiestDay: null,
@@ -792,5 +793,96 @@ describe("the words for other numbers", () => {
     expect(words).not.toMatch(/\b(bad|unused|worst|messy|poor|fail|lazy)\b/);
     // The approved card never points at the rest.
     expect(JSON.stringify(texts.approved).toLowerCase()).not.toMatch(/\b(only|unapproved|still|not|yet|missing)\b/);
+  });
+});
+
+describe("the busiest month with no created dates", () => {
+  // Five segments edited in April. The files give modified dates only.
+  const april = modelOf(
+    snapshot("2026-05-10", {
+      segments: ["a", "b", "c", "d", "e"].map((id, index) => built(id, { modified: at(`2026-04-0${index + 1}`) })),
+    }),
+  );
+  const cards = buildCards(april, YEAR);
+
+  it("says created or edited, as the busiest day and the year in numbers do", () => {
+    expect(byKey(cardTexts(cards))["busiest-month"]).toMatchObject({
+      lines: [
+        "Your busiest month was",
+        "April",
+        "5 segments created or edited. Something was launching.",
+        "Created or edited by month: highest in April at 5, lowest in January at 0.",
+        "Jan 0, Feb 0, Mar 0, Apr 5, May 0, Jun 0, Jul 0, Aug 0, Sep 0, Oct 0, Nov 0, Dec 0",
+      ],
+      footnote: "Segments, by modified dates. The files give no created dates.",
+    });
+    // The tile is small, so it names no family, as "5 creates and edits" names none.
+    expect(summaryWords(cards, { implementationName: "Ours", sample: false })?.tiles).toContainEqual({
+      label: "BUSIEST MONTH",
+      big: "April",
+      small: "5 created or edited",
+    });
+  });
+
+  it("says 1 created or edited on the summary's tile for one change", () => {
+    const one = buildCards(modelOf(snapshot("2026-05-10", { segments: [built("a", { modified: at("2026-04-01") })] })), YEAR);
+    expect(summaryWords(one, { implementationName: "Ours", sample: false })?.tiles).toContainEqual({
+      label: "BUSIEST MONTH",
+      big: "April",
+      small: "1 created or edited",
+    });
+  });
+
+  it("says creates and edits when the files give created dates", () => {
+    const created = buildCards(
+      modelOf(snapshot("2026-05-10", { segments: ["a", "b"].map((id) => built(id, { created: at("2026-04-01") })) })),
+      YEAR,
+    );
+    expect(byKey(cardTexts(created))["busiest-month"]?.lines.slice(2, 4)).toEqual([
+      "2 creates and edits. Something was launching.",
+      "Creates and edits by month: highest in April at 2, lowest in January at 0.",
+    ]);
+    expect(summaryWords(created, { implementationName: "Ours", sample: false })?.tiles).toContainEqual({
+      label: "BUSIEST MONTH",
+      big: "April",
+      small: "2 creates and edits",
+    });
+  });
+});
+
+describe("the summary's footnote", () => {
+  const options = { implementationName: "Ours", sample: false };
+  const rising = [grade("2026-02-01", { grade: "C", overallPct: 60 }), grade("2026-11-01", { grade: "B", overallPct: 80 })];
+  const footnote = (model: Parameters<typeof buildCards>[0]) => summaryWords(buildCards(model, YEAR), options)?.footnote;
+
+  it("counts the snapshots of the year, though no component has a date", () => {
+    const fields = { dimensions: [field("page_name", { description: "A page" })], metrics: [field("visits")] };
+    const twoSnapshots = modelOf(
+      snapshot("2026-03-01", fields),
+      snapshot("2026-09-01", { ...fields, dimensions: [...fields.dimensions, field("site_name")] }),
+    );
+    expect(buildCards(twoSnapshots, YEAR).yearInNumbers).toBeNull();
+    expect(footnote(withGrades(twoSnapshots, ...rising))).toBe("From 2 snapshots.");
+    expect(footnote(twoSnapshots)).toBe("From 2 snapshots.");
+  });
+
+  it("says the year is read from a later snapshot", () => {
+    const later = modelOf(
+      snapshot("2027-01-15", { segments: [built("a", { created: at("2026-03-02") }), built("b", { created: at("2026-05-02") })] }),
+    );
+    expect(footnote(withGrades(later, ...rising))).toBe("From a later snapshot.");
+    expect(footnote(later)).toBe("From a later snapshot.");
+  });
+
+  it("counts the grades only when the year has no snapshot", () => {
+    const grades = withGrades({ ...modelOf(snapshot("2025-06-01")), snapshots: [] }, ...rising);
+    expect(footnote(grades)).toBe("From 2 grades.");
+    expect(summaryWords(buildCards(grades, YEAR), { ...options, sample: true })?.footnote).toBe("Sample data.");
+  });
+
+  it("is missing with the summary when no card has a tile", () => {
+    // A snapshot whose only content is one derived field has no summary.
+    const one = modelOf(snapshot("2026-06-01", { derivedFields: [derived("d", { functionsUsed: ["Case When"], complexityScore: 40 })] }));
+    expect(summaryWords(buildCards(one, YEAR), options)).toBeNull();
   });
 });

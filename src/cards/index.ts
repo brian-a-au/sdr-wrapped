@@ -24,6 +24,11 @@ export interface Cards {
   year: number;
   /** The zone the days, months and years are cut in, e.g., "UTC". The words name it where they show a day. */
   zone: string;
+  /**
+   * How many snapshots were taken in the year, in the zone. 0 when the year is read from a later
+   * snapshot, and null when no snapshot was taken in or after the year. The summary says where its tiles are from.
+   */
+  snapshots: number | null;
   yearInNumbers: YearInNumbersCard | null;
   busiestMonth: BusiestMonthCard | null;
   busiestDay: BusiestDayCard | null;
@@ -51,6 +56,7 @@ export function buildCards(model: Model, year: number, zone = "UTC"): Cards {
     return {
       year,
       zone,
+      snapshots: null,
       yearInNumbers: null,
       busiestMonth: null,
       busiestDay: null,
@@ -70,6 +76,7 @@ export function buildCards(model: Model, year: number, zone = "UTC"): Cards {
   return {
     year,
     zone,
+    snapshots: view.inYear.length,
     yearInNumbers: yearInNumbers(view),
     busiestMonth: busiestMonth(view),
     busiestDay: busiestDay(view),

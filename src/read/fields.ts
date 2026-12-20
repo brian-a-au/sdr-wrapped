@@ -115,6 +115,14 @@ export function optionalNumber(problems: Problems, value: unknown, where: string
   return value;
 }
 
+/** A count that may be missing: a whole number of 0 or more. The text "-" gives null. */
+export function optionalCount(problems: Problems, value: unknown, where: string): number | null {
+  const count = optionalNumber(problems, value, where, true);
+  if (count === null || (Number.isInteger(count) && count >= 0)) return count;
+  problems.fail(where, "is not a whole number of 0 or more.");
+  return null;
+}
+
 /** A number from 0 to 100 that must be there. Gives 0 after a problem. */
 export function requiredPercent(problems: Problems, value: unknown, where: string): number {
   if (value === undefined) {
@@ -132,6 +140,9 @@ export function requiredPercent(problems: Problems, value: unknown, where: strin
   return value;
 }
 
+/** What to say, after a list's place, about a list longer than MAX_ENTRIES. */
+const TOO_MANY = `has more than ${MAX_ENTRIES.toLocaleString("en-US")} entries.`;
+
 /** A list. A missing list gives an empty one unless it is required. */
 function list(problems: Problems, value: unknown, where: string, required = false): unknown[] {
   if (value === undefined || (value === null && !required)) {
@@ -143,7 +154,7 @@ function list(problems: Problems, value: unknown, where: string, required = fals
     return [];
   }
   if (value.length > MAX_ENTRIES) {
-    problems.fail(where, `has more than ${MAX_ENTRIES.toLocaleString("en-US")} entries.`);
+    problems.fail(where, TOO_MANY);
     return [];
   }
   return value;
@@ -198,9 +209,14 @@ export function textList(problems: Problems, value: unknown, where: string, most
   } else if (typeof value === "string") {
     const text = value.trim();
     if (text === "" || text === "-") return [];
-    items = text.startsWith("[") ? jsonList(text) : text.split(",");
+    // A text is split into one part more than a list may hold, so a very long one is not walked to its end.
+    items = text.startsWith("[") ? jsonList(text) : text.split(",", MAX_ENTRIES + 1);
   } else {
     problems.fail(where, "is not a list or text.");
+    return [];
+  }
+  if (items.length > MAX_ENTRIES) {
+    problems.fail(where, TOO_MANY);
     return [];
   }
 

@@ -197,9 +197,10 @@ describe("the history cards on the CJA year", () => {
 describe("the cards on the two grader files alone", () => {
   it("give the glow-up and no other card", () => {
     const model = modelOf(loadFixtures("grader"));
-    const { year, zone, glowUp: card, ...others } = buildCards(model, YEAR);
+    const { year, zone, snapshots, glowUp: card, ...others } = buildCards(model, YEAR);
     expect(year).toBe(YEAR);
     expect(zone).toBe("UTC");
+    expect(snapshots).toBeNull();
     expect(card).toEqual(glowUp(model, YEAR, "UTC"));
     expect(card).toEqual(plantedGlowUp());
     expect(others).toEqual({

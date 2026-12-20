@@ -5,8 +5,7 @@
 import { type Shape, SIZE, STORY_HEIGHT } from "../render/scene.ts";
 import type { FileReading, Grade, Model, Snapshot } from "../read/model.ts";
 import { type CardWords, linesOf, type SummaryWords } from "../cards/text.ts";
-import { digitsOf } from "../read/time.ts";
-import { type LocalDate, localDate } from "../read/zone.ts";
+import { byDate, cutIn, type LocalDate, localDate } from "../read/zone.ts";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -28,11 +27,13 @@ function count(n: number, one: string, many = `${one}s`): string {
   return `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 }
 
+/** The months of the first and the last snapshot by their days in the zone, as the cards take them. */
 function snapshotChip(snapshots: readonly Snapshot[], zone: string): string | null {
-  const firstTime = snapshots[0]?.takenAt;
-  const lastTime = snapshots.at(-1)?.takenAt;
+  const dateOf = cutIn(zone);
+  const times = snapshots.map((snapshot) => snapshot.takenAt).toSorted(byDate(dateOf));
+  const [firstTime, lastTime] = [times[0], times.at(-1)];
   if (firstTime === undefined || lastTime === undefined) return null;
-  const [first, last] = [localDate(firstTime, zone), localDate(lastTime, zone)];
+  const [first, last] = [dateOf(firstTime), dateOf(lastTime)];
   const start = `${count(snapshots.length, "snapshot")}, `;
   if (first.year !== last.year) return `${start}${monthOf(first)} ${first.year} to ${monthOf(last)} ${last.year}`;
   if (first.month === last.month) return `${start}${monthOf(first)} ${first.year}`;
@@ -83,16 +84,25 @@ function describeGrade(grade: Grade, zone: string): string {
   return `Grade, ${formatDay(grade.generatedAt, zone)}. ${grade.grade}, ${grade.overallPct}%${pack}.`;
 }
 
-function timeOf(file: FileReading): string {
-  if (file.status !== "read") return "";
-  return digitsOf(file.item.kind === "snapshot" ? file.item.takenAt : file.item.generatedAt);
+/** The model time of a file that was read, or null for one that was not. */
+function timeOf(file: FileReading): string | null {
+  if (file.status !== "read") return null;
+  return file.item.kind === "snapshot" ? file.item.takenAt : file.item.generatedAt;
 }
 
 const ORDER = { read: 0, skipped: 1, bad: 2 } as const;
 
-/** One row for each file: the files that were read first, in order of time, then the rest. Each day is in the zone the cards use. */
+/**
+ * One row for each file: the files that were read first, by their days in the zone and then by
+ * their times, as the chip and the cards take them, then the rest. Each day is in the zone the cards use.
+ */
 export function fileRows(files: readonly FileReading[], zone: string): FileRow[] {
-  const sorted = files.toSorted((a, b) => ORDER[a.status] - ORDER[b.status] || timeOf(a).localeCompare(timeOf(b)));
+  const order = byDate(cutIn(zone));
+  const byTime = (a: FileReading, b: FileReading) => {
+    const [first, second] = [timeOf(a), timeOf(b)];
+    return first === null || second === null ? 0 : order(first, second);
+  };
+  const sorted = files.toSorted((a, b) => ORDER[a.status] - ORDER[b.status] || byTime(a, b));
   return sorted.map((file): FileRow => {
     if (file.status === "read") {
       const detail = file.item.kind === "snapshot" ? describeSnapshot(file.item, zone) : describeGrade(file.item, zone);
@@ -129,10 +139,11 @@ export function yearsToTry(model: Model, zone = "UTC"): number[] {
   return Array.from({ length: Math.max(1, newest - oldest + 1) }, (_, index) => newest - index);
 }
 
-/** The line under "Your cards". */
-export function cardsNote(cards: number, year: number, shape: Shape = "square"): string {
+/** The line under "Your cards". `summary` is false when no card has a tile, so there is no summary card. */
+export function cardsNote(cards: number, year: number, shape: Shape = "square", summary = true): string {
   const height = shape === "story" ? STORY_HEIGHT : SIZE;
-  return `${cards} ${cards === 1 ? "card" : "cards"} and a summary for ${year}. Each is a ${SIZE} by ${height} image.`;
+  const each = cards === 1 && !summary ? "It is" : "Each is";
+  return `${cards} ${cards === 1 ? "card" : "cards"}${summary ? " and a summary" : ""} for ${year}. ${each} a ${SIZE} by ${height} image.`;
 }
 
 /**

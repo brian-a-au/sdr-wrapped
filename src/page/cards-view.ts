@@ -10,7 +10,7 @@
  */
 import { buildCards, type Cards } from "../cards/index.ts";
 import { type CardKey, CARDS_WITH_NAMES, cardWords, type CardWords, linesOf, summaryWords, type SummaryWords } from "../cards/text.ts";
-import type { Model } from "../read/model.ts";
+import type { Implementation, Model } from "../read/model.ts";
 import { canvasMeasure, sceneToPng } from "../render/canvas.ts";
 import type { Scene, Shape } from "../render/scene.ts";
 import { cardScene } from "../render/scenes.ts";
@@ -306,7 +306,7 @@ function render(): void {
     names.hidden = !(cards.topBuilders?.ownersAreNames ?? false);
     names.setAttribute("aria-pressed", String(choices.showNames));
     element("year").textContent = String(year);
-    element("cards-note").textContent = count > 0 ? cardsNote(count, year, shape) : "";
+    element("cards-note").textContent = count > 0 ? cardsNote(count, year, shape, summary !== null) : "";
   } else {
     element("cards-note").textContent = "";
   }
@@ -348,6 +348,32 @@ function chooseYear(model: Model | null): void {
 }
 
 /**
+ * One implementation: the same ID, on platforms that do not differ. A platform not yet known, as
+ * on a grade that names none, differs from nothing. buildModel judges a mixed set the same way.
+ */
+function sameImplementation(a: Implementation, b: Implementation): boolean {
+  return a.id === b.id && (a.platform === null || b.platform === null || a.platform === b.platform);
+}
+
+/** Sets the controls to what the person chose, fills the year select for the model, and draws the cards. */
+function showChoices(model: Model | null): void {
+  const zone = element("zone-select");
+  if (zone instanceof HTMLSelectElement) zone.value = choices.zone;
+  const shape = element("shape-select");
+  if (shape instanceof HTMLSelectElement) shape.value = choices.shape;
+  chooseYear(model);
+
+  // A name the person typed stays, also when a failed load put back the choices. Else the field
+  // shows the name from the files, which a newer file can change.
+  const name = element("card-name");
+  if (name instanceof HTMLInputElement) {
+    name.value = choices.nameTyped ? choices.name : (model?.implementation.name ?? "");
+    choices.name = name.value;
+  }
+  render();
+}
+
+/**
  * Shows the cards of the year the person picked, or of the newest year that has cards. Hides the
  * section when there is no model or no card.
  * `sample` is true for the page's own sample data, and the summary then says so.
@@ -355,22 +381,19 @@ function chooseYear(model: Model | null): void {
  */
 export function showCards(model: Model | null, sample: boolean, onError: () => void, onZone: (zone: string) => void): string {
   // What the person chose stays while they add files of the same implementation. Another one starts with people's names off again, the zone on UTC and the square shape.
-  const same = shown !== null && model !== null && shown.model.implementation.id === model.implementation.id;
+  const same = shown !== null && model !== null && sameImplementation(shown.model.implementation, model.implementation);
+  const before = { shown, choices: { ...choices, hideNames: new Set(choices.hideNames) } };
   shown = model ? { model, sample, onError, onZone } : null;
   if (!same) choices = noChoices();
-  const zone = element("zone-select");
-  if (zone instanceof HTMLSelectElement) zone.value = choices.zone;
-  const shape = element("shape-select");
-  if (shape instanceof HTMLSelectElement) shape.value = choices.shape;
-  chooseYear(model);
-
-  // A name the person typed stays. Else the field shows the name from the files, which a newer file can change.
-  const name = element("card-name");
-  if (name instanceof HTMLInputElement) {
-    if (!choices.nameTyped) name.value = model?.implementation.name ?? "";
-    choices.name = name.value;
+  try {
+    showChoices(model);
+  } catch (error) {
+    // A load that fails leaves the cards on what was shown before, so a later change of the zone,
+    // the year or the name, or "Download all", never draws the failed files.
+    ({ shown, choices } = before);
+    showChoices(shown?.model ?? null);
+    throw error;
   }
-  render();
   return choices.zone;
 }
 
