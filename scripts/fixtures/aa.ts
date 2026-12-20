@@ -251,6 +251,8 @@ export function aaYear(): { files: Array<[path: string, content: string]>; expec
       withDates: 0,
     },
     builders: OWNERS.map(([ownerId, created]) => ({ ownerId: String(ownerId), created })),
+    /** Everyone who created a segment in the year, and what they created, shown or not. */
+    topBuilders: { owners: OWNERS.length, created: sum(OWNERS.map(([, created]) => created)) },
     oldest: { kind: "segment", name: OLDEST.name, created: OLDEST.created, lastChanged: OLDEST.modified },
     /** Dimensions and metrics. */
     fields: {
@@ -276,7 +278,7 @@ export function aaYear(): { files: Array<[path: string, content: string]>; expec
     /** AA files do not say which functions a component uses. */
     functions: null,
     /** The tags in the December snapshot, over dimensions, metrics, segments and calculated metrics. */
-    tags: { tagged: naming.tagged, top: topOf(naming.tags) },
+    tags: { tagged: naming.tagged, different: naming.tags.length, top: topOf(naming.tags, 5) },
     /** AA files do not say who a component is shared with, or whether it is approved. */
     shared: null,
     approved: null,

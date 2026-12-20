@@ -1,7 +1,8 @@
 /** The words of each card. The CJA year must read as the mockup does. */
 import { describe, expect, it } from "vitest";
 import { buildCards, type Cards } from "../../src/cards/index.ts";
-import { cardTexts, type CardText, summaryWords } from "../../src/cards/text.ts";
+import { cardTexts, type CardText, cardWords, summaryWords } from "../../src/cards/text.ts";
+import { altText } from "../../src/page/describe.ts";
 import { expectedCounts, loadFixtures, modelOf as fixtureModel } from "./helpers/fixtures.ts";
 import { at, built, derived, field, grade, modelOf, snapshot, withGrades } from "./helpers/model.ts";
 
@@ -32,6 +33,32 @@ const none: Cards = {
   archetype: null,
 };
 
+/** The words of an approved card with one approved segment, and this many of them changed this year. */
+function oneApproved(changed: number) {
+  return cardWords({
+    ...none,
+    approved: { approved: 1, byFamily: [{ family: "segment", approved: 1 }], changedThisYear: changed, counted: ["segment"] },
+  })[0];
+}
+
+/** The lines of an approved card with this many approved segments and calculated metrics, and this many of them changed this year. */
+function approvedOf(segments: number, metrics: number, changed: number): string[] | undefined {
+  return byKey(
+    cardTexts({
+      ...none,
+      approved: {
+        approved: segments + metrics,
+        byFamily: [
+          { family: "segment", approved: segments },
+          { family: "calculatedMetric", approved: metrics },
+        ],
+        changedThisYear: changed,
+        counted: ["segment", "calculatedMetric"],
+      },
+    }),
+  ).approved?.lines;
+}
+
 const withChange = (count: number) =>
   byKey(
     cardTexts({
@@ -55,9 +82,38 @@ const vintageLines = (parts: { neverEdited: boolean; fullYears: number; name?: s
     }),
   ).vintage?.lines;
 
-/** The line under the favorite function, which names the families it counted. */
-const functionsDetail = (counted: Array<"segment" | "calculatedMetric" | "derivedField">, components: number) =>
-  byKey(cardTexts({ ...none, favoriteFunction: { functions: [{ name: "Trim", components }], counted } }))["favorite-function"]?.lines[2];
+/** The lead of top tags with this many tagged components and different tags. */
+const tagsLead = (tagged: number, different: number) =>
+  byKey(
+    cardTexts({
+      ...none,
+      topTags: {
+        tags: [
+          { name: "web", components: tagged },
+          { name: "app", components: tagged },
+        ].slice(0, different),
+        tagged,
+        different,
+        counted: ["dimension"],
+      },
+    }),
+  )["top-tags"]?.lines[1];
+
+type Family = "segment" | "calculatedMetric" | "derivedField";
+
+/** The line under the favorite function, which names the families it is in and counts the functions in use. */
+const functionsDetail = (favoriteIn: Array<{ family: Family; components: number }>, inUse: number) =>
+  byKey(
+    cardTexts({
+      ...none,
+      favoriteFunction: {
+        functions: [{ name: "Trim", components: favoriteIn.reduce((total, one) => total + one.components, 0) }],
+        favoriteIn,
+        inUse,
+        counted: favoriteIn.map((one) => one.family),
+      },
+    }),
+  )["favorite-function"]?.lines[2];
 
 /** The busiest day card of March 1, a Sunday with 2, and Monday as the favorite weekday. */
 const busiestDayText = (createdKnown: boolean, count: number) =>
@@ -80,6 +136,9 @@ const busiestDayText = (createdKnown: boolean, count: number) =>
   )["busiest-day"];
 
 const archetypeText = (archetype: Cards["archetype"]) => byKey(cardTexts({ ...none, archetype })).archetype;
+
+/** The line of the archetype card that names its five labels, the words its chips draw. */
+const ONE_OF = "One of five archetypes: the architect, the collaborator, the builder, the refiner and the keeper.";
 
 const style = (label: Cards["namingStyle"] & object) => byKey(cardTexts({ ...none, namingStyle: label }))["naming-style"];
 
@@ -134,13 +193,15 @@ describe("the words of the cards on the CJA year", () => {
   });
 
   it("top builders, with no name on it", () => {
-    const [first, second, third] = cja.builders;
+    const [first, second, third, fourth, fifth] = cja.builders;
     expect(cards["top-builders"]).toMatchObject({
       lines: [
-        "The people who made the most this year.",
+        `${cja.topBuilders.owners} people created ${cja.topBuilders.created} segments and calculated metrics this year.`,
         `1. Builder 1, ${first.created} created`,
         `2. Builder 2, ${second.created} created`,
         `3. Builder 3, ${third.created} created`,
+        `4. Builder 4, ${fourth.created} created`,
+        `5. Builder 5, ${fifth.created} created`,
       ],
       footnote: "Segments and calculated metrics by owner. Names hidden.",
     });
@@ -148,7 +209,12 @@ describe("the words of the cards on the CJA year", () => {
 
   it("top builders, with names when the person turns them on", () => {
     const named = byKey(cardTexts(buildCards(model, YEAR), { showNames: true }))["top-builders"];
-    expect(named?.lines[1]).toBe(`1. ${cja.builders[0].name}, ${cja.builders[0].created} created`);
+    expect(named?.lines).toEqual([
+      `${cja.topBuilders.owners} people created ${cja.topBuilders.created} segments and calculated metrics this year.`,
+      ...cja.builders
+        .slice(0, 5)
+        .map((builder: { name: string; created: number }, index: number) => `${index + 1}. ${builder.name}, ${builder.created} created`),
+    ]);
     expect(named?.footnote).toBe("Segments and calculated metrics by owner.");
   });
 
@@ -198,47 +264,53 @@ describe("the words of the cards on the CJA year", () => {
   });
 
   it("favorite function", () => {
-    const [first, second, third] = cja.functions.top;
+    const [first, second, third, fourth, fifth] = cja.functions.top;
     expect(cards["favorite-function"]).toEqual({
       key: "favorite-function",
       name: "Favorite function",
       lines: [
         "Your favorite function is",
         "Division",
-        `In ${first.components} calculated metrics and derived fields.`,
+        `In ${cja.functions.favorite.byFamily.calculatedMetric} calculated metrics. One of ${cja.functions.inUse} functions in use.`,
         `Segment filter, ${second.components} components`,
         `If, ${third.components} components`,
+        `Multiplication, ${fourth.components} components`,
+        `Addition, ${fifth.components} components`,
       ],
       footnote: "Calculated metrics and derived fields, by the functions they use.",
     });
-    expect([first.name, second.name, third.name]).toEqual(["Division", "Segment Filter", "Conditional (If)"]);
+    expect(cja.functions.top.map((one: { name: string }) => one.name)).toEqual([
+      "Division",
+      "Segment Filter",
+      "Conditional (If)",
+      "Multiplication",
+      "Addition",
+    ]);
+    expect(first.name).toBe(cja.functions.favorite.name);
   });
 
   it("top tags, with the tags shown", () => {
-    const [first, second, third] = cja.tags.top;
     expect(cards["top-tags"]).toEqual({
       key: "top-tags",
       name: "Top tags",
       lines: [
         "Top tags",
-        `${cja.tags.tagged} components have a tag.`,
-        `1. ${first.name}, ${first.components} components`,
-        `2. ${second.name}, ${second.components} components`,
-        `3. ${third.name}, ${third.components} components`,
+        `${cja.tags.tagged} components carry ${cja.tags.different} different tags.`,
+        ...cja.tags.top.map(
+          (tag: { name: string; components: number }, index: number) => `${index + 1}. ${tag.name}, ${tag.components} components`,
+        ),
       ],
       footnote: "Dimensions, metrics, segments and calculated metrics, by tag.",
     });
+    expect(cja.tags.top).toHaveLength(5);
   });
 
-  it("top tags, with the tags hidden and the counts kept", () => {
+  it("top tags, with the tags hidden, the counts kept and the lead the same", () => {
     const hidden = byKey(cardTexts(buildCards(model, YEAR), { hideNames: new Set(["top-tags"]) }))["top-tags"];
-    const [first, second, third] = cja.tags.top;
     expect(hidden?.lines).toEqual([
       "Top tags",
-      `${cja.tags.tagged} components have a tag.`,
-      `1. Tag 1, ${first.components} components`,
-      `2. Tag 2, ${second.components} components`,
-      `3. Tag 3, ${third.components} components`,
+      `${cja.tags.tagged} components carry ${cja.tags.different} different tags.`,
+      ...cja.tags.top.map((tag: { components: number }, index: number) => `${index + 1}. Tag ${index + 1}, ${tag.components} components`),
     ]);
     expect(hidden?.footnote).toBe("Dimensions, metrics, segments and calculated metrics, by tag. Tags hidden.");
   });
@@ -278,7 +350,9 @@ describe("the words of the cards on the CJA year", () => {
       name: "Approved",
       lines: [
         `${cja.approved.approved} segments and calculated metrics approved`,
-        `${cja.approved.approved} of ${cja.approved.saying} approved`,
+        `${cja.approved.byFamily.segment} segments`,
+        `${cja.approved.byFamily.calculatedMetric} calculated metrics`,
+        `${cja.approved.changedThisYear} of them were created or edited this year.`,
       ],
       footnote: "Segments and calculated metrics, by approval, from cja_auto_sdr.",
     });
@@ -309,6 +383,7 @@ describe("the words of the cards on the CJA year", () => {
         "Your archetype is",
         "The architect",
         `${functionsInUse} different functions, and a build in the data view that scores ${highestComplexityScore} of 100. Your data view is built for hard questions.`,
+        ONE_OF,
         `${functionsInUse} different functions in use`,
         `${highestComplexityScore} highest complexity score in the data view, of 100`,
       ],
@@ -372,6 +447,7 @@ describe("the words of the cards on the AA year", () => {
         "Your archetype is",
         "The collaborator",
         `${owners} people created segments this year. Good work is a team effort.`,
+        ONE_OF,
         `${owners} people who created segments`,
         `${aa.segments.created} segments created`,
       ],
@@ -380,12 +456,22 @@ describe("the words of the cards on the AA year", () => {
   });
 
   it("have top tags and no favorite function", () => {
-    const [first] = aa.tags.top;
-    expect(cards["top-tags"]?.lines.slice(1, 3)).toEqual([
-      `${aa.tags.tagged} components have a tag.`,
-      `1. ${first.name}, ${first.components} components`,
+    expect(cards["top-tags"]?.lines.slice(1)).toEqual([
+      `${aa.tags.tagged} components carry ${aa.tags.different} different tags.`,
+      ...aa.tags.top.map(
+        (tag: { name: string; components: number }, index: number) => `${index + 1}. ${tag.name}, ${tag.components} components`,
+      ),
     ]);
     expect(cards["favorite-function"]).toBeUndefined();
+  });
+
+  it("count the team on top builders", () => {
+    expect(cards["top-builders"]?.lines).toEqual([
+      `${aa.topBuilders.owners} people created ${aa.topBuilders.created} segments this year.`,
+      ...aa.builders
+        .slice(0, 5)
+        .map((builder: { created: number }, index: number) => `${index + 1}. Builder ${index + 1}, ${builder.created} created`),
+    ]);
   });
 
   it("never show an owner number, even with names turned on", () => {
@@ -414,7 +500,13 @@ describe("the words for other numbers", () => {
           snapshots: 1,
           counted: ["segment", "calculatedMetric"],
         },
-        topBuilders: { builders: [{ owner: "Owner A", created: 1 }], ownersAreNames: true, counted: ["calculatedMetric"] },
+        topBuilders: {
+          builders: [{ owner: "Owner A", created: 1 }],
+          owners: 1,
+          created: 1,
+          ownersAreNames: true,
+          counted: ["calculatedMetric"],
+        },
         mostComplex: { family: "segment", name: "One", score: 41.5, functionsUsed: [], metricReferences: 1 },
         namingStyle: {
           names: 9,
@@ -439,7 +531,7 @@ describe("the words for other numbers", () => {
       footnote: "Segments and calculated metrics, 1 snapshot.",
     });
     expect(cards["top-builders"]).toMatchObject({
-      lines: ["The person who made the most this year.", "1. Builder 1, 1 created"],
+      lines: ["1 person created 1 calculated metric this year.", "1. Builder 1, 1 created"],
       footnote: "Calculated metrics by owner. Names hidden.",
     });
     expect(cards["most-complex"]?.lines).toEqual([
@@ -456,8 +548,13 @@ describe("the words for other numbers", () => {
     const cards = byKey(
       cardTexts({
         ...none,
-        favoriteFunction: { functions: [{ name: "Case When", components: 1 }], counted: ["derivedField"] },
-        topTags: { tags: [{ name: "web", components: 1 }], tagged: 1, counted: ["dimension"] },
+        favoriteFunction: {
+          functions: [{ name: "Case When", components: 1 }],
+          favoriteIn: [{ family: "derivedField", components: 1 }],
+          inUse: 1,
+          counted: ["derivedField"],
+        },
+        topTags: { tags: [{ name: "web", components: 1 }], tagged: 1, different: 1, counted: ["dimension"] },
       }),
     );
     expect(cards["favorite-function"]).toMatchObject({
@@ -470,12 +567,18 @@ describe("the words for other numbers", () => {
     });
   });
 
+  it("count the different tags when there are two or more, and keep the plain lead for one tag", () => {
+    expect(tagsLead(1, 2)).toBe("1 component carries 2 different tags.");
+    expect(tagsLead(2, 1)).toBe("2 components have a tag.");
+    expect(tagsLead(1_234_567, 1_234_567)).toBe("1,234,567 components carry 1,234,567 different tags.");
+  });
+
   it("write one share and one approval in the singular, and name only the families counted", () => {
     const cards = byKey(
       cardTexts({
         ...none,
         mostShared: { family: "calculatedMetric", name: "Orders", sharedTo: 1, shared: 1, counted: ["calculatedMetric"] },
-        approved: { approved: 1, saying: 1, counted: ["segment"] },
+        approved: { approved: 1, byFamily: [{ family: "segment", approved: 1 }], changedThisYear: 1, counted: ["segment"] },
       }),
     );
     expect(cards["most-shared"]).toMatchObject({
@@ -489,9 +592,61 @@ describe("the words for other numbers", () => {
       footnote: "Calculated metrics, by how many people or groups each is shared with.",
     });
     expect(cards.approved).toMatchObject({
-      lines: ["1 segment approved", "1 of 1 approved"],
+      lines: ["1 segment approved", "It was created or edited this year."],
       footnote: "Segments, by approval, from cja_auto_sdr.",
     });
+  });
+
+  it("names in the headline only the families with an approved one, and in the footnote every family read", () => {
+    const cards = byKey(
+      cardTexts({
+        ...none,
+        approved: {
+          approved: 5,
+          byFamily: [{ family: "segment", approved: 5 }],
+          changedThisYear: 0,
+          counted: ["segment", "calculatedMetric"],
+        },
+      }),
+    );
+    expect(cards.approved).toMatchObject({
+      lines: ["5 segments approved"],
+      footnote: "Segments and calculated metrics, by approval, from cja_auto_sdr.",
+    });
+  });
+
+  it("split the approved ones by family, one in the singular, and say how many of them were changed this year", () => {
+    expect(approvedOf(1, 1, 2)).toEqual([
+      "2 segments and calculated metrics approved",
+      "1 segment",
+      "1 calculated metric",
+      "2 of them were created or edited this year.",
+    ]);
+    expect(approvedOf(1, 2, 1)).toEqual([
+      "3 segments and calculated metrics approved",
+      "1 segment",
+      "2 calculated metrics",
+      "1 of them was created or edited this year.",
+    ]);
+    expect(approvedOf(1_234, 2, 0)).toEqual(["1,236 segments and calculated metrics approved", "1,234 segments", "2 calculated metrics"]);
+  });
+
+  it('say "It was created or edited this year." for one approved component changed this year, and count for more', () => {
+    expect(oneApproved(1)).toMatchObject({ thisYear: "It was created or edited this year." });
+    expect(altText(oneApproved(1)!)).toBe("1 segment approved. It was created or edited this year.");
+    // None changed: the line is left out.
+    expect(oneApproved(0)).toMatchObject({ thisYear: "" });
+    // Two approved, one of them changed: the count stays.
+    expect(approvedOf(1, 1, 1)?.at(-1)).toBe("1 of them was created or edited this year.");
+  });
+
+  it("never say on the approved card how many say yes or no", () => {
+    // The sample: 618 say yes or no, and 187 of them are approved. No line holds " of 618".
+    const texts = byKey(cardTexts(buildCards(fixtureModel(loadFixtures("cja", "grader")), YEAR)));
+    const all = [...(texts.approved?.lines ?? []), texts.approved?.footnote ?? ""];
+    expect(all.length).toBeGreaterThan(1);
+    for (const line of all) expect(line).not.toContain(` of ${cja.approved.saying}`);
+    for (const line of all) expect(line).not.toContain(String(cja.approved.saying));
   });
 
   it("leave out a most shared component's name when the file has none, as the other cards do", () => {
@@ -501,12 +656,31 @@ describe("the words for other numbers", () => {
     expect(lines).toEqual(["Your most shared build", "SEGMENT", "Shared with 1,234 people or groups.", "2 segments shared with others"]);
   });
 
-  it("name one or more of the families the favorite function counted", () => {
-    expect(functionsDetail(["segment", "calculatedMetric", "derivedField"], 5)).toBe(
-      "In 5 segments, calculated metrics and derived fields.",
+  it("name each family the favorite function is in, with its count, then how many functions are in use", () => {
+    expect(
+      functionsDetail(
+        [
+          { family: "calculatedMetric", components: 2 },
+          { family: "derivedField", components: 1 },
+        ],
+        3,
+      ),
+    ).toBe("In 2 calculated metrics and 1 derived field. One of 3 functions in use.");
+    expect(
+      functionsDetail(
+        [
+          { family: "segment", components: 1 },
+          { family: "calculatedMetric", components: 2 },
+          { family: "derivedField", components: 3 },
+        ],
+        4,
+      ),
+    ).toBe("In 1 segment, 2 calculated metrics and 3 derived fields. One of 4 functions in use.");
+    expect(functionsDetail([{ family: "calculatedMetric", components: 1_234 }], 1_234_567)).toBe(
+      "In 1,234 calculated metrics. One of 1,234,567 functions in use.",
     );
-    expect(functionsDetail(["segment", "derivedField"], 1)).toBe("In 1 segment or derived field.");
-    expect(functionsDetail(["calculatedMetric"], 1_234)).toBe("In 1,234 calculated metrics.");
+    // With one function in use, there is no second sentence.
+    expect(functionsDetail([{ family: "derivedField", components: 1 }], 1)).toBe("In 1 derived field.");
   });
 
   it("say fewer, or the same number, when the change is not up", () => {
@@ -552,6 +726,7 @@ describe("the words for other numbers", () => {
         "Your archetype is",
         "The architect",
         "8 different functions, and a build in the data view that scores 80 of 100. Your data view is built for hard questions.",
+        ONE_OF,
         "8 different functions in use",
         "80 highest complexity score in the data view, of 100",
       ],
@@ -562,6 +737,7 @@ describe("the words for other numbers", () => {
         "Your archetype is",
         "The collaborator",
         "6 people created segments and calculated metrics this year. Good work is a team effort.",
+        ONE_OF,
         "6 people who created segments and calculated metrics",
         "31 segments and calculated metrics created",
       ],
@@ -572,6 +748,7 @@ describe("the words for other numbers", () => {
         "Your archetype is",
         "The builder",
         "148 creations to 60 edits. You spent the year making something new.",
+        ONE_OF,
         "148 segments and calculated metrics created",
         "60 edits to the ones you already had",
       ],
@@ -582,6 +759,7 @@ describe("the words for other numbers", () => {
         "Your archetype is",
         "The refiner",
         "412 edits to 148 creations. You spent the year making what you have better.",
+        ONE_OF,
         "412 edits to the ones you already had",
         "148 segments and calculated metrics created",
       ],
@@ -592,6 +770,7 @@ describe("the words for other numbers", () => {
         "Your archetype is",
         "The keeper",
         "1,234 components in the report suite, and 12 snapshots this year. You keep a record of the report suite.",
+        ONE_OF,
         "1,234 components in the report suite",
         "12 snapshots this year",
       ],
@@ -618,21 +797,25 @@ describe("the words for other numbers", () => {
   it("word each archetype in the singular, leave out a count of none, and say when the files give no created dates", () => {
     expect(archetypeText({ label: "The builder", created: 10, edited: 1, counted: ["segment"] })?.lines.slice(2)).toEqual([
       "10 creations to 1 edit. You spent the year making something new.",
+      ONE_OF,
       "10 segments created",
       "1 edit to one you already had",
     ]);
     // A count of none is left out: no card says what the person did not do.
     expect(archetypeText({ label: "The builder", created: 10, edited: 0, counted: ["segment"] })?.lines.slice(2)).toEqual([
       "10 creations. You spent the year making something new.",
+      ONE_OF,
       "10 segments created",
     ]);
     expect(archetypeText({ label: "The refiner", created: 1, edited: 10, counted: ["segment"] })?.lines.slice(2)).toEqual([
       "10 edits to 1 creation. You spent the year making what you have better.",
+      ONE_OF,
       "10 edits to the ones you already had",
       "1 segment created",
     ]);
     expect(archetypeText({ label: "The refiner", created: 0, edited: 10, counted: ["segment"] })?.lines.slice(2)).toEqual([
       "10 edits. You spent the year making what you have better.",
+      ONE_OF,
       "10 edits to the ones you already had",
     ]);
     expect(archetypeText({ label: "The refiner", created: null, edited: 10, counted: ["segment"] })).toMatchObject({
@@ -640,12 +823,14 @@ describe("the words for other numbers", () => {
         "Your archetype is",
         "The refiner",
         "10 segments created or edited. You spent the year shaping what you have.",
+        ONE_OF,
         "10 segments created or edited",
       ],
       footnote: "Segments, by modified dates. The files give no created dates.",
     });
     expect(archetypeText({ label: "The keeper", components: 1, snapshots: 1, platform: "cja" })?.lines.slice(2)).toEqual([
       "1 component in the data view, and 1 snapshot this year. You keep a record of the data view.",
+      ONE_OF,
       "1 component in the data view",
       "1 snapshot this year",
     ]);

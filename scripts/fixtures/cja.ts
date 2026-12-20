@@ -61,6 +61,13 @@ const FIELD_FUNCTIONS: ReadonlyArray<readonly [string, number]> = [
   ["URL Parse", 4],
 ];
 
+/** How many calculated metrics and derived fields in the December snapshot use a function, with a family left out where it is none. */
+function byFamily(name: string): { calculatedMetric?: number; derivedField?: number } {
+  const metric = METRIC_FUNCTIONS.find(([one]) => one === name)?.[1] ?? 0;
+  const field = FIELD_FUNCTIONS.find(([one]) => one === name)?.[1] ?? 0;
+  return { ...(metric > 0 && { calculatedMetric: metric }), ...(field > 0 && { derivedField: field }) };
+}
+
 const SPEC: YearSpec = {
   seed: 2026_01,
   year: CJA_YEAR,
@@ -106,7 +113,10 @@ const SPEC: YearSpec = {
     oldestOtherModified: "2019-06-01T00:00:00Z",
     complexity: { top: TOP, highestOther: 89, untouchedScore: 97 },
     shared: { count: 143, top: SHARED_TOP },
-    approved: 187,
+    approved: [
+      { family: "segment", approved: 112, changedThisYear: 88 },
+      { family: "calculatedMetric", approved: 75, changedThisYear: 62 },
+    ],
   },
   naming: {
     described: 389,
@@ -207,15 +217,24 @@ export function cjaYear(): CjaYear {
       metric_references: random.shuffle(steadyMetrics).slice(0, item === top ? TOP_METRIC_REFERENCES : random.int(1, 2)),
     });
   }
-  const functionLists = [
-    ...metrics.filter((item) => item.last === DECEMBER).map((item) => formulas.get(item)?.functions_used ?? []),
-    ...derivedFields.map((field) => field.functions_used),
-  ];
+  const metricLists = metrics.filter((item) => item.last === DECEMBER).map((item) => formulas.get(item)?.functions_used ?? []);
+  const fieldLists = derivedFields.map((field) => field.functions_used);
+  const functionLists = [...metricLists, ...fieldLists];
   const functions = [...METRIC_FUNCTIONS, ...FIELD_FUNCTIONS];
   for (const [name, count] of functions) {
     check(`components that use ${name} in December`, functionLists.filter((list) => list.includes(name)).length, count);
+    // Each family on its own too, since the favorite function card names the families its favorite is in.
+    const using = byFamily(name);
+    check(
+      `calculated metrics that use ${name} in December`,
+      metricLists.filter((list) => list.includes(name)).length,
+      using.calculatedMetric ?? 0,
+    );
+    check(`derived fields that use ${name} in December`, fieldLists.filter((list) => list.includes(name)).length, using.derivedField ?? 0);
   }
   check("functions in use in December", new Set(functionLists.flat()).size, functions.length);
+  const [favorite] = topOf(functions, 1);
+  if (!favorite) throw new Error("No function is in use in December.");
 
   const plain = (item: Item) => ({
     id: id(item),
@@ -287,6 +306,7 @@ export function cjaYear(): CjaYear {
   if (!first || !last) throw new Error("The year has no snapshots.");
   const builtInJanuary = first.segments + first.calculatedMetrics;
   const builtInDecember = last.segments + last.calculatedMetrics;
+  const approvals = dated.approved ?? [];
   const fieldsInJanuary = first.dimensions + first.metrics;
   const fieldsInDecember = last.dimensions + last.metrics;
   const namesInDecember = builtInDecember + fieldsInDecember;
@@ -313,6 +333,8 @@ export function cjaYear(): CjaYear {
       quietestMonth: { month: quietest + 1, name: MONTH_NAMES[quietest], count: activityByMonth[quietest] },
     },
     builders: dated.builders.map(([name, created]) => ({ name, created })),
+    /** Everyone who created a segment or calculated metric in the year, and what they created, shown or not. */
+    topBuilders: { owners: dated.builders.length, created: sum(dated.builders.map(([, created]) => created)) },
     oldest: { kind: "segment", name: OLDEST.name, created: OLDEST.created, lastChanged: OLDEST.modified },
     mostComplex: {
       kind: "calculatedMetric",
@@ -349,18 +371,29 @@ export function cjaYear(): CjaYear {
     functions: {
       families: ["calculatedMetric", "derivedField"],
       inUse: functions.length,
-      top: topOf(functions),
+      top: topOf(functions, 5),
+      /** The first function, with how many components of each family use it. A family that does not use it is left out. */
+      favorite: { name: favorite.name, byFamily: byFamily(favorite.name) },
     },
     /** The tags in the December snapshot, over dimensions, metrics, segments and calculated metrics. */
-    tags: { tagged: naming.tagged, top: topOf(naming.tags) },
+    tags: { tagged: naming.tagged, different: naming.tags.length, top: topOf(naming.tags, 5) },
     /** Segments and calculated metrics in the December snapshot. */
     shared: {
       families: ["segment", "calculatedMetric"],
       shared: dated.shared?.count,
       top: { kind: SHARED_TOP.family, name: SHARED_TOP.name, count: SHARED_TOP.sharedTo },
     },
-    /** Segments and calculated metrics in the December snapshot. Every one of them says yes or no. */
-    approved: { families: ["segment", "calculatedMetric"], approved: dated.approved, saying: builtInDecember },
+    /**
+     * Segments and calculated metrics in the December snapshot. Every one of them says yes or no.
+     * `changedThisYear` counts the approved ones created or edited in the year, each once.
+     */
+    approved: {
+      families: ["segment", "calculatedMetric"],
+      approved: sum(approvals.map(({ approved }) => approved)),
+      saying: builtInDecember,
+      byFamily: Object.fromEntries(approvals.map(({ family, approved }) => [family, approved])),
+      changedThisYear: sum(approvals.map(({ changedThisYear }) => changedThisYear)),
+    },
     ...plantedDays(DAYS, ["segment", "calculatedMetric"], MONTH_NAMES),
     ...dayTotals(items, CJA_YEAR),
     /**

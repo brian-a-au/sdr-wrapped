@@ -9,8 +9,9 @@
  */
 import type { Platform } from "../read/model.ts";
 import { archetypeFor } from "./archetype-rules.ts";
-import type { FunctionFamily } from "./favorite-function.ts";
+import { type FunctionFamily, functionUse } from "./favorite-function.ts";
 import { isScore } from "./most-complex.ts";
+import { createdByOwner } from "./top-builders.ts";
 import { createdAndEdited } from "./year-in-numbers.ts";
 import type { DatedFamily, YearView } from "./year-view.ts";
 
@@ -35,25 +36,26 @@ export function archetype(view: YearView): ArchetypeCard | null {
     ["calculatedMetric", calculatedMetrics],
     ["derivedField", derivedFields],
   ];
-  const functions = new Set<string>();
+  // The same count as the favorite function card's, so the two never disagree.
+  const functionsInUse = functionUse(reference).size;
   // The highest score is kept as the lists are walked. A spread of every score would throw on a very large snapshot.
   let highestScore: number | null = null;
   const counted: FunctionFamily[] = [];
   for (const [family, list] of families) {
     let read = false;
     for (const { functionsUsed, complexityScore } of list) {
-      for (const name of functionsUsed) functions.add(name);
       if (isScore(complexityScore) && (highestScore === null || complexityScore > highestScore)) highestScore = complexityScore;
       read ||= functionsUsed.length > 0 || isScore(complexityScore);
     }
     if (read) counted.push(family);
   }
-  const owners = new Set(view.created.flatMap(({ component }) => (component.owner === null ? [] : [component.owner]))).size;
+  // The same count as the top builders card's, so the two never disagree.
+  const owners = createdByOwner(view).size;
   const { created, edited, counted: dated } = createdAndEdited(view);
 
   const label = archetypeFor({
     cja: reference.platform === "cja",
-    functionsInUse: functions.size,
+    functionsInUse,
     highestScore,
     ownersWhoCreated: owners,
     created,
@@ -61,7 +63,7 @@ export function archetype(view: YearView): ArchetypeCard | null {
   });
   switch (label) {
     case "The architect":
-      return { label, functionsInUse: functions.size, highestScore: highestScore ?? 0, counted };
+      return { label, functionsInUse, highestScore: highestScore ?? 0, counted };
     case "The collaborator":
       return { label, owners, created: created ?? 0, counted: dated };
     case "The builder":

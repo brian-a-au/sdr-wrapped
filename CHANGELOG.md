@@ -4,6 +4,23 @@ All notable changes to sdr-wrapped are listed here. The project follows [semanti
 
 ## Unreleased
 
+## 0.6.0 (2026-12-20)
+
+### Changed
+
+- Top builders shows up to five people, in place of three, and its lead counts the team, e.g., "8 people created 148 segments and calculated metrics this year." With names off, the rows read "Builder 1" to "Builder 5". Four or five rows are a little smaller than three. The lead counts only what has an owner, so its number can be lower than on Your year in numbers.
+- Top tags shows up to five tags, in place of three, and its lead counts the tags, e.g., "218 components carry 10 different tags." With one tag, the lead still says how many components have a tag. With "Hide tags" pressed, the rows read "Tag 1" to "Tag 5", and the lead stays.
+- Favorite function shows the favorite and four more functions, in place of two. The favorite is on one line, at the largest size that fits. A name too long for one line at the smallest size takes two lines. When the two lines need more room than the card has, the line under the name is set smaller first, then the space between the parts of the card goes down, and every row stays. A name that two lines do not hold is cut with three dots at the end of the second line. With still no room, it is cut on one line. The line under it says how many functions are in use when there is more than one, e.g., "In 96 calculated metrics. One of 14 functions in use."
+- Approved no longer shows "187 of 618" and its bar. Under the number and its headline, it shows each family's count side by side, e.g., "112 segments" and "75 calculated metrics", when two families have an approved one. Then it says how many of the approved ones were created or edited in the year, e.g., "150 of them were created or edited this year.", or "It was created or edited this year." when the one approved was, and leaves the line out when there are none. Its headline names only the families with an approved one.
+- Your archetype shows all five labels as a row of chips, with the year's label lit: "The architect", "The collaborator", "The builder", "The refiner" and "The keeper". An AA card shows all five too. The numbers its label read are larger, and the label may be set smaller to make room. The alt text adds "One of five archetypes: the architect, the collaborator, the builder, the refiner and the keeper."
+- The alt text of these five cards says each new line, in the order the image draws it.
+- The CJA sample's approvals were planted again for each family, so its 2025 approved card reads 163 where 0.5.0 read 156. Its 2026 card still reads 187.
+- No other card changed, and neither did the summary.
+
+### Fixed
+
+- The line under the favorite function now names only the families the favorite is in, each with its count. Before, it named every family that lists a function, e.g., "In 96 calculated metrics and derived fields." for a favorite that is in no derived field.
+
 ## 0.5.0 (2026-12-19)
 
 ### Changed

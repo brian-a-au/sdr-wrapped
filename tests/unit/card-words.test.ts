@@ -21,6 +21,38 @@ const YEAR = 2026;
 const cjaCards = buildCards(modelOf(loadFixtures("cja", "grader")), YEAR);
 const aaCards = buildCards(modelOf(loadFixtures("aa")), YEAR);
 
+/** The line of the archetype card that names its five labels, the words its chips draw. */
+const ONE_OF = "One of five archetypes: the architect, the collaborator, the builder, the refiner and the keeper.";
+
+/** The five chips of the archetype card, in the order of the rules, with one lit. */
+function chipsLit(label: string) {
+  return ["The architect", "The collaborator", "The builder", "The refiner", "The keeper"].map((chip) => ({
+    label: chip,
+    lit: chip === label,
+  }));
+}
+
+/** No card at all, for a test that gives one card by hand. */
+const noCards: Cards = {
+  year: YEAR,
+  zone: "UTC",
+  snapshots: null,
+  yearInNumbers: null,
+  busiestMonth: null,
+  busiestDay: null,
+  topBuilders: null,
+  vintage: null,
+  mostComplex: null,
+  namingStyle: null,
+  favoriteFunction: null,
+  topTags: null,
+  mostShared: null,
+  approved: null,
+  familyGrew: null,
+  glowUp: null,
+  archetype: null,
+};
+
 function word<K extends CardWords["key"]>(cards: Cards, key: K, options: TextOptions = {}): Extract<CardWords, { key: K }> {
   const found = cardWords(cards, options).find((words): words is Extract<CardWords, { key: K }> => words.key === key);
   if (!found) throw new Error(`There is no ${key} card.`);
@@ -49,13 +81,26 @@ describe("the parts of each card on the CJA year", () => {
     );
   });
 
-  it("top builders: each bar is a share of the first builder's count", () => {
-    const [first, second, third] = cja.builders;
-    expect(word(cjaCards, "top-builders").rows).toEqual([
-      { rank: "1", builder: "Builder 1", count: `${first.created} created`, share: 1 },
-      { rank: "2", builder: "Builder 2", count: `${second.created} created`, share: second.created / first.created },
-      { rank: "3", builder: "Builder 3", count: `${third.created} created`, share: third.created / first.created },
-    ]);
+  it("top builders: the lead counts the team, and five bars are each a share of the first builder's count", () => {
+    const five = cja.builders.slice(0, 5) as Array<{ name: string; created: number }>;
+    const first = five[0]!.created;
+    const words = word(cjaCards, "top-builders");
+    expect(words.lead).toBe(
+      `${cja.topBuilders.owners} people created ${cja.topBuilders.created} segments and calculated metrics this year.`,
+    );
+    expect(words.rows).toEqual(
+      five.map((builder, index) => ({
+        rank: String(index + 1),
+        builder: `Builder ${index + 1}`,
+        count: `${builder.created} created`,
+        share: builder.created / first,
+      })),
+    );
+    // With names on, the first five names are shown, and never the sixth.
+    const named = word(cjaCards, "top-builders", { showNames: true });
+    expect(named.rows.map((row) => row.builder)).toEqual(five.map((builder) => builder.name));
+    expect(named.lead).toBe(words.lead);
+    for (const builder of cja.builders.slice(5)) expect(JSON.stringify(named)).not.toContain(builder.name);
   });
 
   it("vintage award and most complex", () => {
@@ -102,15 +147,18 @@ describe("the parts of the most shared and approved cards on the CJA year", () =
     });
   });
 
-  it("approved: the count is the big number, then the share with a bar", () => {
-    const { approved, saying } = cja.approved;
+  it("approved: the count is the big number, then each family's count, then how many were changed this year", () => {
+    const { approved, byFamily, changedThisYear } = cja.approved;
     expect(word(cjaCards, "approved")).toEqual({
       key: "approved",
       name: "Approved",
       big: String(approved),
       label: "segments and calculated metrics approved",
-      share: { big: `${approved} of ${saying}`, label: "approved" },
-      part: approved / saying,
+      split: [
+        { big: String(byFamily.segment), label: "segments" },
+        { big: String(byFamily.calculatedMetric), label: "calculated metrics" },
+      ],
+      thisYear: `${changedThisYear} of them were created or edited this year.`,
       footnote: "Segments and calculated metrics, by approval, from cja_auto_sdr.",
     });
   });
@@ -155,39 +203,96 @@ describe("the parts of the busiest day and archetype cards", () => {
       ],
     });
   });
+
+  it("archetype: the five labels as chips, the year's lit, and a line that names them after the sentence", () => {
+    const { functionsInUse, highestComplexityScore } = cja.archetype;
+    const cjaWords = word(cjaCards, "archetype");
+    expect(cjaWords).toMatchObject({ chips: chipsLit("The architect"), oneOf: ONE_OF });
+    expect(linesOf(cjaWords)).toEqual([
+      "Your archetype is",
+      "The architect",
+      `${functionsInUse} different functions, and a build in the data view that scores ${highestComplexityScore} of 100. Your data view is built for hard questions.`,
+      ONE_OF,
+      `${functionsInUse} different functions in use`,
+      `${highestComplexityScore} highest complexity score in the data view, of 100`,
+    ]);
+    const owners = aa.archetype.ownersWhoCreated;
+    const aaWords = word(aaCards, "archetype");
+    expect(aaWords).toMatchObject({ chips: chipsLit("The collaborator"), oneOf: ONE_OF });
+    expect(linesOf(aaWords)).toEqual([
+      "Your archetype is",
+      "The collaborator",
+      `${owners} people created segments this year. Good work is a team effort.`,
+      ONE_OF,
+      `${owners} people who created segments`,
+      `${aa.segments.created} segments created`,
+    ]);
+  });
+
+  it("archetype: five chips for every label, with only that label lit, and the sentence and the numbers of that label", () => {
+    const archetypes: Array<NonNullable<Cards["archetype"]>> = [
+      { label: "The architect", functionsInUse: 8, highestScore: 80, counted: ["calculatedMetric"] },
+      { label: "The collaborator", owners: 5, created: 5, counted: ["segment"] },
+      { label: "The builder", created: 10, edited: 0, counted: ["segment"] },
+      { label: "The refiner", created: 0, edited: 10, counted: ["segment"] },
+      { label: "The refiner", created: null, edited: 10, counted: ["segment"] },
+      { label: "The keeper", components: 3, snapshots: 1, platform: "cja" },
+    ];
+    const sentences = [
+      "8 different functions, and a build in the data view that scores 80 of 100. Your data view is built for hard questions.",
+      "5 people created segments this year. Good work is a team effort.",
+      "10 creations. You spent the year making something new.",
+      "10 edits. You spent the year making what you have better.",
+      "10 segments created or edited. You spent the year shaping what you have.",
+      "3 components in the data view, and 1 snapshot this year. You keep a record of the data view.",
+    ];
+    for (const [index, archetype] of archetypes.entries()) {
+      const words = word({ ...noCards, archetype }, "archetype");
+      expect(words.chips, archetype.label).toEqual(chipsLit(archetype.label));
+      expect(words.oneOf).toBe(ONE_OF);
+      expect(words.why).toBe(sentences[index]);
+      expect(linesOf(words).slice(2, 4)).toEqual([sentences[index], ONE_OF]);
+      expect(linesOf(words).slice(4)).toEqual(words.stats.map((stat) => `${stat.big} ${stat.label}`));
+    }
+  });
 });
 
 describe("the parts of the ranked cards on the CJA year", () => {
-  it("favorite function: the first function is the big line, and the next two are rows with a share of its count", () => {
-    const [first, second, third] = cja.functions.top;
+  it("favorite function: the first function is the big line, and the next four are rows with a share of its count", () => {
+    const [first, second, third, fourth, fifth] = cja.functions.top;
     expect(word(cjaCards, "favorite-function")).toEqual({
       key: "favorite-function",
       name: "Favorite function",
       lead: "Your favorite function is",
       favorite: "Division",
-      detail: `In ${first.components} calculated metrics and derived fields.`,
+      detail: `In ${cja.functions.favorite.byFamily.calculatedMetric} calculated metrics. One of ${cja.functions.inUse} functions in use.`,
       rows: [
         { rank: "2", name: "Segment filter", count: `${second.components} components`, share: second.components / first.components },
         { rank: "3", name: "If", count: `${third.components} components`, share: third.components / first.components },
+        { rank: "4", name: "Multiplication", count: `${fourth.components} components`, share: fourth.components / first.components },
+        { rank: "5", name: "Addition", count: `${fifth.components} components`, share: fifth.components / first.components },
       ],
       footnote: "Calculated metrics and derived fields, by the functions they use.",
     });
   });
 
-  it("top tags: three rows, each bar a share of the first tag's count", () => {
-    const [first, second, third] = cja.tags.top;
+  it("top tags: the lead counts the tags, and five rows are each a share of the first tag's count", () => {
+    const top = cja.tags.top as Array<{ name: string; components: number }>;
+    const first = top[0]!.components;
     expect(word(cjaCards, "top-tags")).toEqual({
       key: "top-tags",
       name: "Top tags",
       title: "Top tags",
-      lead: `${cja.tags.tagged} components have a tag.`,
-      rows: [
-        { rank: "1", name: first.name, count: `${first.components} components`, share: 1 },
-        { rank: "2", name: second.name, count: `${second.components} components`, share: second.components / first.components },
-        { rank: "3", name: third.name, count: `${third.components} components`, share: third.components / first.components },
-      ],
+      lead: `${cja.tags.tagged} components carry ${cja.tags.different} different tags.`,
+      rows: top.map((tag, index) => ({
+        rank: String(index + 1),
+        name: tag.name,
+        count: `${tag.components} components`,
+        share: tag.components / first,
+      })),
       footnote: "Dimensions, metrics, segments and calculated metrics, by tag.",
     });
+    expect(top).toHaveLength(5);
   });
 });
 
@@ -460,7 +565,7 @@ describe("names on the cards", () => {
   it("are off by default for builders, and on when the person turns them on", () => {
     for (const builder of cja.builders) expect(all({})).not.toContain(builder.name);
     const named = word(cjaCards, "top-builders", { showNames: true });
-    expect(named.rows.map((row) => row.builder)).toEqual(cja.builders.slice(0, 3).map((builder: { name: string }) => builder.name));
+    expect(named.rows.map((row) => row.builder)).toEqual(cja.builders.slice(0, 5).map((builder: { name: string }) => builder.name));
     expect(named.footnote).toBe("Segments and calculated metrics by owner.");
     const summary = summaryWords(cjaCards, { implementationName: "Ours", sample: true, showNames: true });
     expect(summary?.tiles[2]).toMatchObject({ label: "TOP BUILDER", big: cja.builders[0].name });
@@ -506,6 +611,8 @@ describe("names on the cards", () => {
       cja.tags.top.map((tag: { components: number }, index: number) => [`Tag ${index + 1}`, `${tag.components} components`]),
     );
     expect(hidden.footnote).toBe("Dimensions, metrics, segments and calculated metrics, by tag. Tags hidden.");
+    // The lead counts the tags and names none, so it stays.
+    expect(hidden.lead).toBe(word(cjaCards, "top-tags").lead);
     for (const tag of tags) expect(JSON.stringify(hidden)).not.toContain(`"${tag}"`);
     // The switch of another card leaves the tags shown.
     expect(word(cjaCards, "top-tags", { hideNames: new Set<CardKey>(["vintage"]) }).rows[0]?.name).toBe(tags[0]);

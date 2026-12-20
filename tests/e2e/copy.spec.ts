@@ -315,8 +315,22 @@ test.describe("with the real clipboard", () => {
     await alt.click();
     await expect(alt).toHaveText("Copied");
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-      `${cja.approved.approved} segments and calculated metrics approved. ${cja.approved.approved} of ${cja.approved.saying} approved.`,
+      `${cja.approved.approved} segments and calculated metrics approved. ${cja.approved.byFamily.segment} segments. ` +
+        `${cja.approved.byFamily.calculatedMetric} calculated metrics. ` +
+        `${cja.approved.changedThisYear} of them were created or edited this year.`,
     );
+  });
+
+  test("with names on, the copied alt text of top builders holds the first five names and never the sixth", async ({ page }) => {
+    await loadSample(page);
+    await page.locator("#names-switch").click();
+    await expect(page.locator("#names-switch")).toHaveAttribute("aria-pressed", "true");
+    const alt = page.getByRole("button", { name: "Copy alt text for Top builders" });
+    await alt.click();
+    await expect(alt).toHaveText("Copied");
+    const text = await page.evaluate(() => navigator.clipboard.readText());
+    for (const builder of cja.builders.slice(0, 5) as Array<{ name: string }>) expect(text).toContain(builder.name);
+    for (const builder of cja.builders.slice(5) as Array<{ name: string }>) expect(text).not.toContain(builder.name);
   });
 
   test("the image that was copied can be read back as a PNG", async ({ page }) => {

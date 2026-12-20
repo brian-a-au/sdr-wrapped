@@ -11,8 +11,8 @@ import { byDate, cutIn, type LocalDate } from "../read/zone.ts";
 
 export type DatedFamily = "segment" | "calculatedMetric";
 
-/** In this order wherever families are listed. */
-const FAMILIES: readonly DatedFamily[] = ["segment", "calculatedMetric"];
+/** The families that carry dates, in this order wherever they are listed. */
+export const FAMILIES: readonly DatedFamily[] = ["segment", "calculatedMetric"];
 
 /** A segment or a calculated metric, as the newest snapshot that has it shows it. */
 export interface Dated {
@@ -95,6 +95,14 @@ export function keyOf(family: DatedFamily, id: string): string {
  */
 export function changeTimes(view: Pick<YearView, "created" | "edits">): string[] {
   return [...view.created.flatMap((item) => (item.created === null ? [] : [item.created])), ...view.edits.map((edit) => edit.time)];
+}
+
+/**
+ * The key of every component that was created or edited in the year: each one that
+ * `changeTimes` gives a time for. A component is in it once, however many times it changed.
+ */
+export function changedKeys(view: Pick<YearView, "created" | "edits">): Set<string> {
+  return new Set([...view.created, ...view.edits.map((edit) => edit.item)].map((item) => keyOf(item.family, item.component.id)));
 }
 
 export function viewYear(model: Model, year: number, zone: string): YearView | null {

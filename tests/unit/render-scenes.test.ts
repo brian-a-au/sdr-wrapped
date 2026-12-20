@@ -3,11 +3,24 @@
  * browser's text measuring. The browser tests check the same things with the real fonts.
  */
 import { describe, expect, it } from "vitest";
-import { buildCards } from "../../src/cards/index.ts";
+import { ARCHETYPE_LABELS } from "../../src/cards/archetype-rules.ts";
+import { buildCards, type Cards } from "../../src/cards/index.ts";
 import { cardWords, type CardWords, summaryWords, type SummaryWords } from "../../src/cards/text.ts";
 import { textWidth } from "../../src/render/layout.ts";
-import { COLORS, type Item, type Scene, type Shape, type ShapeItem, SIZE, STORY_HEIGHT, type TextItem } from "../../src/render/scene.ts";
-import { cardScene } from "../../src/render/scenes.ts";
+import {
+  COLORS,
+  FONT_METRICS,
+  type Item,
+  type Measure,
+  type Scene,
+  type Shape,
+  type ShapeItem,
+  SIZE,
+  STORY_HEIGHT,
+  type TextItem,
+} from "../../src/render/scene.ts";
+import { cardGroups, cardScene } from "../../src/render/scenes.ts";
+import type { Block } from "../../src/render/layout.ts";
 import { expectedCounts, loadFixtures, modelOf } from "./helpers/fixtures.ts";
 import { built, modelOf as modelOfSnapshots, snapshot } from "./helpers/model.ts";
 import { measure } from "./helpers/measure.ts";
@@ -33,12 +46,57 @@ function cjaScene(key: Scene["key"]): Scene {
   return found;
 }
 
+/** The size of the first text of a CJA card that is exactly this text. */
+function sizeOn(key: Scene["key"], text: string): number | undefined {
+  return texts(cjaScene(key)).find((item) => item.text === text)?.font.size;
+}
+
 function texts(scene: Scene): TextItem[] {
   return scene.items.filter((item): item is TextItem => item.kind === "text");
 }
 
 function shapes(scene: Scene): ShapeItem[] {
   return scene.items.filter((item): item is ShapeItem => item.kind === "shape");
+}
+
+/** The text items of a scene that are one of the names given. */
+function namesIn(scene: Scene, rows: readonly string[]): TextItem[] {
+  return texts(scene).filter((item) => rows.includes(item.text));
+}
+
+/** How far a line of text reaches below the baseline its item is drawn on, at the layout's line height of 1.2. */
+function below(item: TextItem): number {
+  const { ascent, descent } = FONT_METRICS[item.font.family];
+  const line = 1.2 * item.font.size;
+  return line - ((line - (ascent + descent) * item.font.size) / 2 + ascent * item.font.size);
+}
+
+/** The space between each row's line of name and count and the bar under it, from the places of the items. */
+function nameGaps(scene: Scene, rows: readonly string[]): number[] {
+  return namesIn(scene, rows).map((name) => {
+    const bottom = texts(scene)
+      .filter((item) => item.y === name.y)
+      .reduce((most, item) => Math.max(most, name.y + below(item)), 0);
+    const bar = shapes(scene)
+      .filter((shape) => shape.y > name.y && (shape.height === 16 || shape.height === 20))
+      .reduce((least, shape) => Math.min(least, shape.y), Number.POSITIVE_INFINITY);
+    return bar - bottom;
+  });
+}
+
+/** The top builders card of a year with one segment created by each of these owners. */
+function buildersOf(owners: readonly string[]): Scene {
+  const segments = owners.map((owner, index) => built(`s${index}`, { created: "2026-02-03T09:00:00.000Z", owner }));
+  const card = cardWords(buildCards(modelOfSnapshots(snapshot("2026-04-30", { segments })), YEAR)).find(
+    (one) => one.key === "top-builders",
+  );
+  if (!card) throw new Error("There is no top builders card.");
+  return cardScene(card, { year: YEAR, implementation: "Ours", shape: "square" }, measure);
+}
+
+/** The ink discs of a ranked list. */
+function discs(scene: Scene): ShapeItem[] {
+  return shapes(scene).filter((shape) => shape.width === shape.height && shape.fill === COLORS.ink);
 }
 
 function words(scene: Scene): string {
@@ -95,6 +153,37 @@ function groundOf(scene: Scene, item: TextItem): string {
       y <= shape.y + shape.height,
   );
   return under?.fill ?? scene.background;
+}
+
+/** The gap that spread gives between the groups of a card: the room the groups leave in the 904 between the pads, shared. */
+function leastGap(groups: readonly Block[]): number {
+  return (904 - groups.reduce((total, group) => total + group.height, 0)) / (groups.length - 1);
+}
+
+/** The five chips of the archetype card, with this label lit, as the words give them. */
+function chipsOf(label: string) {
+  return ARCHETYPE_LABELS.map((chip) => ({ label: chip, lit: chip === label }));
+}
+
+/** The archetype's chips on a scene: the five labels as body text at 22, and their pills, which have a border. */
+function chipsIn(scene: Scene): { texts: TextItem[]; pills: ShapeItem[] } {
+  return {
+    texts: texts(scene).filter((item) => item.font.size === 22 && (ARCHETYPE_LABELS as readonly string[]).includes(item.text)),
+    pills: shapes(scene).filter((item) => item.stroke !== null && item.strokeWidth === 2),
+  };
+}
+
+/** A measure whose letters are wider than the test's, so a test can see that a layout still holds. */
+const wide: Measure = (text, font) => Array.from(text).length * font.size * 0.75;
+
+/** A measure whose letters are narrower than the test's, nearer the real heading font, for a name the test's measure cannot fit. */
+const narrow: Measure = (text, font) => Array.from(text).length * font.size * 0.5;
+
+/** The heading texts of a scene that hold one of these parts, with their sizes. */
+function headingsWith(scene: Scene, parts: readonly string[]): Array<[string, number]> {
+  return texts(scene)
+    .filter((item) => item.font.family === "heading" && parts.some((part) => item.text.includes(part)))
+    .map((item) => [item.text, item.font.size]);
 }
 
 /** How far down a story holds the card: (1920 - 1080) / 2. */
@@ -262,7 +351,14 @@ describe("the scenes of the CJA year", () => {
     ]) {
       expect(day).toContain(text);
     }
-    for (const text of ["Top builders", "Builder 1", "Builder 3", `${cja.builders[0].created} created`, "Names hidden."])
+    for (const text of [
+      "Top builders",
+      `${cja.topBuilders.owners} people created ${cja.topBuilders.created} segments and calculated metrics this year.`,
+      "Builder 1",
+      "Builder 5",
+      `${cja.builders[4].created} created`,
+      "Names hidden.",
+    ])
       expect(builders).toContain(text);
     for (const text of ["The vintage award goes to", "SEGMENT", cja.oldest.name, "2019"]) expect(vintage).toContain(text);
     for (const text of [
@@ -277,19 +373,27 @@ describe("the scenes of the CJA year", () => {
     }
     for (const text of ["Your naming style is", "Chaotic", "page_name", "PageName", `${cja.naming.describedPercent}%`, "have a tag"])
       expect(naming).toContain(text);
-    const [first, second, third] = cja.functions.top;
+    const [, second, third, fourth, fifth] = cja.functions.top;
     for (const text of [
       "Your favorite function is",
       "Division",
-      `In ${first.components} calculated metrics and derived fields.`,
+      `In ${cja.functions.favorite.byFamily.calculatedMetric} calculated metrics. One of ${cja.functions.inUse} functions in use.`,
       "Segment filter",
       `${second.components} components`,
       "If",
       `${third.components} components`,
+      "Multiplication",
+      `${fourth.components} components`,
+      "Addition",
+      `${fifth.components} components`,
     ]) {
       expect(favorite).toContain(text);
     }
-    for (const text of ["Top tags", `${cja.tags.tagged} components have a tag.`, ...cja.tags.top.map((tag: { name: string }) => tag.name)])
+    for (const text of [
+      "Top tags",
+      `${cja.tags.tagged} components carry ${cja.tags.different} different tags.`,
+      ...cja.tags.top.map((tag: { name: string }) => tag.name),
+    ])
       expect(tags).toContain(text);
     for (const text of [
       "Your most shared build",
@@ -304,10 +408,15 @@ describe("the scenes of the CJA year", () => {
     for (const text of [
       String(cja.approved.approved),
       "segments and calculated metrics approved",
-      `${cja.approved.approved} of ${cja.approved.saying}`,
+      String(cja.approved.byFamily.segment),
+      "segments",
+      String(cja.approved.byFamily.calculatedMetric),
+      "calculated metrics",
+      `${cja.approved.changedThisYear} of them were created or edited this year.`,
     ]) {
       expect(approved).toContain(text);
     }
+    expect(approved).not.toContain(`${cja.approved.approved} of ${cja.approved.saying}`);
     for (const text of [
       "The family grew",
       String(cja.fields.january),
@@ -359,11 +468,12 @@ describe("the scenes of the CJA year", () => {
   });
 
   it("draw each builder's bar as a share of the first", () => {
-    const fills = shapes(cjaScene("top-builders")).filter((shape) => shape.fill === COLORS.ink && shape.height === 20);
-    const [first, second, third] = cja.builders;
-    expect(fills).toHaveLength(3);
-    expect(fills[1]!.width / fills[0]!.width).toBeCloseTo(second.created / first.created, 2);
-    expect(fills[2]!.width / fills[0]!.width).toBeCloseTo(third.created / first.created, 2);
+    const fills = shapes(cjaScene("top-builders")).filter((shape) => shape.fill === COLORS.ink && shape.height === 16);
+    const five = cja.builders.slice(0, 5) as Array<{ created: number }>;
+    expect(fills).toHaveLength(5);
+    for (const [index, builder] of five.entries()) {
+      expect(fills[index]!.width / fills[0]!.width).toBeCloseTo(builder.created / five[0]!.created, 2);
+    }
   });
 
   it("show no ID and no owner", () => {
@@ -373,28 +483,199 @@ describe("the scenes of the CJA year", () => {
     for (const id of [...cja.grades.findingsStopped, ...cja.grades.findingsKept]) expect(all).not.toContain(id);
   });
 
-  it("draw each function's and each tag's bar as a share of the first", () => {
-    // The first function is the big line, with a bar as wide as the card under it. Each tag has a rank before it.
-    for (const [scene, fill, ranked, full] of [
-      [cjaScene("favorite-function"), COLORS.lime, cja.functions.top, 904],
-      [cjaScene("top-tags"), COLORS.ink, cja.tags.top, 904 - 84 - 28],
-    ] as const) {
-      const bars = shapes(scene).filter((shape) => shape.fill === fill && shape.height === 20);
-      const [first, second, third] = ranked as Array<{ components: number }>;
-      expect(bars).toHaveLength(3);
-      expect(bars[0]!.width).toBe(full);
-      expect(bars[1]!.width / bars[0]!.width).toBeCloseTo(second!.components / first!.components, 2);
-      expect(bars[2]!.width / bars[0]!.width).toBeCloseTo(third!.components / first!.components, 2);
+  it("draw each function's bar as a share of the first", () => {
+    // The first function is the big line, with a bar as wide as the card under it. The next four are rows with thinner bars.
+    const lime = shapes(cjaScene("favorite-function")).filter((shape) => shape.fill === COLORS.lime);
+    const [favorite, ...rows] = lime;
+    expect([favorite?.width, favorite?.height]).toEqual([904, 20]);
+    const top = cja.functions.top as Array<{ components: number }>;
+    expect(rows.map((bar) => bar.height)).toEqual([16, 16, 16, 16]);
+    for (const [index, bar] of rows.entries()) {
+      expect(bar.width / 904).toBeCloseTo(top[index + 1]!.components / top[0]!.components, 2);
     }
   });
 
-  it("draw the approved share as a bar as long as its part of the card", () => {
+  it("draws the sample's favorite on one line at 120 under the test's measure of text, so 40 pixels or more stay between the groups", () => {
+    const scene = cjaScene("favorite-function");
+    const lime = texts(scene).filter((item) => item.fill === COLORS.lime);
+    expect(lime.map((item) => [item.text, item.font.size])).toEqual([["Division", 120]]);
+    const favorite = cardWords(buildCards(modelOf(loadFixtures("cja", "grader")), YEAR)).find((one) => one.key === "favorite-function");
+    if (!favorite) throw new Error("There is no favorite function card.");
+    const groups = cardGroups(measure, favorite, { year: YEAR, implementation: cja.implementation.name, shape: "square" });
+    expect(groups).not.toBeNull();
+    expect(leastGap(groups!)).toBeGreaterThanOrEqual(40);
+  });
+
+  it("draw each tag's bar as a share of the first", () => {
+    // Each tag has a rank on a disc before it.
+    const bars = shapes(cjaScene("top-tags")).filter((shape) => shape.fill === COLORS.ink && shape.height === 16);
+    const top = cja.tags.top as Array<{ components: number }>;
+    expect(bars).toHaveLength(5);
+    expect(bars[0]!.width).toBe(904 - 72 - 28);
+    for (const [index, tag] of top.entries()) {
+      expect(bars[index]!.width / bars[0]!.width).toBeCloseTo(tag.components / top[0]!.components, 2);
+    }
+  });
+
+  it("lay out exactly four rows at the smaller sizes, on top builders and on the favorite function's next rows", () => {
+    const four = buildersOf(["Owner A", "Owner B", "Owner C", "Owner D"]);
+    expect(namesIn(four, ["Builder 1", "Builder 2", "Builder 3", "Builder 4"]).map((item) => item.font.size)).toEqual([44, 44, 44, 44]);
+    expect(discs(four).map((disc) => disc.width)).toEqual([72, 72, 72, 72]);
+    // The favorite function hands its next four functions to the same list, with no discs.
+    const favorite = cjaScene("favorite-function");
+    expect(namesIn(favorite, ["Segment filter", "If", "Multiplication", "Addition"]).map((item) => item.font.size)).toEqual([
+      44, 44, 44, 44,
+    ]);
+  });
+
+  it("keep 8 pixels between a row's name and its bar with four or five rows, and 10 with one to three", () => {
+    const five = ["Builder 1", "Builder 2", "Builder 3", "Builder 4", "Builder 5"];
+    for (const gap of nameGaps(cjaScene("top-builders"), five)) expect(gap).toBeCloseTo(8, 1);
+    for (const gap of nameGaps(buildersOf(["Owner A", "Owner B", "Owner C", "Owner D"]), five)) expect(gap).toBeCloseTo(8, 1);
+    for (const gap of nameGaps(buildersOf(["Owner A", "Owner B", "Owner C"]), five)) expect(gap).toBeCloseTo(10, 1);
+    expect(nameGaps(buildersOf(["Owner A", "Owner B", "Owner C"]), five)).toHaveLength(3);
+    expect(nameGaps(cjaScene("top-builders"), five)).toHaveLength(5);
+  });
+
+  it("lay out four or five rows smaller than three, with the same sizes on both cards", () => {
+    for (const [key, rows] of [
+      ["top-builders", ["Builder 1", "Builder 2", "Builder 3", "Builder 4", "Builder 5"]],
+      ["top-tags", cja.tags.top.map((tag: { name: string }) => tag.name)],
+    ] as const) {
+      const scene = cjaScene(key);
+      expect(namesIn(scene, rows).map((item) => item.font.size)).toEqual([44, 44, 44, 44, 44]);
+      expect(discs(scene).map((disc) => disc.width)).toEqual([72, 72, 72, 72, 72]);
+    }
+    const segments = ["Owner A", "Owner B", "Owner C"].map((owner, index) =>
+      built(`s${index}`, { created: "2026-02-03T09:00:00.000Z", owner }),
+    );
+    const three = cardWords(buildCards(modelOfSnapshots(snapshot("2026-04-30", { segments })), YEAR)).find(
+      (one) => one.key === "top-builders",
+    );
+    if (!three) throw new Error("There is no top builders card.");
+    const scene = cardScene(three, { year: YEAR, implementation: "Ours", shape: "square" }, measure);
+    expect(namesIn(scene, ["Builder 1", "Builder 2", "Builder 3"]).map((item) => item.font.size)).toEqual([48, 48, 48]);
+    expect(discs(scene).map((disc) => disc.width)).toEqual([84, 84, 84]);
+  });
+
+  it("keeps 40 pixels or more between the groups of top builders and top tags on both samples", () => {
+    for (const [folder, name] of [
+      ["cja", cja.implementation.name],
+      ["aa", aa.implementation.name],
+    ] as const) {
+      const cards = buildCards(modelOf(loadFixtures(...(folder === "cja" ? ["cja", "grader"] : [folder]))), YEAR);
+      for (const one of cardWords(cards).filter((card) => card.key === "top-builders" || card.key === "top-tags")) {
+        const groups = cardGroups(measure, one, { year: YEAR, implementation: name, shape: "square" });
+        expect(groups, one.key).not.toBeNull();
+        expect(leastGap(groups!), `${folder} ${one.key}`).toBeGreaterThanOrEqual(40);
+      }
+    }
+  });
+
+  it("draws the approved count of each family side by side, and no bar", () => {
     const scene = cjaScene("approved");
-    const track = shapes(scene).filter((shape) => shape.fill === COLORS.ruleOnInk && shape.height === 20);
-    const bar = shapes(scene).filter((shape) => shape.fill === COLORS.lime && shape.height === 20);
-    expect(track.map((shape) => shape.width)).toEqual([904]);
-    expect(bar).toHaveLength(1);
-    expect(bar[0]!.width / 904).toBeCloseTo(cja.approved.approved / cja.approved.saying, 3);
+    expect(shapes(scene).filter((shape) => shape.fill === COLORS.lime && shape.height === 20)).toEqual([]);
+    const [segments, metrics] = [cja.approved.byFamily.segment, cja.approved.byFamily.calculatedMetric].map((count) => {
+      const found = texts(scene).filter((item) => item.text === String(count));
+      expect(found, String(count)).toHaveLength(1);
+      return found[0]!;
+    });
+    expect(segments!.y).toBe(metrics!.y);
+    expect(segments!.x).toBeLessThan(metrics!.x);
+    expect(segments!.font.size).toBe(metrics!.font.size);
+  });
+
+  it("keeps 40 pixels or more between the groups of approved on the sample", () => {
+    const one = cardWords(buildCards(modelOf(loadFixtures("cja", "grader")), YEAR)).find((card) => card.key === "approved");
+    if (!one) throw new Error("There is no approved card.");
+    const groups = cardGroups(measure, one, { year: YEAR, implementation: cja.implementation.name, shape: "square" });
+    expect(groups).not.toBeNull();
+    // The header, the count, the two families, the line of the year and the footer.
+    expect(groups).toHaveLength(5);
+    expect(leastGap(groups!)).toBeGreaterThanOrEqual(40);
+  });
+
+  it("draws the five labels as chips with the year's one lit, for every label", () => {
+    const sample = buildCards(modelOf(loadFixtures("cja", "grader")), YEAR);
+    const archetypes: Array<NonNullable<Cards["archetype"]>> = [
+      { label: "The architect", functionsInUse: 14, highestScore: 97, counted: ["segment", "calculatedMetric", "derivedField"] },
+      { label: "The collaborator", owners: 1_234_567, created: 1_234_567, counted: ["segment", "calculatedMetric"] },
+      { label: "The builder", created: 148, edited: 60, counted: ["segment", "calculatedMetric"] },
+      { label: "The refiner", created: 148, edited: 412, counted: ["segment", "calculatedMetric"] },
+      { label: "The keeper", components: 1_234_567, snapshots: 12, platform: "aa" },
+    ];
+    for (const archetype of archetypes) {
+      const one = cardWords({ ...sample, archetype }).find((card) => card.key === "archetype");
+      if (!one) throw new Error("There is no archetype card.");
+      for (const shape of ["square", "story"] as const) {
+        for (const [name, scale] of [
+          ["the test's", measure],
+          ["a wider", wide],
+          // So wide the chips take four rows: none is left out.
+          ["a far wider", (text: string, font: { size: number }) => Array.from(text).length * font.size * 1.5],
+        ] as const) {
+          const scene = cardScene(one, { year: YEAR, implementation: "Ours", shape }, scale);
+          const what = `${archetype.label}, ${shape}, ${name} measure`;
+          const { texts: chips, pills } = chipsIn(scene);
+          expect(
+            chips.map((chip) => chip.text),
+            what,
+          ).toEqual(ARCHETYPE_LABELS);
+          expect(pills, what).toHaveLength(5);
+          expect(new Set(pills.map((pill) => pill.height)), what).toEqual(new Set([50.4]));
+          const lit = chips.filter((chip) => chip.fill === COLORS.lime);
+          expect(
+            lit.map((chip) => [chip.text, chip.font.weight]),
+            what,
+          ).toEqual([[archetype.label, 600]]);
+          expect(chips.filter((chip) => chip.fill === COLORS.onPaper && chip.font.weight === 400)).toHaveLength(4);
+          // The lit pill is ink with an ink border, and the four quiet ones chip with a bar border.
+          expect(
+            pills.map((pill) => [pill.fill, pill.stroke]),
+            what,
+          ).toEqual(ARCHETYPE_LABELS.map((label) => (label === archetype.label ? [COLORS.ink, COLORS.ink] : [COLORS.chip, COLORS.bar])));
+          for (const chip of chips)
+            expect(groundOf(scene, chip), `${what}: ${chip.text}`).toBe(chip.fill === COLORS.lime ? COLORS.ink : COLORS.chip);
+          if (scale === measure) checkScene(scene, shape);
+        }
+      }
+    }
+    expect(contrast(COLORS.lime, COLORS.ink)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(COLORS.onPaper, COLORS.chip)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("sets one or two numbers larger than the naming style's", () => {
+    const archetype = [String(cja.archetype.functionsInUse), String(cja.archetype.highestComplexityScore)];
+    expect(archetype.map((big) => sizeOn("archetype", big))).toEqual([120, 120]);
+    const naming = cardWords(buildCards(modelOf(loadFixtures("cja", "grader")), YEAR)).find((one) => one.key === "naming-style");
+    if (naming?.key !== "naming-style") throw new Error("There is no naming style card.");
+    for (const stat of naming.stats) expect(sizeOn("naming-style", stat.big)).toBeLessThan(120);
+  });
+
+  it("keeps 40 pixels or more between the groups of the archetype on both samples", () => {
+    for (const [folder, name] of [
+      ["cja", cja.implementation.name],
+      ["aa", aa.implementation.name],
+    ] as const) {
+      const cards = buildCards(modelOf(loadFixtures(...(folder === "cja" ? ["cja", "grader"] : [folder]))), YEAR);
+      const one = cardWords(cards).find((card) => card.key === "archetype");
+      if (!one) throw new Error(`There is no ${folder} archetype card.`);
+      const groups = cardGroups(measure, one, { year: YEAR, implementation: name, shape: "square" });
+      expect(groups).not.toBeNull();
+      // The header, the label with its sentence, the chips, the numbers and the footer.
+      expect(groups).toHaveLength(5);
+      expect(leastGap(groups!), folder).toBeGreaterThanOrEqual(40);
+    }
+  });
+
+  it("draws the archetype's label at 104 on one line for CJA and at 128 on two lines for AA, under the test's measure", () => {
+    expect(headingsWith(cjaScene("archetype"), ["architect"])).toEqual([["The architect", 104]]);
+    const aaArchetype = aaScenes.find((scene) => scene.key === "archetype");
+    if (!aaArchetype) throw new Error("There is no AA archetype scene.");
+    expect(headingsWith(aaArchetype, ["The", "collaborator"])).toEqual([
+      ["The", 128],
+      ["collaborator", 128],
+    ]);
   });
 
   it("draw the most shared component in its box, as the vintage card does, and leave the box with its family when the name is hidden", () => {
@@ -606,6 +887,71 @@ describe("the year day by day on the busiest day card", () => {
     }
   });
 });
+
+/** Rows of top builders with these names and the longest counts. */
+function builderRows(names: readonly string[]) {
+  return names.map((builder, index) => ({ rank: String(index + 1), builder, count: "1,234,567 created", share: 1 / (index + 1) }));
+}
+
+/** The next functions after the favorite, with these names and the longest counts. */
+function functionRows(names: readonly string[]) {
+  return names.map((name, index) => ({ rank: String(index + 2), name, count: "1,234,567 components", share: 1 / (index + 2) }));
+}
+
+/** A text with no spaces, to compare a cut line with the name it was cut from. */
+function bare(text: string): string {
+  return text.replaceAll(/\s+/g, "");
+}
+
+/**
+ * The lines of the favorite function: every lime text on the card. They must be the lines of the
+ * one favorite, at one size, one under the other, so a second lime text that is not part of it
+ * fails. A favorite too long for its lines is cut with three dots.
+ */
+function expectFavorite(scene: Scene, favorite: string): TextItem[] {
+  const lime = texts(scene).filter((item) => item.fill === COLORS.lime);
+  const size = lime[0]?.font.size ?? 0;
+  expect(lime.length).toBeGreaterThanOrEqual(1);
+  expect(lime.length).toBeLessThanOrEqual(2);
+  for (const [index, line] of lime.entries()) {
+    expect(line.font.size).toBe(size);
+    expect(line.y - lime[0]!.y).toBeCloseTo(index * 0.95 * size, 1);
+  }
+  const joined = lime.map((line) => line.text).join(" ");
+  expect(joined === favorite || (joined.endsWith("…") && bare(favorite).startsWith(bare(joined.slice(0, -1))))).toBe(true);
+  return lime;
+}
+
+/** The lines of the detail under the favorite function: the body text from 26 to 34 at the regular weight. */
+function detailLines(scene: Scene): TextItem[] {
+  return texts(scene).filter(
+    (item) => item.font.family === "body" && item.font.weight === 400 && item.font.size >= 26 && item.font.size <= 34,
+  );
+}
+
+/** "1 row" or "2 rows". */
+function counted(count: number, one: string, many: string): string {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
+/** What a test of a fuller card is called: true of the card, and its own. */
+function called(one: CardWords): string {
+  if (one.key === "approved") {
+    // The split is empty when one family has an approved one.
+    const families = counted(Math.max(1, one.split.length), "family", "families");
+    const line = one.thisYear === "" ? "no line of the year" : `a line of the year of ${one.thisYear.length} characters`;
+    return `approved (${one.big}) with ${families} and ${line}`;
+  }
+  if (one.key === "archetype")
+    return `archetype (${one.label}) with ${counted(one.stats.length, "number", "numbers")} of ${counted(one.stats[0]?.big.length ?? 0, "character", "characters")}`;
+  const favorite = one.key === "favorite-function" ? ` (${one.favorite.slice(0, 12).trim()})` : "";
+  return `${one.key}${favorite} with ${counted("rows" in one ? one.rows.length : 0, "row", "rows")}`;
+}
+
+/** Rows of top tags with these names and the longest counts. */
+function tagRows(names: readonly string[]) {
+  return names.map((name, index) => ({ rank: String(index + 1), name, count: "1,234,567 components", share: 1 / (index + 1) }));
+}
 
 describe("scenes with words that are hard to fit", () => {
   const long = "Supercalifragilistic".repeat(15);
@@ -860,8 +1206,11 @@ describe("scenes with words that are hard to fit", () => {
       name: "Approved",
       big: "1,234,567",
       label: "segments and calculated metrics approved",
-      share: { big: "1,234,567 of 1,234,567", label: "approved" },
-      part: 1,
+      split: [
+        { big: "1,234,567", label: "segments" },
+        { big: "1,234,567", label: "calculated metrics" },
+      ],
+      thisYear: "1,234,567 of them were created or edited this year.",
       footnote: "Segments and calculated metrics, by approval, from cja_auto_sdr.",
     },
     {
@@ -869,8 +1218,8 @@ describe("scenes with words that are hard to fit", () => {
       name: "Approved",
       big: "1",
       label: "segment approved",
-      share: { big: "1 of 1,234,567", label: "approved" },
-      part: 1 / 1_234_567,
+      split: [],
+      thisYear: "",
       footnote: "Segments, by approval, from cja_auto_sdr.",
     },
     {
@@ -925,6 +1274,8 @@ describe("scenes with words that are hard to fit", () => {
       lead: "Your archetype is",
       label: "The collaborator",
       why: "1,234,567 people created segments and calculated metrics this year. Good work is a team effort.",
+      chips: chipsOf("The collaborator"),
+      oneOf: "One of five archetypes: the architect, the collaborator, the builder, the refiner and the keeper.",
       stats: [
         { big: "1,234,567", label: "people who created segments and calculated metrics" },
         { big: "1,234,567", label: "segments and calculated metrics created" },
@@ -937,6 +1288,8 @@ describe("scenes with words that are hard to fit", () => {
       lead: "Your archetype is",
       label: "The architect",
       why: "1,234 different functions, and a build in the data view that scores 100 of 100. Your data view is built for hard questions.",
+      chips: chipsOf("The architect"),
+      oneOf: "One of five archetypes: the architect, the collaborator, the builder, the refiner and the keeper.",
       stats: [
         { big: "1,234", label: "different functions in use" },
         { big: "100", label: "highest complexity score in the data view, of 100" },
@@ -949,6 +1302,8 @@ describe("scenes with words that are hard to fit", () => {
       lead: "Your archetype is",
       label: "The keeper",
       why: "1,234,567 components in the data view, and 1 snapshot this year. You keep a record of the data view.",
+      chips: chipsOf("The keeper"),
+      oneOf: "One of five archetypes: the architect, the collaborator, the builder, the refiner and the keeper.",
       stats: [
         { big: "1,234,567", label: "components in the data view" },
         { big: "1", label: "snapshot this year" },
@@ -1007,6 +1362,441 @@ describe("scenes with words that are hard to fit", () => {
       credit: "Made with sdr-wrapped · brian-a-au.github.io/sdr-wrapped",
     },
   ];
+
+  // Top builders, favorite function, top tags, approved and the archetype, with the most they can hold. Each is checked on its own below.
+  const builders = "1,234,567 people created 1,234,567 segments and calculated metrics this year.";
+  const tags = "1,234,567 components carry 1,234,567 different tags.";
+  const fuller: CardWords[] = [
+    {
+      key: "top-builders",
+      name: "Top builders",
+      title: "Top builders",
+      lead: builders,
+      rows: builderRows([long, sentence, "A", "Builder 4", "Builder 5"]),
+      footnote: "Segments and calculated metrics by owner. Names hidden.",
+    },
+    {
+      key: "top-builders",
+      name: "Top builders",
+      title: "Top builders",
+      lead: builders,
+      rows: builderRows([long]),
+      footnote: "Segments and calculated metrics by owner. Names hidden.",
+    },
+    {
+      key: "top-tags",
+      name: "Top tags",
+      title: "Top tags",
+      lead: tags,
+      rows: tagRows([long, sentence, "A", "Tag 4", "Tag 5"]),
+      footnote: "Dimensions, metrics, segments and calculated metrics, by tag.",
+    },
+    {
+      key: "top-tags",
+      name: "Top tags",
+      title: "Top tags",
+      lead: tags,
+      rows: tagRows([long]),
+      footnote: "Dimensions, metrics, segments and calculated metrics, by tag.",
+    },
+    {
+      key: "favorite-function",
+      name: "Favorite function",
+      lead: "Your favorite function is",
+      favorite: long,
+      detail: "In 1,234,567 calculated metrics. One of 1,234,567 functions in use.",
+      rows: functionRows([sentence, sentence, sentence, sentence]),
+      footnote: "Segments, calculated metrics and derived fields, by the functions they use.",
+    },
+    {
+      // The hardest case: a short favorite, four rows and a detail of two lines. With a footnote of
+      // four lines in the story, the favorite is made smaller so the gaps stay.
+      key: "favorite-function",
+      name: "Favorite function",
+      lead: "Your favorite function is",
+      favorite: "If",
+      detail: "In 1,234,567 segments, 1,234,567 calculated metrics and 1,234,567 derived fields. One of 1,234,567 functions in use.",
+      rows: functionRows(["Segment filter", "Multiplication", "Addition", "Subtraction"]),
+      footnote: "Segments, calculated metrics and derived fields, by the functions they use.",
+    },
+    {
+      key: "favorite-function",
+      name: "Favorite function",
+      lead: "Your favorite function is",
+      favorite: "If",
+      detail: "In 1 segment.",
+      rows: [],
+      footnote: "Segments, by the functions they use.",
+    },
+    {
+      // A real function's name too long for one line, with room for two lines.
+      key: "favorite-function",
+      name: "Favorite function",
+      lead: "Your favorite function is",
+      favorite: "Approximate count distinct",
+      detail: "In 96 calculated metrics. One of 14 functions in use.",
+      rows: functionRows(["Segment filter", "If"]),
+      footnote: "Calculated metrics and derived fields, by the functions they use.",
+    },
+    {
+      // The same name in two families, with four next rows: the detail is set smaller, and in the
+      // story with a footnote of four lines the space between the groups goes down, so the name stays whole.
+      key: "favorite-function",
+      name: "Favorite function",
+      lead: "Your favorite function is",
+      favorite: "Approximate count distinct",
+      detail: "In 120 calculated metrics and 12 derived fields. One of 15 functions in use.",
+      rows: functionRows(["Division", "Segment filter", "If", "Multiplication"]),
+      footnote: "Calculated metrics and derived fields, by the functions they use.",
+    },
+    {
+      key: "approved",
+      name: "Approved",
+      big: "1,234,567",
+      label: "segments and calculated metrics approved",
+      split: [
+        { big: "1,234,567", label: "segments" },
+        { big: "1,234,567", label: "calculated metrics" },
+      ],
+      thisYear: "1,234,567 of them were created or edited this year.",
+      footnote: "Segments and calculated metrics, by approval, from cja_auto_sdr.",
+    },
+    {
+      // A short headline at the largest size, two families and the line of the year.
+      key: "approved",
+      name: "Approved",
+      big: "1",
+      label: "segment or calculated metric approved",
+      split: [
+        { big: "1", label: "segment" },
+        { big: "1", label: "calculated metric" },
+      ],
+      thisYear: "1 of them was created or edited this year.",
+      footnote: "Segments and calculated metrics, by approval, from cja_auto_sdr.",
+    },
+    {
+      // The hardest case: the headline at its largest size, the counts of the families at theirs,
+      // and a line of two lines. The words do not add up, but each takes the most room it can.
+      key: "approved",
+      name: "Approved",
+      big: "1",
+      label: "segment or calculated metric approved",
+      split: [
+        { big: "1", label: "segment" },
+        { big: "1", label: "calculated metric" },
+      ],
+      thisYear: "1,234,567 of them were created or edited this year.",
+      footnote: "Segments and calculated metrics, by approval, from cja_auto_sdr.",
+    },
+    {
+      key: "approved",
+      name: "Approved",
+      big: "1,234,567",
+      label: "segments approved",
+      split: [],
+      thisYear: "1,234,567 of them were created or edited this year.",
+      footnote: "Segments, by approval, from cja_auto_sdr.",
+    },
+    {
+      key: "approved",
+      name: "Approved",
+      big: "1,234,567",
+      label: "segments approved",
+      split: [],
+      thisYear: "",
+      footnote: "Segments, by approval, from cja_auto_sdr.",
+    },
+    {
+      // A hard case: numbers of seven digits, a sentence of four lines and labels of three lines.
+      key: "archetype",
+      name: "Your archetype",
+      lead: "Your archetype is",
+      label: "The collaborator",
+      why: sentence,
+      chips: chipsOf("The collaborator"),
+      oneOf: "One of five archetypes: the architect, the collaborator, the builder, the refiner and the keeper.",
+      stats: [
+        { big: "1,234,567", label: sentence },
+        { big: "1,234,567", label: sentence },
+      ],
+      footnote: "Segments and calculated metrics, by owner. No one is named.",
+    },
+    {
+      // The hardest case: short numbers at their largest size, under labels of three lines.
+      key: "archetype",
+      name: "Your archetype",
+      lead: "Your archetype is",
+      label: "The builder",
+      why: sentence,
+      chips: chipsOf("The builder"),
+      oneOf: "One of five archetypes: the architect, the collaborator, the builder, the refiner and the keeper.",
+      stats: [
+        { big: "1", label: sentence },
+        { big: "1", label: sentence },
+      ],
+      footnote: "Segments and calculated metrics, by created and modified dates.",
+    },
+    {
+      key: "archetype",
+      name: "Your archetype",
+      lead: "Your archetype is",
+      label: "The refiner",
+      why: "10 segments created or edited. You spent the year shaping what you have.",
+      chips: chipsOf("The refiner"),
+      oneOf: "One of five archetypes: the architect, the collaborator, the builder, the refiner and the keeper.",
+      stats: [{ big: "10", label: "segments created or edited" }],
+      footnote: "Segments, by modified dates. The files give no created dates.",
+    },
+  ];
+
+  describe("fuller cards", () => {
+    for (const one of fuller.filter((card) => card.key === "favorite-function")) {
+      it(`draw the favorite as the only lime text, one favorite on one or two lines, on ${called(one)}`, () => {
+        if (one.key !== "favorite-function") return;
+        for (const implementation of ["Ours", long]) {
+          for (const card of [one, { ...one, footnote: sentence }]) {
+            for (const shape of ["square", "story"] as const) {
+              expectFavorite(cardScene(card, { year: YEAR, implementation, shape }, measure), one.favorite);
+            }
+          }
+        }
+      });
+    }
+
+    for (const one of fuller) {
+      it(`keep every text inside the image on ${called(one)}, in the square and the story`, () => {
+        for (const implementation of ["Ours", long, sentence]) {
+          checkScene(cardScene(one, { year: YEAR, implementation, shape: "square" }, measure));
+          for (const card of [one, { ...one, footnote: sentence }]) {
+            const square = cardScene(card, { year: YEAR, implementation, shape: "square" }, measure);
+            const story = cardScene(card, { year: YEAR, implementation, shape: "story" }, measure);
+            checkScene(story, "story");
+            expectMoved(square, story);
+          }
+        }
+      });
+
+      it(`keep 16 pixels or more between the groups of ${called(one)} and a footnote of four lines`, () => {
+        const groups = cardGroups(measure, { ...one, footnote: sentence }, { year: YEAR, implementation: long, shape: "story" });
+        expect(groups).not.toBeNull();
+        expect(leastGap(groups!)).toBeGreaterThanOrEqual(16);
+      });
+    }
+  });
+
+  it("keep 16 pixels or more between the groups of every fuller and hard case, in both shapes, with a footnote of four lines or not", () => {
+    // Only these five cards have groups. The other hard cases have none to check.
+    const gaps = [...fuller, ...hard].flatMap((one) =>
+      [one, { ...one, footnote: sentence }].flatMap((card) =>
+        (["square", "story"] as const).flatMap((shape) => {
+          const groups = cardGroups(measure, card, { year: YEAR, implementation: long, shape });
+          return groups === null ? [] : [{ card: `${one.key} ${shape}`, gap: leastGap(groups) }];
+        }),
+      ),
+    );
+    expect(gaps.length).toBe(
+      4 * (fuller.length + hard.filter((one) => cardGroups(measure, one, { year: YEAR, implementation: long, shape: "square" })).length),
+    );
+    for (const { card, gap } of gaps) expect(gap, card).toBeGreaterThanOrEqual(16);
+  });
+
+  describe("a favorite function too long for one line", () => {
+    // Under the test's measure every letter is 0.6 of the size wide, wider than the real fonts. So
+    // with four rows the sample's detail takes two lines here, where the browser draws it on one,
+    // and the room left is 130: too little for two lines at 72, which take 136.8.
+    const sample = cardWords(buildCards(modelOf(loadFixtures("cja", "grader")), YEAR)).find((one) => one.key === "favorite-function");
+    if (sample?.key !== "favorite-function") throw new Error("There is no favorite function card.");
+    const approximate = "Approximate count distinct";
+    const regression = "Regression: correlation coefficient";
+    const most = "In 1,234,567 segments, 1,234,567 calculated metrics and 1,234,567 derived fields. One of 1,234,567 functions in use.";
+    const square = { year: YEAR, implementation: cja.implementation.name, shape: "square" } as const;
+    const story = { year: YEAR, implementation: long, shape: "story" } as const;
+    // The detail of a favorite in two families. Under the test's measure it takes two lines at 34.
+    const twoFamilies = "In 120 calculated metrics and 12 derived fields. One of 15 functions in use.";
+    const drawn = (card: typeof sample, context: typeof square | typeof story, by: Measure = measure) => {
+      const scene = cardScene(card, context, by);
+      // The checks of every text's place measure with the test's measure.
+      if (by === measure) checkScene(scene, context.shape);
+      return {
+        lines: expectFavorite(scene, card.favorite),
+        detail: detailLines(scene).map((line) => line.font.size),
+        gap: leastGap(cardGroups(by, card, context)!),
+      };
+    };
+
+    it("stays on one line whenever a size fits it there, so a short name takes one line", () => {
+      for (const favorite of ["Division", "If", "Segment filter"]) {
+        const { lines } = drawn({ ...sample, favorite }, square);
+        expect(lines).toHaveLength(1);
+        expect(lines[0]!.text).toBe(favorite);
+      }
+    });
+
+    it("stays on one line at a smaller size where two lines at a larger size would have room", () => {
+      // "Segment filter" fits one line at 96. With no next rows or two there is room for two lines
+      // at 150 or 120, yet one line is preferred at every size before two are tried.
+      for (const rows of [0, 2]) {
+        const { lines, gap } = drawn({ ...sample, favorite: "Segment filter", rows: sample.rows.slice(0, rows) }, square);
+        expect(
+          lines.map((line) => [line.text, line.font.size]),
+          `${rows} next rows`,
+        ).toEqual([["Segment filter", 96]]);
+        expect(gap).toBeGreaterThanOrEqual(40);
+      }
+    });
+
+    it("takes two lines, whole, when one line at 72 does not hold it and the room allows two", () => {
+      // Two next rows leave room for two lines at 96. At 120 the name takes three lines.
+      const two = drawn({ ...sample, favorite: approximate, rows: sample.rows.slice(0, 2) }, square);
+      expect(two.lines.map((line) => [line.text, line.font.size])).toEqual([
+        ["Approximate", 96],
+        ["count distinct", 96],
+      ]);
+      expect(two.gap).toBeGreaterThanOrEqual(40);
+      // Three next rows leave room for two lines at 72, not at 96.
+      const three = drawn({ ...sample, favorite: approximate, rows: sample.rows.slice(0, 3) }, square);
+      expect(three.lines.map((line) => line.font.size)).toEqual([72, 72]);
+      expect(three.lines.map((line) => line.text).join(" ")).toBe(approximate);
+      expect(three.gap).toBeGreaterThanOrEqual(40);
+    });
+
+    it("keeps a name of two lines whole with a detail of two lines and four next rows, in the square and the story", () => {
+      // Under the test's measure the four rows and a detail of two lines at 34 leave 130 for the
+      // favorite: too little for two lines at 72, which take 136.8. The detail at 30 frees 9.6, so
+      // the square and the story keep 40 or more between the groups.
+      const card = { ...sample, favorite: approximate, detail: twoFamilies };
+      for (const context of [square, story]) {
+        const { lines, detail, gap } = drawn(card, context);
+        expect(lines.map((line) => [line.text, line.font.size])).toEqual([
+          ["Approximate count", 72],
+          ["distinct", 72],
+        ]);
+        expect(detail).toEqual([30, 30]);
+        expect(gap).toBeGreaterThanOrEqual(40);
+      }
+      // A footnote of four lines takes 52.8 more. The detail at 26 frees 19.2 against 34, which is
+      // not enough, so the space between the groups goes down to 26.5, as far as two lines at 72 need.
+      const four = drawn({ ...card, footnote: sentence }, story);
+      expect(four.lines.map((line) => line.text)).toEqual(["Approximate count", "distinct"]);
+      expect(four.detail).toEqual([26, 26]);
+      expect(four.gap).toBeCloseTo(26.5, 1);
+    });
+
+    it('keeps "Regression: correlation coefficient" whole on two lines where two lines at 72 hold it', () => {
+      // The test's measure needs three lines at 72 for this name, so it is measured here with
+      // letters of 0.5 of the size, nearer the real heading font. The browser tests the real fonts.
+      const card = { ...sample, favorite: regression, detail: twoFamilies };
+      for (const one of [card, { ...card, footnote: sentence }]) {
+        for (const context of [square, story]) {
+          const { lines, gap } = drawn(one, context, narrow);
+          expect(lines.map((line) => [line.text, line.font.size])).toEqual([
+            ["Regression: correlation", 72],
+            ["coefficient", 72],
+          ]);
+          expect(gap).toBeGreaterThanOrEqual(16);
+        }
+      }
+    });
+
+    it("sets the detail at 34 when the favorite needs no help, and smaller only when it does", () => {
+      // A short name, and a long one with three next rows, have room as they are.
+      expect(drawn({ ...sample, favorite: "If", detail: twoFamilies }, square).detail).toEqual([34, 34]);
+      const three = drawn({ ...sample, favorite: approximate, detail: twoFamilies, rows: sample.rows.slice(0, 3) }, square);
+      expect(three.detail).toEqual([34, 34]);
+      expect(three.gap).toBeGreaterThanOrEqual(40);
+      // A name that two lines at 72 cannot hold is cut, yet the detail gives way for it as for a name
+      // of two lines, since two lines show more of it than one.
+      const cut = drawn({ ...sample, favorite: regression, detail: twoFamilies }, square);
+      expect(cut.detail).toEqual([30, 30]);
+      expect(cut.lines.map((line) => line.font.size)).toEqual([72, 72]);
+      expect(cut.lines[1]!.text.endsWith("…")).toBe(true);
+      expect(cut.gap).toBeGreaterThanOrEqual(40);
+    });
+
+    it("is cut on one line at 72 when a smaller detail and gaps of 16 still leave no room for two lines", () => {
+      // Made-up words: a lead of two lines, in the story with a footnote of four lines. With the
+      // detail at 26 and gaps of 16 the room is 125.2, less than the 136.8 of two lines at 72. So the
+      // card is laid out as if no help was tried: the detail at 34, and the name cut at 72.
+      const lead = "Your favorite function, by the count of components that use it, is";
+      const card = { ...sample, lead, favorite: approximate, detail: twoFamilies, footnote: sentence };
+      const { lines, detail, gap } = drawn(card, story);
+      expect(lines).toHaveLength(1);
+      expect(lines[0]!.font.size).toBe(72);
+      expect(lines[0]!.text.endsWith("…")).toBe(true);
+      expect(detail).toEqual([34, 34]);
+      expect(gap).toBeGreaterThanOrEqual(16);
+    });
+
+    it("is cut on two lines at 72 when two lines at 72 do not hold it and the room allows them", () => {
+      // The test's measure needs three lines at 72 for this name. With no next rows there is room for two.
+      for (const favorite of [regression, long, sentence]) {
+        const card = { ...sample, favorite, rows: [] };
+        const scene = cardScene(card, square, measure);
+        const lines = expectFavorite(scene, favorite);
+        expect(lines.map((line) => line.font.size)).toEqual([72, 72]);
+        expect(lines[1]!.text.endsWith("…")).toBe(true);
+        checkScene(scene);
+        expect(leastGap(cardGroups(measure, card, square)!)).toBeGreaterThanOrEqual(40);
+      }
+      // With the sample's four rows the room allows one line only, so the detail gives way, and the
+      // name is still cut after two lines, not one.
+      const four = drawn({ ...sample, favorite: regression }, square);
+      expect(four.lines.map((line) => line.font.size)).toEqual([72, 72]);
+      expect(four.lines[1]!.text.endsWith("…")).toBe(true);
+      expect(four.detail).toEqual([30, 30]);
+    });
+
+    it("is cut after two lines at 72, not one, with a detail of two lines and four next rows, in the square and the story", () => {
+      // The test's measure needs three lines at 72 for the first name. The second is one word wider
+      // than the card, which is broken into pieces of a line each. Neither is whole on two lines,
+      // yet two lines show more of it than one, so the detail and the gaps give way as for a name of two lines.
+      expect(sample.rows).toHaveLength(4);
+      for (const favorite of [
+        "Approximate count distinct percentage change over time",
+        "Approximatecountdistinctpercentagechangeovertime",
+      ]) {
+        const card = { ...sample, favorite, detail: twoFamilies };
+        for (const context of [square, story]) {
+          const { lines, detail, gap } = drawn(card, context);
+          expect(
+            lines.map((line) => line.font.size),
+            `${favorite} in the ${context.shape}`,
+          ).toEqual([72, 72]);
+          expect(lines[1]!.text.endsWith("…")).toBe(true);
+          expect(detail).toHaveLength(2);
+          for (const size of detail) expect(size).toBeLessThan(34);
+          expect(gap).toBeGreaterThanOrEqual(16);
+          const scene = cardScene(card, context, measure);
+          expect(
+            namesIn(
+              scene,
+              sample.rows.map((row) => row.name),
+            ),
+          ).toHaveLength(4);
+        }
+      }
+    });
+
+    it("sets the detail at 34, 30 or 26, the largest whose two lines hold it, and cuts it at 26 only when none does", () => {
+      const sizes = (detail: string) => {
+        const lines = detailLines(cardScene({ ...sample, detail }, square, measure));
+        return { sizes: lines.map((line) => line.font.size), cut: lines.some((line) => line.text.endsWith("…")) };
+      };
+      expect(sizes(sample.detail)).toEqual({ sizes: [34, 34], cut: false });
+      expect(sizes("In 123 segments, 456 calculated metrics and 789 derived fields. One of 1,234 functions in use.")).toEqual({
+        sizes: [30, 30],
+        cut: false,
+      });
+      expect(sizes("In 12,345 segments, 12,345 calculated metrics and 12,345 derived fields. One of 12,345 functions in use.")).toEqual({
+        sizes: [26, 26],
+        cut: false,
+      });
+      // The longest detail there can be does not fit two lines at 26, so it is cut there, inside its width.
+      const cut = cardScene({ ...sample, detail: most }, square, measure);
+      expect(sizes(most)).toEqual({ sizes: [26, 26], cut: true });
+      checkScene(cut);
+    });
+  });
 
   it("still keep every text inside the image and apart from the others", () => {
     for (const implementation of ["Ours", long, sentence]) {

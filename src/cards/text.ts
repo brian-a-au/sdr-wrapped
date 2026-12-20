@@ -7,6 +7,7 @@
  */
 import type { ApprovedCard } from "./approved.ts";
 import type { ArchetypeCard } from "./archetype.ts";
+import { ARCHETYPE_LABELS } from "./archetype-rules.ts";
 import type { BusiestDayCard } from "./busiest-day.ts";
 import type { BusiestMonthCard } from "./busiest-month.ts";
 import type { FamilyGrewCard, PlainFamily } from "./family-grew.ts";
@@ -139,9 +140,9 @@ export interface FavoriteFunctionWords extends Common<"favorite-function"> {
   lead: string;
   /** The name of the function used by the most components. */
   favorite: string;
-  /** What its count counts. */
+  /** The families it is in, each with its count, then how many functions are in use. */
   detail: string;
-  /** The next two functions. */
+  /** The next four functions. */
   rows: RankedRow[];
 }
 
@@ -166,10 +167,13 @@ export interface ApprovedWords extends Common<"approved"> {
   /** How many are approved, and what that counts. */
   big: string;
   label: string;
-  /** The approved ones out of those whose file says yes or no, e.g., "187 of 618". */
-  share: Row;
-  /** The same share, from 0 to 1, for the bar. */
-  part: number;
+  /** The approved ones of each family, e.g., "112" "segments". Empty when only one family has an approved one. */
+  split: Row[];
+  /**
+   * How many of them were created or edited this year, e.g., "150 of them were created or edited
+   * this year.", or "It was created or edited this year." for the one approved. Empty for none.
+   */
+  thisYear: string;
 }
 
 export interface FamilyGrewWords extends Common<"family-grew"> {
@@ -187,6 +191,10 @@ export interface ArchetypeWords extends Common<"archetype"> {
   label: string;
   /** One sentence that says why, with the numbers. */
   why: string;
+  /** The five labels in the order of the rules, with the year's one lit. They rank nothing. */
+  chips: Array<{ label: string; lit: boolean }>;
+  /** The line that names the five labels, the words the chips draw, for the alt text. */
+  oneOf: string;
   /** The numbers the label's rule read, and what each counts. A count of none is left out. */
   stats: Row[];
 }
@@ -445,7 +453,8 @@ function topBuildersWords(card: TopBuildersCard, options: TextOptions): TopBuild
     key: "top-builders",
     name: "Top builders",
     title: "Top builders",
-    lead: card.builders.length === 1 ? "The person who made the most this year." : "The people who made the most this year.",
+    // The team is counted, never named: the lead says how many people created how many.
+    lead: `${number(card.owners)} ${card.owners === 1 ? "person" : "people"} created ${number(card.created)} ${families(card.counted, card.created)} this year.`,
     rows: card.builders.map((builder, index) => ({
       rank: String(index + 1),
       builder: builderName(card, index, options),
@@ -580,6 +589,16 @@ function components(count: number): string {
   return `${number(count)} ${count === 1 ? "component" : "components"}`;
 }
 
+/**
+ * "In 96 calculated metrics. One of 14 functions in use.": each family the favorite is in, with
+ * its count, then how many functions are in use when there are two or more.
+ */
+function functionDetail(card: FavoriteFunctionCard): string {
+  const parts = card.favoriteIn.map(({ family, components: count }) => `${number(count)} ${FAMILY_NAMES[family]}${count === 1 ? "" : "s"}`);
+  const inUse = card.inUse > 1 ? ` One of ${number(card.inUse)} functions in use.` : "";
+  return `In ${joined(parts, false)}.${inUse}`;
+}
+
 function favoriteFunctionWords(card: FavoriteFunctionCard): FavoriteFunctionWords {
   const [first, ...next] = card.functions;
   const most = first?.components ?? 0;
@@ -588,7 +607,7 @@ function favoriteFunctionWords(card: FavoriteFunctionCard): FavoriteFunctionWord
     name: "Favorite function",
     lead: "Your favorite function is",
     favorite: functionName(first?.name ?? ""),
-    detail: `In ${number(most)} ${familyNames(card.counted, most)}.`,
+    detail: functionDetail(card),
     rows: next.map((one, index) => ({
       rank: String(index + 2),
       name: functionName(one.name),
@@ -606,7 +625,11 @@ function topTagsWords(card: TopTagsCard, options: TextOptions): TopTagsWords {
     key: "top-tags",
     name: "Top tags",
     title: "Top tags",
-    lead: `${components(card.tagged)} ${card.tagged === 1 ? "has" : "have"} a tag.`,
+    // The lead counts the tags and names none, so it stays when the tags are hidden.
+    lead:
+      card.different > 1
+        ? `${components(card.tagged)} ${card.tagged === 1 ? "carries" : "carry"} ${number(card.different)} different tags.`
+        : `${components(card.tagged)} ${card.tagged === 1 ? "has" : "have"} a tag.`,
     rows: card.tags.map((tag, index) => ({
       rank: String(index + 1),
       name: hide ? `Tag ${index + 1}` : tag.name,
@@ -632,16 +655,33 @@ function mostSharedWords(card: MostSharedCard, options: TextOptions): MostShared
   };
 }
 
-/** The approved ones, and their share of those whose file says yes or no. No word here judges the rest. */
+/**
+ * How many of the approved ones were created or edited this year, e.g., "150 of them were created
+ * or edited this year.". "It was created or edited this year." when the one approved was. Empty for none.
+ */
+function changedLine(approved: number, changed: number): string {
+  if (changed === 0) return "";
+  if (approved === 1) return "It was created or edited this year.";
+  return `${number(changed)} of them ${changed === 1 ? "was" : "were"} created or edited this year.`;
+}
+
+/**
+ * The approved ones, each family's count, and how many of them were changed this year. No word
+ * here judges the rest, and none says how many say yes or no.
+ */
 function approvedWords(card: ApprovedCard): ApprovedWords {
+  const named = card.byFamily.map(({ family }) => family);
+  const changed = card.changedThisYear;
   return {
     key: "approved",
     name: "Approved",
     big: number(card.approved),
-    label: `${families(card.counted, card.approved)} approved`,
-    share: { big: `${number(card.approved)} of ${number(card.saying)}`, label: "approved" },
-    // The card is null with nothing approved, so `saying` is 1 or more.
-    part: card.approved / card.saying,
+    label: `${families(named, card.approved)} approved`,
+    split:
+      card.byFamily.length < 2
+        ? []
+        : card.byFamily.map(({ family, approved }) => ({ big: number(approved), label: families([family], approved) })),
+    thisYear: changedLine(card.approved, changed),
     footnote: `${capital(families(card.counted))}, by approval, from cja_auto_sdr.`,
   };
 }
@@ -731,7 +771,18 @@ function createdRow(created: number, counted: readonly DatedFamily[]): Row {
  * left out, so no card says what the person did not do.
  */
 function archetypeWords(card: ArchetypeCard): ArchetypeWords {
-  const common = { key: "archetype", name: "Your archetype", lead: "Your archetype is", label: card.label } as const;
+  const common = {
+    key: "archetype",
+    name: "Your archetype",
+    lead: "Your archetype is",
+    label: card.label,
+    // The chips and the line of the alt text come from one list, so they say the same labels.
+    chips: ARCHETYPE_LABELS.map((label) => ({ label, lit: label === card.label })),
+    oneOf: `One of ${inWords(ARCHETYPE_LABELS.length)} archetypes: ${joined(
+      ARCHETYPE_LABELS.map((label) => label.charAt(0).toLowerCase() + label.slice(1)),
+      false,
+    )}.`,
+  } as const;
   switch (card.label) {
     case "The architect": {
       const functions = number(card.functionsInUse);
@@ -961,14 +1012,14 @@ export function linesOf(words: CardWords | SummaryWords): string[] {
         ...words.stats.map(rowLine),
       ];
     case "favorite-function":
-      // The image draws no rank on the next two rows, so their lines have none either.
+      // The image draws no rank on the next rows, up to four, so their lines have none either.
       return [words.lead, words.favorite, words.detail, ...words.rows.map((row) => `${row.name}, ${row.count}`)];
     case "top-tags":
       return [words.title, words.lead, ...words.rows.map(rankedLine)];
     case "most-shared":
       return [words.lead, words.kind, ...(words.component === null ? [] : [words.component]), words.detail, rowLine(words.stat)];
     case "approved":
-      return [`${words.big} ${words.label}`, rowLine(words.share)];
+      return [`${words.big} ${words.label}`, ...words.split.map(rowLine), ...(words.thisYear ? [words.thisYear] : [])];
     case "family-grew":
       return [words.title, words.lead, ...[words.before, words.after, words.added, words.removed].map(rowLine)];
     case "glow-up":
@@ -980,7 +1031,7 @@ export function linesOf(words: CardWords | SummaryWords): string[] {
         ...(words.legend === "" ? [] : [words.legend]),
       ];
     case "archetype":
-      return [words.lead, words.label, words.why, ...words.stats.map(rowLine)];
+      return [words.lead, words.label, words.why, words.oneOf, ...words.stats.map(rowLine)];
     case "summary":
     default:
       return [`${words.title}, ${words.year}`, ...words.tiles.map((tile) => `${tile.label}: ${tile.big}, ${tile.small}`)];

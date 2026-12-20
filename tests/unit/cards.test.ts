@@ -1,8 +1,9 @@
 /** The rules of each card, on small hand-made models. */
 import { describe, expect, it } from "vitest";
 import { archetype } from "../../src/cards/archetype.ts";
-import { ARCHETYPE_RULES } from "../../src/cards/archetype-rules.ts";
+import { ARCHETYPE_LABELS, ARCHETYPE_RULES } from "../../src/cards/archetype-rules.ts";
 import { buildCards } from "../../src/cards/index.ts";
+import { cardWords } from "../../src/cards/text.ts";
 import { viewYear } from "../../src/cards/year-view.ts";
 import { at, built, derived, field, modelOf, snapshot } from "./helpers/model.ts";
 
@@ -294,21 +295,94 @@ describe("top builders", () => {
         // Level owners come in the order of their names, so the card is the same every time.
         { owner: "Owner A", created: 1 },
         { owner: "Owner C", created: 1 },
+        { owner: "Owner D", created: 1 },
       ],
+      owners: 4,
+      created: 5,
       ownersAreNames: true,
       counted: ["segment"],
     });
   });
 
-  it("shows fewer than three when there are fewer, and is missing when nobody is named", () => {
+  it("counts every person who created and what they created, also past the fifth, and leaves a component with no owner out of both", () => {
+    // Owner 1 created 7, Owner 2 created 6, and so on down to Owner 7, who created 1: 28 in all.
+    const segments = Array.from({ length: 7 }, (_, owner) =>
+      Array.from({ length: 7 - owner }, (__, index) =>
+        built(`s${owner}-${index}`, { created: at("2026-02-03"), owner: `Owner ${owner + 1}` }),
+      ),
+    ).flat();
+    segments.push(built("no-owner", { created: at("2026-02-03") }));
+    const cards = buildCards(modelOf(snapshot("2026-04-30", { segments })), YEAR);
+    expect(cards.topBuilders?.builders).toEqual([
+      { owner: "Owner 1", created: 7 },
+      { owner: "Owner 2", created: 6 },
+      { owner: "Owner 3", created: 5 },
+      { owner: "Owner 4", created: 4 },
+      { owner: "Owner 5", created: 3 },
+    ]);
+    expect(cards.topBuilders?.owners).toBe(7);
+    expect(cards.topBuilders?.created).toBe(28);
+    // The year in numbers counts the component with no owner too.
+    expect(cards.yearInNumbers?.created).toBe(29);
+  });
+
+  it("leaves the sixth out by name at a level count at the fifth place, and still counts it", () => {
+    const owners = ["Owner A", "Owner B", "Owner C", "Owner D", "Owner F", "Owner E"];
+    const segments = owners.map((owner, index) => built(`s${index}`, { created: at("2026-02-03"), owner }));
+    segments.push(built("s-extra", { created: at("2026-02-04"), owner: "Owner A" }));
+    const card = buildCards(modelOf(snapshot("2026-04-30", { segments })), YEAR).topBuilders;
+    // Five owners have one each. The level ones come by name, so "Owner E" is fifth and "Owner F" is left out.
+    expect(card?.builders).toEqual([
+      { owner: "Owner A", created: 2 },
+      { owner: "Owner B", created: 1 },
+      { owner: "Owner C", created: 1 },
+      { owner: "Owner D", created: 1 },
+      { owner: "Owner E", created: 1 },
+    ]);
+    expect(card?.owners).toBe(6);
+    expect(card?.created).toBe(7);
+  });
+
+  it("shows one row and four rows when there are one and four owners", () => {
     const one = buildCards(
       modelOf(snapshot("2026-04-30", { segments: [built("a", { created: at("2026-01-05"), owner: "Owner A" })] })),
       YEAR,
     );
-    expect(one.topBuilders?.builders).toEqual([{ owner: "Owner A", created: 1 }]);
+    expect(one.topBuilders).toEqual({
+      builders: [{ owner: "Owner A", created: 1 }],
+      owners: 1,
+      created: 1,
+      ownersAreNames: true,
+      counted: ["segment"],
+    });
+    const segments = ["Owner A", "Owner B", "Owner C", "Owner D"].map((owner, index) =>
+      built(`s${index}`, { created: at("2026-01-05"), owner }),
+    );
+    const four = buildCards(modelOf(snapshot("2026-04-30", { segments })), YEAR).topBuilders;
+    expect(four?.builders).toHaveLength(4);
+    expect(four?.owners).toBe(4);
+  });
+
+  it("is missing when nobody who created is named", () => {
     expect(
       buildCards(modelOf(snapshot("2026-04-30", { segments: [built("a", { created: at("2026-01-05") })] })), YEAR).topBuilders,
     ).toBeNull();
+  });
+
+  it("counts the same people as the collaborator", () => {
+    const segments = ["Owner A", "Owner B", "Owner C", "Owner D", "Owner E"].map((owner, index) =>
+      built(`s${index}`, { created: at("2026-01-05"), owner }),
+    );
+    segments.push(built("no-owner", { created: at("2026-01-06") }));
+    const cards = buildCards(modelOf(snapshot("2026-04-30", { segments, dimensions: [field("d1")] })), YEAR);
+    expect(cards.topBuilders?.owners).toBe(5);
+    expect(cards.archetype).toMatchObject({ label: "The collaborator", owners: 5 });
+  });
+
+  it("holds AA owner numbers and never calls them names", () => {
+    const segments = ["900101", "900102", "900103"].map((owner, index) => built(`s${index}`, { created: at("2026-01-05"), owner }));
+    const card = buildCards(modelOf(snapshot("2026-04-30", { platform: "aa", segments })), YEAR).topBuilders;
+    expect(card).toMatchObject({ owners: 3, created: 3, ownersAreNames: false });
   });
 });
 
@@ -527,9 +601,86 @@ describe("favorite function", () => {
         { name: "Division", components: 3 },
         { name: "Absolute Value", components: 2 },
         { name: "Trim", components: 2 },
+        { name: "Case When", components: 1 },
+        { name: "Ceiling", components: 1 },
       ],
+      favoriteIn: [{ family: "calculatedMetric", components: 3 }],
+      inUse: 5,
       counted: ["segment", "calculatedMetric", "derivedField"],
     });
+  });
+
+  it("names the favorite's families, each with its count, in two families and in three", () => {
+    // Two families: the segments list a function, but not the favorite, so they are counted and not named.
+    const two = modelOf(
+      snapshot("2026-04-30", {
+        segments: [built("s1", { functionsUsed: ["Trim"] })],
+        calculatedMetrics: [built("c1", { functionsUsed: ["Division"] }), built("c2", { functionsUsed: ["Division", "Trim"] })],
+        derivedFields: [derived("d1", { functionsUsed: ["Division"] })],
+      }),
+    );
+    expect(buildCards(two, YEAR).favoriteFunction).toMatchObject({
+      favoriteIn: [
+        { family: "calculatedMetric", components: 2 },
+        { family: "derivedField", components: 1 },
+      ],
+      inUse: 2,
+      counted: ["segment", "calculatedMetric", "derivedField"],
+    });
+    const three = modelOf(
+      snapshot("2026-04-30", {
+        segments: [built("s1", { functionsUsed: ["Division"] })],
+        calculatedMetrics: [built("c1", { functionsUsed: ["Division"] }), built("c2", { functionsUsed: ["Division", "Trim"] })],
+        derivedFields: [
+          derived("d1", { functionsUsed: ["Division"] }),
+          derived("d2", { functionsUsed: ["Division"] }),
+          derived("d3", { functionsUsed: ["Division", "Case When"] }),
+        ],
+      }),
+    );
+    expect(buildCards(three, YEAR).favoriteFunction).toMatchObject({
+      functions: [
+        { name: "Division", components: 6 },
+        { name: "Case When", components: 1 },
+        { name: "Trim", components: 1 },
+      ],
+      favoriteIn: [
+        { family: "segment", components: 1 },
+        { family: "calculatedMetric", components: 2 },
+        { family: "derivedField", components: 3 },
+      ],
+      inUse: 3,
+    });
+  });
+
+  it("counts every function in use, also past the fifth, and leaves the sixth out by name at a level count", () => {
+    const uses = { Division: 3, Trim: 2, "Absolute Value": 1, Ceiling: 1, Floor: 1, Lowercase: 1, Uppercase: 1 };
+    const calculatedMetrics = Object.entries(uses).flatMap(([name, count]) =>
+      Array.from({ length: count }, (_, index) => built(`${name} ${index}`, { functionsUsed: [name] })),
+    );
+    const card = buildCards(modelOf(snapshot("2026-04-30", { calculatedMetrics })), YEAR).favoriteFunction;
+    // Floor is fifth and Lowercase sixth, level at 1, so Lowercase is left out by its name. Both are counted.
+    expect(card?.functions).toEqual([
+      { name: "Division", components: 3 },
+      { name: "Trim", components: 2 },
+      { name: "Absolute Value", components: 1 },
+      { name: "Ceiling", components: 1 },
+      { name: "Floor", components: 1 },
+    ]);
+    expect(card?.inUse).toBe(7);
+  });
+
+  it("counts the same functions as the architect", () => {
+    const functionsUsed = ["A", "B", "C", "D", "E", "F", "G", "H"];
+    const model = modelOf(
+      snapshot("2026-06-30", {
+        segments: [built("s1", { functionsUsed: functionsUsed.slice(0, 3) })],
+        calculatedMetrics: [built("c1", { created: at("2020-01-01"), functionsUsed: functionsUsed.slice(2), complexityScore: 80 })],
+      }),
+    );
+    const cards = buildCards(model, YEAR);
+    expect(cards.archetype).toMatchObject({ label: "The architect", functionsInUse: 8 });
+    expect(cards.favoriteFunction?.inUse).toBe(8);
   });
 
   it("reads the newest snapshot of the year only", () => {
@@ -540,7 +691,7 @@ describe("favorite function", () => {
     expect(buildCards(modelOf(march, june), YEAR).favoriteFunction?.functions).toEqual([{ name: "Division", components: 1 }]);
   });
 
-  it("names only the families that list a function, and shows fewer than three when there are fewer", () => {
+  it("names only the families that list a function, and shows fewer than five when there are fewer", () => {
     const model = modelOf(
       snapshot("2026-04-30", {
         segments: [built("s1"), built("s2")],
@@ -549,6 +700,8 @@ describe("favorite function", () => {
     );
     expect(buildCards(model, YEAR).favoriteFunction).toEqual({
       functions: [{ name: "Lowercase", components: 1 }],
+      favoriteIn: [{ family: "derivedField", components: 1 }],
+      inUse: 1,
       counted: ["derivedField"],
     });
   });
@@ -578,15 +731,54 @@ describe("top tags", () => {
         { name: "web", components: 3 },
         { name: "app", components: 2 },
         { name: "KPI", components: 1 },
+        { name: "kpi", components: 1 },
       ],
       tagged: 5,
+      different: 4,
       counted: ["dimension", "metric", "segment", "calculatedMetric"],
     });
   });
 
-  it("names only the families the snapshot has, and shows fewer than three when there are fewer", () => {
+  it("names only the families the snapshot has, and shows fewer than five when there are fewer", () => {
     const model = modelOf(snapshot("2026-04-30", { metrics: [field("m1", { tags: ["core"] }), field("m2")], segments: [built("s1")] }));
-    expect(buildCards(model, YEAR).topTags).toEqual({ tags: [{ name: "core", components: 1 }], tagged: 1, counted: ["metric", "segment"] });
+    expect(buildCards(model, YEAR).topTags).toEqual({
+      tags: [{ name: "core", components: 1 }],
+      tagged: 1,
+      different: 1,
+      counted: ["metric", "segment"],
+    });
+  });
+
+  it("counts every different tag, also past the fifth, and leaves the sixth out by name at a level count", () => {
+    // "web" is on two, and five more tags are on one each. "tag-e" is fifth by name, and "tag-f" is left out.
+    const model = modelOf(
+      snapshot("2026-04-30", {
+        dimensions: [
+          field("d1", { tags: ["web", "tag-f"] }),
+          field("d2", { tags: ["web", "tag-e"] }),
+          field("d3", { tags: ["tag-d", "tag-c"] }),
+          field("d4", { tags: ["tag-b"] }),
+          field("d5"),
+        ],
+      }),
+    );
+    expect(buildCards(model, YEAR).topTags).toEqual({
+      tags: [
+        { name: "web", components: 2 },
+        { name: "tag-b", components: 1 },
+        { name: "tag-c", components: 1 },
+        { name: "tag-d", components: 1 },
+        { name: "tag-e", components: 1 },
+      ],
+      tagged: 4,
+      different: 6,
+      counted: ["dimension"],
+    });
+  });
+
+  it("counts one tag as one different tag", () => {
+    const model = modelOf(snapshot("2026-04-30", { dimensions: [field("d1", { tags: ["web"] }), field("d2", { tags: ["web"] })] }));
+    expect(buildCards(model, YEAR).topTags).toMatchObject({ tags: [{ name: "web", components: 2 }], tagged: 2, different: 1 });
   });
 
   it("is missing when no component has a tag, and when the year has no snapshot", () => {
@@ -664,14 +856,37 @@ describe("most shared", () => {
 });
 
 describe("approved", () => {
-  it("counts the approved segments and calculated metrics, out of those that say yes or no", () => {
+  it("counts the approved segments and calculated metrics, of those that say yes or no", () => {
     const model = modelOf(
       snapshot("2026-04-30", {
         segments: [built("s1", { approved: true }), built("s2", { approved: false }), built("s3")],
         calculatedMetrics: [built("c1", { approved: true }), built("c2", { approved: false }), built("c3", { approved: false })],
       }),
     );
-    expect(buildCards(model, YEAR).approved).toEqual({ approved: 2, saying: 5, counted: ["segment", "calculatedMetric"] });
+    expect(buildCards(model, YEAR).approved).toEqual({
+      approved: 2,
+      byFamily: [
+        { family: "segment", approved: 1 },
+        { family: "calculatedMetric", approved: 1 },
+      ],
+      changedThisYear: 0,
+      counted: ["segment", "calculatedMetric"],
+    });
+  });
+
+  it("counts each family's approved ones, and leaves out a family with none", () => {
+    const model = modelOf(
+      snapshot("2026-04-30", {
+        segments: [built("s1", { approved: true }), built("s2", { approved: true }), built("s3", { approved: false })],
+        calculatedMetrics: [built("c1", { approved: false }), built("c2")],
+      }),
+    );
+    expect(buildCards(model, YEAR).approved).toEqual({
+      approved: 2,
+      byFamily: [{ family: "segment", approved: 2 }],
+      changedThisYear: 0,
+      counted: ["segment", "calculatedMetric"],
+    });
   });
 
   it("reads the newest snapshot of the year only, and names only the families that say yes or no", () => {
@@ -680,7 +895,69 @@ describe("approved", () => {
       segments: [built("s1", { approved: true }), built("s2", { approved: false })],
       calculatedMetrics: [built("c1"), built("c2")],
     });
-    expect(buildCards(modelOf(march, june), YEAR).approved).toEqual({ approved: 1, saying: 2, counted: ["segment"] });
+    expect(buildCards(modelOf(march, june), YEAR).approved).toEqual({
+      approved: 1,
+      byFamily: [{ family: "segment", approved: 1 }],
+      changedThisYear: 0,
+      counted: ["segment"],
+    });
+  });
+
+  it("counts an approved component created and then edited in the year once, and one changed only in another year not at all", () => {
+    const march = snapshot("2026-03-31", {
+      segments: [built("made", { created: at("2026-02-01"), modified: at("2026-02-01"), approved: true })],
+    });
+    const june = snapshot("2026-06-30", {
+      segments: [
+        // Created in February and edited in May: one of the year's, not two.
+        built("made", { created: at("2026-02-01"), modified: at("2026-05-01"), approved: true }),
+        // Last changed in 2024: none of the year's.
+        built("old", { created: at("2020-01-01"), modified: at("2024-05-01"), approved: true }),
+      ],
+      calculatedMetrics: [built("edited", { created: at("2020-01-01"), modified: at("2026-04-10"), approved: true })],
+    });
+    expect(buildCards(modelOf(march, june), YEAR).approved).toMatchObject({ approved: 3, changedThisYear: 2 });
+  });
+
+  it("counts the year's changes when the year is read from a later snapshot", () => {
+    const later = snapshot("2026-03-31", {
+      segments: [
+        built("made-2025", { created: at("2025-06-01"), modified: at("2025-06-01"), approved: true }),
+        built("edited-2025", { created: at("2020-01-01"), modified: at("2025-08-01"), approved: true }),
+        built("edited-2026", { created: at("2020-01-01"), modified: at("2026-02-01"), approved: true }),
+      ],
+    });
+    expect(buildCards(modelOf(later), YEAR - 1).approved).toMatchObject({ approved: 3, changedThisYear: 2 });
+    expect(buildCards(modelOf(later), YEAR).approved).toMatchObject({ approved: 3, changedThisYear: 1 });
+  });
+
+  it("counts the edits of the year when the files give no created dates", () => {
+    const model = modelOf(
+      snapshot("2026-06-30", {
+        segments: [
+          built("s1", { modified: at("2026-02-01"), approved: true }),
+          built("s2", { modified: at("2025-01-01"), approved: true }),
+        ],
+        calculatedMetrics: [built("c1", { modified: at("2026-03-01"), approved: true })],
+      }),
+    );
+    expect(buildCards(model, YEAR).approved).toMatchObject({ approved: 3, changedThisYear: 2 });
+    const words = cardWords(buildCards(model, YEAR)).find((one) => one.key === "approved");
+    expect(words).toMatchObject({ thisYear: "2 of them were created or edited this year." });
+  });
+
+  it("has no line of the year when no approved one was created or edited in it", () => {
+    const model = modelOf(
+      snapshot("2026-06-30", {
+        segments: [
+          built("old", { created: at("2020-01-01"), modified: at("2024-05-01"), approved: true }),
+          built("new", { created: at("2026-02-01"), modified: at("2026-02-01"), approved: false }),
+        ],
+      }),
+    );
+    expect(buildCards(model, YEAR).approved).toMatchObject({ approved: 1, changedThisYear: 0 });
+    const words = cardWords(buildCards(model, YEAR)).find((one) => one.key === "approved");
+    expect(words).toMatchObject({ thisYear: "" });
   });
 
   it("is missing when nothing is approved, when the files do not say, and when the year has no snapshot", () => {
@@ -898,6 +1175,10 @@ function noCreatedArchetype(changed: number) {
 }
 
 describe("archetype", () => {
+  it("lists the five labels in the order of the rules", () => {
+    expect(ARCHETYPE_LABELS).toEqual(["The architect", "The collaborator", "The builder", "The refiner", "The keeper"]);
+  });
+
   it("keeps every threshold in one table", () => {
     expect(ARCHETYPE_RULES).toEqual({
       architectFunctions: 8,

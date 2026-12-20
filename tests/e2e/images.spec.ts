@@ -96,7 +96,7 @@ test("the images carry the words of the cards", async ({ page }) => {
   }
   for (const text of ["Your busiest month was", cja.built.busiestMonth.name, "J F M A M J J A S O N D"])
     expect(await drawn(page, "Busiest month")).toContain(text);
-  for (const text of ["Builder 1", "Builder 2", "Builder 3", `${cja.builders[0].created} created`])
+  for (const text of ["Builder 1", "Builder 2", "Builder 3", "Builder 4", "Builder 5", `${cja.builders[0].created} created`])
     expect(await drawn(page, "Top builders")).toContain(text);
   for (const text of ["SEGMENT", "2019", "Seven years without a single edit."]) expect(await drawn(page, "Vintage award")).toContain(text);
   for (const text of [String(cja.mostComplex.score), "/ 100 complexity", "Rolling window"])
@@ -105,16 +105,27 @@ test("the images carry the words of the cards", async ({ page }) => {
     expect(await drawn(page, "Your naming style")).toContain(text);
   for (const text of ["SEGMENT", cja.shared.top.name, `Shared with ${cja.shared.top.count} people or groups.`, String(cja.shared.shared)])
     expect(await drawn(page, "Most shared")).toContain(text);
+  // Whole text items, so a short number is not found inside another text. The label wraps, so it is read across its lines.
+  const approved = await page.getByRole("article", { name: "Approved", exact: true }).locator("svg text").allTextContents();
+  expect(approved.join(" ")).toContain("segments and calculated metrics approved");
   for (const text of [
     String(cja.approved.approved),
-    `${cja.approved.approved} of ${cja.approved.saying}`,
-    "segments and calculated metrics approved",
+    String(cja.approved.byFamily.segment),
+    "segments",
+    String(cja.approved.byFamily.calculatedMetric),
+    "calculated metrics",
+    `${cja.approved.changedThisYear} of them were created or edited this year.`,
   ])
-    expect(await drawn(page, "Approved")).toContain(text);
+    expect(approved).toContain(text);
+  expect(approved.join(" ")).not.toContain(`${cja.approved.approved} of ${cja.approved.saying}`);
   for (const text of [cja.busiestDay.name, `A ${cja.busiestDay.weekday}, with ${cja.busiestDay.count}`, `${cja.favoriteWeekday.weekday}s`])
     expect(await drawn(page, "Busiest day")).toContain(text);
   for (const text of [cja.archetype.label, "different functions in use", String(cja.archetype.highestComplexityScore)])
     expect(await drawn(page, "Your archetype")).toContain(text);
+  // The five labels as chips, in a row of whole text items after the label, which may take one line or two.
+  const archetype = await page.getByRole("article", { name: "Your archetype", exact: true }).locator("svg text").allTextContents();
+  const chips = archetype.lastIndexOf("The architect");
+  expect(archetype.slice(chips, chips + 5)).toEqual(["The architect", "The collaborator", "The builder", "The refiner", "The keeper"]);
   for (const text of [
     "The family grew",
     String(cja.fields.january),
@@ -293,6 +304,42 @@ for (const [sample, cards] of [
   test(`with the real fonts, every text of the ${sample} images stays inside its margin and clear of the others`, async ({ page }) => {
     await loadSample(page, sample, cards);
     expect(await layoutProblems(page)).toEqual([]);
+  });
+}
+
+for (const [sample, cards] of [
+  ["CJA", 15],
+  ["AA", 10],
+] as const) {
+  test(`with the real fonts, the five archetypes of the ${sample} image sit on one row inside the margins`, async ({ page }) => {
+    await loadSample(page, sample, cards);
+    const image = page.getByRole("article", { name: "Your archetype", exact: true }).locator("svg");
+    const { chips, pills } = await image.evaluate((svg) => {
+      const texts = [...svg.querySelectorAll("text")];
+      // The chips come after the label, which may itself read "The architect".
+      const first = texts.map((text) => text.textContent).lastIndexOf("The architect");
+      return {
+        chips: texts.slice(first, first + 5).map((text) => ({
+          text: text.textContent,
+          y: Number(text.getAttribute("y")),
+          left: Number(text.getAttribute("x")),
+          right: text.getNumberOfChars() === 0 ? 0 : text.getEndPositionOfChar(text.getNumberOfChars() - 1).x,
+        })),
+        // The pills are the only shapes with a border of 2.
+        pills: [...svg.querySelectorAll("path[stroke-width='2']")].map((path) => {
+          const box = (path as SVGPathElement).getBBox();
+          return { y: box.y, left: box.x, right: box.x + box.width };
+        }),
+      };
+    });
+    expect(chips.map((chip) => chip.text)).toEqual(["The architect", "The collaborator", "The builder", "The refiner", "The keeper"]);
+    expect(new Set(chips.map((chip) => chip.y)).size, "the chips' lines").toBe(1);
+    expect(pills).toHaveLength(5);
+    expect(new Set(pills.map((pill) => pill.y)).size, "the pills' rows").toBe(1);
+    for (const one of [...chips, ...pills]) {
+      expect(one.left).toBeGreaterThanOrEqual(88);
+      expect(one.right).toBeLessThanOrEqual(1080 - 88);
+    }
   });
 }
 
