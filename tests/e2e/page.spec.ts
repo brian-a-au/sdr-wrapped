@@ -48,7 +48,11 @@ test("uses the design's colors", async ({ page }) => {
   expect(await color("body", "background-color")).toBe("rgb(241, 241, 233)");
   expect(await color("body", "color")).toBe("rgb(20, 24, 38)");
   expect(await color("#privacy", "background-color")).toBe("rgb(20, 24, 38)");
-  expect(await color("#privacy-title", "color")).toBe("rgb(200, 241, 105)");
+  // The heading is in the panel's light text, under a short lime bar.
+  expect(await color("#privacy-title", "color")).toBe("rgb(230, 230, 230)");
+  expect(await page.locator("#privacy-title").evaluate((node) => getComputedStyle(node, "::before").backgroundColor)).toBe(
+    "rgb(200, 241, 105)",
+  );
   expect(await color("#choose-files", "background-color")).toBe("rgb(20, 24, 38)");
   expect(await color("#drop-zone", "border-top-style")).toBe("dashed");
 });

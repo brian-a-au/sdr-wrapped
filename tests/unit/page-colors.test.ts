@@ -43,8 +43,17 @@ describe("the colors of the page", () => {
     ["ink", "chip"],
     ["ink", "lime"],
     ["ink", "coral"],
-    // "Not read".
-    ["#7a1f0c", "problem-bg"],
+    // The drop zone's words, and a "Left out" badge, on its deeper ground.
+    ["text-soft", "chip"],
+    ["text-note", "chip"],
+    // A file not read, and the message box, on their soft coral ground.
+    ["ink", "problem-bg"],
+    ["text-note", "problem-bg"],
+    // The heading of the dark panel.
+    ["on-ink-soft", "ink"],
+    // A pressed hide button, and a pressed one under the pointer.
+    ["#ffffff", "ink"],
+    ["#ffffff", "ink-hover"],
   ])("text in %s on %s is 4.5 to 1 or more", (text, ground) => {
     expect(contrast(text, ground)).toBeGreaterThanOrEqual(4.5);
   });
@@ -53,6 +62,8 @@ describe("the colors of the page", () => {
     // A field or a switch in the controls panel, and the quieter drop zone's dashed line.
     ["control", "panel"],
     ["control", "paper"],
+    // The drop zone's dashed line before a load.
+    ["line-strong", "paper"],
   ])("a border in %s on %s is 3 to 1 or more", (line, ground) => {
     expect(contrast(line, ground)).toBeGreaterThanOrEqual(3);
   });

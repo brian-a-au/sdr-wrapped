@@ -1,5 +1,6 @@
 /** The look of the row under each card: the same two lines on every card, on the page and in the player. */
 import type { Page } from "@playwright/test";
+import { chooseFiles, fixture, fixtureText } from "./helpers/files.ts";
 import { expect, test } from "./helpers/test.ts";
 
 interface Box {
@@ -78,9 +79,10 @@ function checkRow(row: Row): void {
       Math.max(row.title.bottom, row.hide?.bottom ?? row.title.bottom),
     );
   }
-  // They fill the line.
   expect(Math.abs(first.left - row.bar.left), `${name}: the actions start at the left`).toBeLessThan(1);
-  expect(Math.abs(last.right - row.bar.right), `${name}: the actions end at the right`).toBeLessThan(1);
+  // Two to four fill the line. One alone is as wide as one of three, at the line's start.
+  if (row.actions.length > 1) expect(Math.abs(last.right - row.bar.right), `${name}: the actions end at the right`).toBeLessThan(1);
+  else expect(width(first), `${name}: a lone action does not fill the line`).toBeLessThan(width(row.bar) / 2);
 }
 
 for (const pageWidth of [1280, 390]) {
@@ -126,22 +128,38 @@ test("cards that share a grid row line up, with a hide button or without", async
   for (const step of steps) expect(Math.abs(step - (steps[0] ?? 0))).toBeLessThanOrEqual(1);
 });
 
-test("a name of 80 characters on the cards breaks no row", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await loadSample(page);
-  const name = "A very long name for an implementation, made to test the row under every card ok";
-  expect(name).toHaveLength(80);
-  await page.getByLabel("Name on the cards").fill(name);
-  // The summary draws the name, cut to fit.
-  const typed = (await page.getByLabel("Name on the cards").inputValue()).trim();
-  await expect(page.getByRole("article", { name: "Summary", exact: true }).locator("svg")).toContainText(typed.slice(0, 20));
-  const found = await rows(page, "#card-list");
-  const [summary] = found;
-  for (const row of found) {
-    checkRow(row);
-    expect(Math.abs(height(row.bar) - height(summary?.bar ?? row.bar)), `${row.name}: the row's height`).toBeLessThan(1);
-  }
-});
+for (const pageWidth of [1280, 320]) {
+  test(`at ${pageWidth} wide, an over-long card name is cut with three dots, and the hide button stays whole beside it`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: pageWidth, height: 900 });
+    await loadSample(page);
+    const before = await rows(page, "#card-list");
+    // The test, not the page, puts a long text in each heading.
+    await page.locator("#card-list h3.card-name").evaluateAll((titles) => {
+      for (const title of titles) title.textContent = `${title.textContent} ${"and a very long name ".repeat(12)}`;
+    });
+    const after = await rows(page, "#card-list");
+    const cut = await page
+      .locator("#card-list h3.card-name")
+      .evaluateAll((titles) =>
+        titles.map((title) => ({ overflow: title.scrollWidth > title.clientWidth, dots: getComputedStyle(title).textOverflow })),
+      );
+    const hides = await page
+      .locator("#card-list button[id^='hide-']")
+      .evaluateAll((buttons) => buttons.map((button) => button.scrollWidth <= button.clientWidth && button.getClientRects().length === 1));
+    expect(hides.length).toBeGreaterThan(0);
+    for (const whole of hides) expect(whole, "the hide button is whole").toBe(true);
+    for (const [index, row] of after.entries()) {
+      checkRow(row);
+      expect(cut[index], `${row.name}: cut with three dots`).toEqual({ overflow: true, dots: "ellipsis" });
+      expect(Math.abs(height(row.bar) - height(before[index]?.bar ?? row.bar)), `${row.name}: the row keeps its height`).toBeLessThan(1);
+      if (row.hide) {
+        expect(row.title.right, `${row.name}: the name stops before the hide button`).toBeLessThanOrEqual(row.hide.left);
+      }
+    }
+  });
+}
 
 for (const [pageWidth, pageHeight] of [
   [1280, 800],
@@ -242,15 +260,41 @@ test("at 1280 wide, the five controls share one line in one panel, each with its
 });
 
 for (const pageWidth of [390, 320]) {
-  test(`at ${pageWidth} wide, every control is the full width of the panel, with its label above it`, async ({ page }) => {
+  test(`at ${pageWidth} wide, "Year" and "Time zone" share a line, and the others each take the panel's width, labels above`, async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: pageWidth, height: 900 });
     await loadSample(page);
     const inside = await panel(page);
-    for (const one of await controls(page)) {
-      labelAbove(one);
+    const placed = await controls(page);
+    for (const one of placed) labelAbove(one);
+    const [year, zone, ...others] = placed;
+    expect(Math.abs((year?.control.top ?? 0) - (zone?.control.top ?? -9)), "Year and Time zone on one line").toBeLessThan(1);
+    expect(Math.abs((year?.control.left ?? 0) - inside.left), "Year from the panel's left").toBeLessThan(1);
+    expect(Math.abs((zone?.control.right ?? 0) - inside.right), "Time zone to the panel's right").toBeLessThan(1);
+    expect(year?.control.right ?? 0).toBeLessThan(zone?.control.left ?? 0);
+    for (const one of others) {
       expect(Math.abs(one.control.left - inside.left), `${one.id}: from the panel's left`).toBeLessThan(1);
       expect(Math.abs(one.control.right - inside.right), `${one.id}: to the panel's right`).toBeLessThan(1);
+      expect(one.control.top, `${one.id}: on a line of its own`).toBeGreaterThan(year?.control.bottom ?? 0);
     }
+    // Nothing is cut: every label is as wide as its words.
+    const labels = await page
+      .locator(".controls .control > :first-child")
+      .evaluateAll((elements) => elements.map((element) => element.scrollWidth <= element.clientWidth + 1));
+    for (const whole of labels) expect(whole).toBe(true);
+  });
+
+  test(`at ${pageWidth} wide, "Play" and "Download all as PNG" share a line, and the second fills the rest`, async ({ page }) => {
+    await page.setViewportSize({ width: pageWidth, height: 900 });
+    await loadSample(page);
+    const play = await page.locator("#play").boundingBox();
+    const all = await page.locator("#download-all").boundingBox();
+    const head = await page.locator(".cards-head").boundingBox();
+    expect(Math.abs((play?.y ?? 0) - (all?.y ?? -9))).toBeLessThan(1);
+    expect(Math.abs((play?.x ?? 0) - (head?.x ?? -9))).toBeLessThan(1);
+    expect(Math.abs((all?.x ?? 0) + (all?.width ?? 0) - (head?.x ?? 0) - (head?.width ?? 0))).toBeLessThan(1);
+    expect(all?.width ?? 0).toBeGreaterThan(play?.width ?? 0);
   });
 }
 
@@ -327,4 +371,236 @@ test("the Tab key goes through the controls in the order of 0.4.0", async ({ pag
   // The last card's last button, then what was read and the drop zone.
   const last = await page.locator("#card-list article").last().locator("button").last().getAttribute("id");
   expect(await walk(`#${last ?? ""}`, 5)).toEqual(["files-toggle", "start-over", "choose-files", "try-sample-aa", "try-sample-cja"]);
+});
+
+/** The centers across of the drop zone's parts, and whether its words are shown. */
+async function dropZone(page: Page) {
+  return page.locator("#drop-zone").evaluate((zone) => {
+    const parts = [zone, ":scope > svg", ".drop-title", ".drop-text", "#choose-files", ".sample"].map((part) =>
+      typeof part === "string" ? zone.querySelector(part) : part,
+    );
+    const [middleOf, icon, title, text, choose, sample] = parts.map((element) => {
+      const box = element?.getBoundingClientRect();
+      return box && box.width > 0 ? box.left + box.width / 2 : null;
+    });
+    const titleStyle = getComputedStyle(parts[2] ?? zone);
+    return {
+      zone: middleOf,
+      icon,
+      title,
+      text,
+      choose,
+      sample,
+      sampleBelow: (parts[5]?.getBoundingClientRect().top ?? 0) >= (parts[4]?.getBoundingClientRect().bottom ?? 0),
+      titleFont: titleStyle.fontFamily,
+      titleSize: Number.parseFloat(titleStyle.fontSize),
+      chooseGround: getComputedStyle(parts[4] ?? zone).backgroundColor,
+    };
+  });
+}
+
+const INK = "rgb(20, 24, 38)";
+
+for (const pageWidth of [1280, 390]) {
+  test(`at ${pageWidth} wide, the drop zone is centered, full before a load and compact after it`, async ({ page }) => {
+    await page.setViewportSize({ width: pageWidth, height: 900 });
+    await page.goto("./");
+    const full = await dropZone(page);
+    for (const part of [full.icon, full.title, full.text, full.choose, full.sample])
+      expect(Math.abs((part ?? 0) - (full.zone ?? -9))).toBeLessThan(1.5);
+    expect(full.sampleBelow, "the sample line is under Choose files").toBe(true);
+    expect(full.titleFont).toContain("Space Grotesk");
+    expect(full.titleSize).toBeGreaterThanOrEqual(24);
+    expect(full.chooseGround, "Choose files is solid").toBe(INK);
+
+    await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
+    await expect(page.locator("#status")).toHaveText(/^Done\./);
+    await page.mouse.move(0, 0);
+    const compact = await dropZone(page);
+    expect(compact.text, "no paragraph after a load").toBeNull();
+    expect(compact.icon, "no icon after a load").toBeNull();
+    for (const part of [compact.title, compact.choose, compact.sample])
+      expect(Math.abs((part ?? 0) - (compact.zone ?? -9))).toBeLessThan(1.5);
+    expect(compact.sampleBelow).toBe(true);
+    expect(compact.chooseGround, "Choose files is an outline button after a load").toBe("rgba(0, 0, 0, 0)");
+
+    await page.getByRole("button", { name: "Start over" }).click();
+    await expect(page.locator("#loaded")).toBeHidden();
+    await page.mouse.move(0, 0);
+    expect(await dropZone(page)).toEqual(full);
+  });
+}
+
+test("a badge is a bordered pill with a dot, and a row not read and the message box share a soft coral ground", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("./");
+  await chooseFiles(page, [
+    { name: "cja-sdr-2026-01.json", text: fixtureText("cja", "cja-sdr-2026-01.json") },
+    { name: "notes.json", text: '{"hello": "world"}' },
+  ]);
+  await expect(page.locator("#files-summary")).toHaveText("Read 1 of 2 files.");
+  await chooseFiles(page, [fixture("cja", "cja-sdr-2026-01.json")]);
+  await expect(page.locator("#files-summary")).toHaveText("Read 1 of 3 files.");
+  const looks = await page.locator("#files .file").evaluateAll((items) =>
+    items.map((item) => {
+      const label = item.querySelector(".file-label");
+      const badge = label ? getComputedStyle(label) : null;
+      const dot = label ? getComputedStyle(label, "::before") : null;
+      const row = getComputedStyle(item);
+      const detail = item.querySelector(".file-detail");
+      return {
+        label: label?.textContent ?? "",
+        border: badge?.borderTopWidth,
+        pill: Number.parseFloat(badge?.borderTopLeftRadius ?? "0") >= (label?.getBoundingClientRect().height ?? 99) / 2 - 1,
+        dot: dot?.backgroundColor,
+        dotSize: dot?.width,
+        ground: row.backgroundColor,
+        edge: `${row.borderLeftWidth} ${row.borderLeftColor}`,
+        detail: detail ? `${getComputedStyle(detail).color} ${getComputedStyle(detail).fontWeight}` : "",
+      };
+    }),
+  );
+  const note = "rgb(89, 92, 99) 400";
+  expect(looks).toEqual([
+    {
+      label: "Read",
+      border: "1px",
+      pill: true,
+      dot: "rgb(200, 241, 105)",
+      dotSize: "6px",
+      ground: "rgba(0, 0, 0, 0)",
+      edge: expect.stringMatching(/^0px /),
+      detail: note,
+    },
+    {
+      label: "Left out",
+      border: "1px",
+      pill: true,
+      dot: "rgb(133, 135, 127)",
+      dotSize: "6px",
+      ground: "rgba(0, 0, 0, 0)",
+      edge: expect.stringMatching(/^0px /),
+      detail: note,
+    },
+    {
+      label: "Not read",
+      border: "1px",
+      pill: true,
+      dot: "rgb(255, 107, 74)",
+      dotSize: "6px",
+      ground: "rgb(255, 227, 220)",
+      edge: "3px rgb(179, 52, 26)",
+      detail: note,
+    },
+  ]);
+
+  // The message box that stops a mixed set has the same ground and left edge.
+  await page.getByRole("button", { name: "Start over" }).click();
+  await chooseFiles(page, [fixture("cja", "cja-sdr-2026-01.json"), fixture("aa", "aa-snapshot-2026-01.json")]);
+  await expect(page.locator("#problem")).toBeVisible();
+  const box = await page.locator("#problem").evaluate((element) => {
+    const style = getComputedStyle(element);
+    return { ground: style.backgroundColor, edge: `${style.borderLeftWidth} ${style.borderLeftColor}` };
+  });
+  expect(box).toEqual({ ground: "rgb(255, 227, 220)", edge: "3px rgb(179, 52, 26)" });
+});
+
+test('"What was read" is in the heading font, with its count under it and "Start over" at the right', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await loadSample(page);
+  const title = page.locator("#files-toggle");
+  expect(await title.evaluate((element) => getComputedStyle(element).fontFamily)).toContain("Space Grotesk");
+  const [toggle, summary, over, head] = await Promise.all(
+    ["#files-toggle", "#files-summary", "#start-over", ".files-head"].map((selector) => page.locator(selector).boundingBox()),
+  );
+  expect(summary?.y ?? 0).toBeGreaterThanOrEqual((toggle?.y ?? 0) + (toggle?.height ?? 0) - 12);
+  expect(Math.abs((over?.x ?? 0) + (over?.width ?? 0) - (head?.x ?? 0) - (head?.width ?? 0))).toBeLessThan(1);
+});
+
+/** The ground, the text color and the outline of a button, as shown now. */
+async function looksOf(page: Page, selector: string) {
+  return page.locator(selector).evaluate((element) => {
+    const style = getComputedStyle(element);
+    return { ground: style.backgroundColor, text: style.color, outline: `${style.outlineStyle} ${style.outlineWidth}` };
+  });
+}
+
+for (const where of ["page", "player"] as const) {
+  test(`on the ${where}, a pressed hide button is plain to see, and hover and focus stay distinct in both states`, async ({
+    page,
+    browserName,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await loadSample(page);
+    if (where === "player") {
+      await page.getByRole("button", { name: "Play", exact: true }).click();
+      for (let step = 0; step < 15 && !(await page.locator("#player-stage button[id^='player-hide-']").count()); step += 1)
+        await page.locator("#player-next").click();
+    }
+    const selector = where === "page" ? "#hide-vintage" : "#player-stage button[id^='player-hide-']";
+    const hide = page.locator(selector);
+    await page.mouse.move(0, 0);
+    const plain = await looksOf(page, selector);
+    await hide.hover();
+    const plainHover = await looksOf(page, selector);
+    await hide.click();
+    await expect(page.locator(selector)).toHaveAttribute("aria-pressed", "true");
+    await page.mouse.move(0, 0);
+    await page.locator(selector).blur();
+    const pressed = await looksOf(page, selector);
+    await page.locator(selector).hover();
+    const pressedHover = await looksOf(page, selector);
+    await page.mouse.move(0, 0);
+    // A focus by the keyboard, so every browser shows its ring. WebKit on a Mac moves to buttons with Alt and Tab.
+    const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+    await page.locator(selector).focus();
+    await page.keyboard.press(`Shift+${tab}`);
+    await page.keyboard.press(tab);
+    await expect(page.locator(selector)).toBeFocused();
+    const pressedFocus = await looksOf(page, selector);
+
+    expect(pressed.ground, "pressed is the ink ground").toBe(INK);
+    expect(pressed.text).toBe("rgb(255, 255, 255)");
+    expect(pressed.ground).not.toBe(plain.ground);
+    expect(plainHover.ground, "hover differs from rest, not pressed").not.toBe(plain.ground);
+    expect(pressedHover.ground, "hover differs from rest, pressed").not.toBe(pressed.ground);
+    expect(pressedFocus.outline, "a focus ring when pressed").toBe("solid 3px");
+  });
+}
+
+test("at 844 by 390, the player's action buttons start at one place and keep one width, with a hide button or without", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await loadSample(page);
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  const seen: Array<{ hide: boolean; left: number; width: number }> = [];
+  for (let step = 0; step < 15; step += 1) {
+    const [row] = await rows(page, "#player-stage");
+    if (row?.actions[0]) seen.push({ hide: Boolean(row.hide), left: row.actions[0].left, width: width(row.actions[0]) });
+    if (step < 14) await page.keyboard.press("ArrowRight");
+  }
+  expect(seen.some((one) => one.hide)).toBe(true);
+  expect(seen.some((one) => !one.hide)).toBe(true);
+  const [first] = seen;
+  for (const one of seen) {
+    expect(Math.abs(one.left - (first?.left ?? 0)), "the actions start at one place").toBeLessThan(1);
+    expect(Math.abs(one.width - (first?.width ?? 0)), "the actions keep one width").toBeLessThan(1);
+  }
+});
+
+test("with no clipboard and no share, a lone PNG button is as wide as one of three, at the line's start", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, "clipboard", { get: () => undefined, configurable: true });
+    Object.defineProperty(Navigator.prototype, "share", { get: () => undefined, configurable: true });
+  });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await loadSample(page);
+  const found = await rows(page, "#card-list");
+  for (const row of found) {
+    expect(row.actions.length, row.name).toBe(1);
+    checkRow(row);
+    const gap = 6;
+    expect(Math.abs(width(row.actions[0] ?? row.bar) - (width(row.bar) - 2 * gap) / 3), `${row.name}: one of three`).toBeLessThan(1);
+  }
 });
