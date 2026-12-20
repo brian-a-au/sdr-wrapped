@@ -29,7 +29,9 @@ sdr-wrapped makes shareable "year in review" cards from the SDR snapshots you sa
 - Next to "Download all as PNG", "Post a link on LinkedIn" and "Post a link on X" open each site with a link to this page. Add your card there yourself.
 - Choices before you share. You pick the year, the time zone, the shape and the name on the cards, and you decide whether builders are shown by name. The time zone starts on UTC, and your computer's zone is second in the list.
 
-![The page with the CJA sample loaded, with the year, the time zone, the shape, the name on the cards, the names switch, and the cards](docs/images/page.png)
+![The page with the CJA sample loaded, with the year, the time zone, the shape, the name on the cards, the names switch, "Play", "Download all as PNG", and the cards](docs/images/page.png)
+
+![The player on the third of fifteen cards, the busiest day, with a rail of fifteen segments, "Auto-play", "Close", the card's buttons, "Previous" and "Next"](docs/images/player.png)
 
 ## Make your files
 
