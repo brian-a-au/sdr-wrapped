@@ -350,11 +350,15 @@ test("every note has the one size and the one color", async ({ page }) => {
 test("the drop zone is smaller after a load, and as large as before after Start over", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("./");
+  const line = () => page.locator("#drop-zone").evaluate((element) => getComputedStyle(element).borderTopColor);
   const before = await page.locator("#drop-zone").boundingBox();
+  const lineBefore = await line();
   await page.getByRole("button", { name: "Try with sample CJA SDR data" }).click();
   await expect(page.locator("#status")).toHaveText(/^Done\./);
   const after = await page.locator("#drop-zone").boundingBox();
   expect(after?.height ?? 0).toBeLessThan((before?.height ?? 0) * 0.85);
+  // The dashed line keeps its color, so it keeps 3 to 1 against the zone's own ground.
+  expect(await line()).toBe(lineBefore);
   await page.getByRole("button", { name: "Start over" }).click();
   await expect(page.locator("#loaded")).toBeHidden();
   const again = await page.locator("#drop-zone").boundingBox();
