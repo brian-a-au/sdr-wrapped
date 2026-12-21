@@ -1384,6 +1384,15 @@ describe("scenes with words that are hard to fit", () => {
       footnote: "Segments and calculated metrics by owner. Names hidden.",
     },
     {
+      // A year with no snapshot of its own: the longest footnote the card writes.
+      key: "top-builders",
+      name: "Top builders",
+      title: "Top builders",
+      lead: builders,
+      rows: builderRows([long, sentence, "A", "Builder 4", "Builder 5"]),
+      footnote: "Segments and calculated metrics by owner. Names hidden. From a later snapshot.",
+    },
+    {
       key: "top-tags",
       name: "Top tags",
       title: "Top tags",
@@ -1505,6 +1514,38 @@ describe("scenes with words that are hard to fit", () => {
       split: [],
       thisYear: "",
       footnote: "Segments, by approval, from cja_auto_sdr.",
+    },
+    {
+      // None changed in the year: the line says they held steady, with one family.
+      key: "approved",
+      name: "Approved",
+      big: "1,234,567",
+      label: "segments approved",
+      split: [],
+      thisYear: "All of them held steady this year, with no edits.",
+      footnote: "Segments, by approval, from cja_auto_sdr.",
+    },
+    {
+      key: "approved",
+      name: "Approved",
+      big: "1",
+      label: "segment approved",
+      split: [],
+      thisYear: "It held steady this year, with no edits.",
+      footnote: "Segments, by approval, from cja_auto_sdr.",
+    },
+    {
+      // The tightest case of the line: the headline at its largest size and two families.
+      key: "approved",
+      name: "Approved",
+      big: "1",
+      label: "segment or calculated metric approved",
+      split: [
+        { big: "1", label: "segment" },
+        { big: "1", label: "calculated metric" },
+      ],
+      thisYear: "All of them held steady this year, with no edits.",
+      footnote: "Segments and calculated metrics, by approval, from cja_auto_sdr.",
     },
     {
       // A hard case: numbers of seven digits, a sentence of four lines and labels of three lines.

@@ -19,6 +19,8 @@ export interface TopBuildersCard {
   /** True for CJA, where the owner is a name. False for AA, where it is a number. */
   ownersAreNames: boolean;
   counted: DatedFamily[];
+  /** True when no snapshot was taken in the year, so the owners come from the first snapshot after it. */
+  fromLaterSnapshot: boolean;
 }
 
 /** Every owner who created a segment or calculated metric in the year, with how many. A component with no owner is in no count. */
@@ -42,5 +44,12 @@ export function topBuilders(view: YearView): TopBuildersCard | null {
     .map(([owner, count]) => ({ owner, created: count }))
     .toSorted((a, b) => b.created - a.created || (a.owner < b.owner ? -1 : 1))
     .slice(0, HOW_MANY);
-  return { builders, owners: counts.size, created, ownersAreNames: view.reference.platform === "cja", counted: view.withCreated };
+  return {
+    builders,
+    owners: counts.size,
+    created,
+    ownersAreNames: view.reference.platform === "cja",
+    counted: view.withCreated,
+    fromLaterSnapshot: view.inYear.length === 0,
+  };
 }

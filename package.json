@@ -1,6 +1,6 @@
 {
   "name": "sdr-wrapped",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "private": true,
   "description": "A static web page that turns SDR snapshots into shareable year in review cards.",
   "license": "Apache-2.0",

@@ -62,6 +62,11 @@ export interface YearView {
   knownThrough: number;
   /** True when a snapshot was taken after the year. Then the files know the whole year. */
   afterYear: boolean;
+  /**
+   * The newest modified date of each segment and calculated metric, by `keyOf`, across every
+   * snapshot, also those after the year. A component no snapshot gives a modified date for is not in it.
+   */
+  lastModified: Map<string, string>;
 }
 
 const MINUTE = 60_000;
@@ -137,9 +142,14 @@ export function viewYear(model: Model, year: number, zone: string): YearView | n
 
   const created: Dated[] = [];
   const edits: Edit[] = [];
+  const lastModified = new Map<string, string>();
   const counted = new Set<DatedFamily>();
   const withCreated = new Set<DatedFamily>();
-  for (const { item, modified } of seen.values()) {
+  for (const [key, { item, modified }] of seen) {
+    for (const time of modified.values()) {
+      const newest = lastModified.get(key);
+      if (newest === undefined || order(newest, time) < 0) lastModified.set(key, time);
+    }
     if (item.created !== null || modified.size > 0) counted.add(item.family);
     if (item.created !== null) withCreated.add(item.family);
     const createdThisYear = inYear(item.created);
@@ -169,5 +179,6 @@ export function viewYear(model: Model, year: number, zone: string): YearView | n
     withCreated: FAMILIES.filter((family) => withCreated.has(family)),
     knownThrough,
     afterYear,
+    lastModified,
   };
 }

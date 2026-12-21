@@ -4,6 +4,15 @@ All notable changes to sdr-wrapped are listed here. The project follows [semanti
 
 ## Unreleased
 
+## 0.6.2 (2026-12-20)
+
+### Fixed
+
+- For a year with no snapshot of its own, read from the first snapshot taken after it, Top builders' footnote now ends "From a later snapshot.", e.g., "Segments and calculated metrics by owner. Names hidden. From a later snapshot.", as the summary and Your year in numbers already say. Its lead stays as it was.
+- When none of the approved ones was created or edited in the year, Approved now says "All of them held steady this year, with no edits.", or "It held steady this year, with no edits." for one. Before, the card showed only its number and headline. It says so only when the year has a snapshot of its own and, for every approved one, the newest modified date in any snapshot, also one taken after the year, is from before the year. Otherwise the line is left out, as before.
+- Approved's footnote names only the families with an approved one, as its headline does, e.g., "Segments, by approval, from cja_auto_sdr.". Before, it named every family whose file says yes or no, and so pointed at a family with none approved.
+- On the samples, only Top builders for 2025 changed. No other card changed, and neither did the summary.
+
 ## 0.6.1 (2026-12-20)
 
 ### Fixed

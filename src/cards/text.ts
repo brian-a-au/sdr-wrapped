@@ -171,7 +171,8 @@ export interface ApprovedWords extends Common<"approved"> {
   split: Row[];
   /**
    * How many of them were created or edited this year, e.g., "150 of them were created or edited
-   * this year.", or "It was created or edited this year." for the one approved. Empty for none.
+   * this year.", or "It was created or edited this year." for the one approved. For none, "All of
+   * them held steady this year, with no edits." when the card says so, and else empty.
    */
   thisYear: string;
 }
@@ -461,7 +462,8 @@ function topBuildersWords(card: TopBuildersCard, options: TextOptions): TopBuild
       count: `${number(builder.created)} created`,
       share: most === 0 ? 0 : builder.created / most,
     })),
-    footnote: `${capital(families(card.counted))} by owner.${named ? "" : " Names hidden."}`,
+    // The owners of a year with no snapshot of its own come from a later one, and the footnote says so.
+    footnote: `${capital(families(card.counted))} by owner.${named ? "" : " Names hidden."}${card.fromLaterSnapshot ? " From a later snapshot." : ""}`,
   };
 }
 
@@ -657,10 +659,15 @@ function mostSharedWords(card: MostSharedCard, options: TextOptions): MostShared
 
 /**
  * How many of the approved ones were created or edited this year, e.g., "150 of them were created
- * or edited this year.". "It was created or edited this year." when the one approved was. Empty for none.
+ * or edited this year.". "It was created or edited this year." when the one approved was. With
+ * none, it says that they held steady when the card knows it, as the vintage award celebrates
+ * what nobody needed to change, and is empty when it does not.
  */
-function changedLine(approved: number, changed: number): string {
-  if (changed === 0) return "";
+function changedLine(approved: number, changed: number, heldSteady: boolean): string {
+  if (changed === 0) {
+    if (!heldSteady) return "";
+    return approved === 1 ? "It held steady this year, with no edits." : "All of them held steady this year, with no edits.";
+  }
   if (approved === 1) return "It was created or edited this year.";
   return `${number(changed)} of them ${changed === 1 ? "was" : "were"} created or edited this year.`;
 }
@@ -681,8 +688,9 @@ function approvedWords(card: ApprovedCard): ApprovedWords {
       card.byFamily.length < 2
         ? []
         : card.byFamily.map(({ family, approved }) => ({ big: number(approved), label: families([family], approved) })),
-    thisYear: changedLine(card.approved, changed),
-    footnote: `${capital(families(card.counted))}, by approval, from cja_auto_sdr.`,
+    thisYear: changedLine(card.approved, changed, card.heldSteady),
+    // The footnote names the families of the headline, so it never points at a family with none approved.
+    footnote: `${capital(families(named))}, by approval, from cja_auto_sdr.`,
   };
 }
 

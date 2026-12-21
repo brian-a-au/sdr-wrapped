@@ -34,15 +34,15 @@ const none: Cards = {
 };
 
 /** The words of an approved card with one approved segment, and this many of them changed this year. */
-function oneApproved(changed: number) {
+function oneApproved(changed: number, heldSteady = false) {
   return cardWords({
     ...none,
-    approved: { approved: 1, byFamily: [{ family: "segment", approved: 1 }], changedThisYear: changed, counted: ["segment"] },
+    approved: { approved: 1, byFamily: [{ family: "segment", approved: 1 }], changedThisYear: changed, heldSteady },
   })[0];
 }
 
 /** The lines of an approved card with this many approved segments and calculated metrics, and this many of them changed this year. */
-function approvedOf(segments: number, metrics: number, changed: number): string[] | undefined {
+function approvedOf(segments: number, metrics: number, changed: number, heldSteady = false): string[] | undefined {
   return byKey(
     cardTexts({
       ...none,
@@ -53,7 +53,7 @@ function approvedOf(segments: number, metrics: number, changed: number): string[
           { family: "calculatedMetric", approved: metrics },
         ],
         changedThisYear: changed,
-        counted: ["segment", "calculatedMetric"],
+        heldSteady,
       },
     }),
   ).approved?.lines;
@@ -216,6 +216,20 @@ describe("the words of the cards on the CJA year", () => {
         .map((builder: { name: string; created: number }, index: number) => `${index + 1}. ${builder.name}, ${builder.created} created`),
     ]);
     expect(named?.footnote).toBe("Segments and calculated metrics by owner.");
+  });
+
+  it("top builders, read from a later snapshot in a year with none of its own, names off and on", () => {
+    const later = buildCards(model, YEAR - 1);
+    expect(byKey(cardTexts(later))["top-builders"]?.footnote).toBe(
+      "Segments and calculated metrics by owner. Names hidden. From a later snapshot.",
+    );
+    expect(byKey(cardTexts(later, { showNames: true }))["top-builders"]?.footnote).toBe(
+      "Segments and calculated metrics by owner. From a later snapshot.",
+    );
+    // The lead counts the creations of that year, so it stays as it is.
+    expect(byKey(cardTexts(later))["top-builders"]?.lines[0]).toMatch(
+      /^\d+ people created \d+ segments and calculated metrics this year\.$/,
+    );
   });
 
   it("vintage award", () => {
@@ -474,6 +488,15 @@ describe("the words of the cards on the AA year", () => {
     ]);
   });
 
+  it("say on top builders when the year is read from a later snapshot, names off and on", () => {
+    const later = buildCards(model, YEAR - 1);
+    expect(byKey(cardTexts(later))["top-builders"]?.footnote).toBe("Segments by owner. Names hidden. From a later snapshot.");
+    // An AA owner is a number, so the names stay hidden even with names on.
+    expect(byKey(cardTexts(later, { showNames: true }))["top-builders"]?.footnote).toBe(
+      "Segments by owner. Names hidden. From a later snapshot.",
+    );
+  });
+
   it("never show an owner number, even with names turned on", () => {
     const named = cardTexts(buildCards(model, YEAR), { showNames: true });
     expect(byKey(named)["top-builders"]).toMatchObject({
@@ -506,6 +529,7 @@ describe("the words for other numbers", () => {
           created: 1,
           ownersAreNames: true,
           counted: ["calculatedMetric"],
+          fromLaterSnapshot: false,
         },
         mostComplex: { family: "segment", name: "One", score: 41.5, functionsUsed: [], metricReferences: 1 },
         namingStyle: {
@@ -578,7 +602,12 @@ describe("the words for other numbers", () => {
       cardTexts({
         ...none,
         mostShared: { family: "calculatedMetric", name: "Orders", sharedTo: 1, shared: 1, counted: ["calculatedMetric"] },
-        approved: { approved: 1, byFamily: [{ family: "segment", approved: 1 }], changedThisYear: 1, counted: ["segment"] },
+        approved: {
+          approved: 1,
+          byFamily: [{ family: "segment", approved: 1 }],
+          changedThisYear: 1,
+          heldSteady: false,
+        },
       }),
     );
     expect(cards["most-shared"]).toMatchObject({
@@ -597,7 +626,7 @@ describe("the words for other numbers", () => {
     });
   });
 
-  it("names in the headline only the families with an approved one, and in the footnote every family read", () => {
+  it("names in the headline and the footnote only the families with an approved one", () => {
     const cards = byKey(
       cardTexts({
         ...none,
@@ -605,14 +634,42 @@ describe("the words for other numbers", () => {
           approved: 5,
           byFamily: [{ family: "segment", approved: 5 }],
           changedThisYear: 0,
-          counted: ["segment", "calculatedMetric"],
+          heldSteady: false,
         },
       }),
     );
+    // No calculated metric is approved, so the card does not name them, whatever their files say.
     expect(cards.approved).toMatchObject({
       lines: ["5 segments approved"],
-      footnote: "Segments and calculated metrics, by approval, from cja_auto_sdr.",
+      footnote: "Segments, by approval, from cja_auto_sdr.",
     });
+    const metrics = byKey(
+      cardTexts({
+        ...none,
+        approved: {
+          approved: 2,
+          byFamily: [{ family: "calculatedMetric", approved: 2 }],
+          changedThisYear: 0,
+          heldSteady: false,
+        },
+      }),
+    );
+    expect(metrics.approved?.footnote).toBe("Calculated metrics, by approval, from cja_auto_sdr.");
+    const two = byKey(
+      cardTexts({
+        ...none,
+        approved: {
+          approved: 3,
+          byFamily: [
+            { family: "segment", approved: 1 },
+            { family: "calculatedMetric", approved: 2 },
+          ],
+          changedThisYear: 0,
+          heldSteady: false,
+        },
+      }),
+    );
+    expect(two.approved?.footnote).toBe("Segments and calculated metrics, by approval, from cja_auto_sdr.");
   });
 
   it("split the approved ones by family, one in the singular, and say how many of them were changed this year", () => {
@@ -638,6 +695,39 @@ describe("the words for other numbers", () => {
     expect(oneApproved(0)).toMatchObject({ thisYear: "" });
     // Two approved, one of them changed: the count stays.
     expect(approvedOf(1, 1, 1)?.at(-1)).toBe("1 of them was created or edited this year.");
+  });
+
+  it("say that the approved ones held steady when the card says none was changed, for one, for many in one family and in two", () => {
+    expect(oneApproved(0, true)).toMatchObject({ thisYear: "It held steady this year, with no edits." });
+    expect(altText(oneApproved(0, true)!)).toBe("1 segment approved. It held steady this year, with no edits.");
+    expect(
+      byKey(
+        cardTexts({
+          ...none,
+          approved: {
+            approved: 38,
+            byFamily: [{ family: "segment", approved: 38 }],
+            changedThisYear: 0,
+            heldSteady: true,
+          },
+        }),
+      ).approved?.lines,
+    ).toEqual(["38 segments approved", "All of them held steady this year, with no edits."]);
+    expect(approvedOf(1_234, 2, 0, true)).toEqual([
+      "1,236 segments and calculated metrics approved",
+      "1,234 segments",
+      "2 calculated metrics",
+      "All of them held steady this year, with no edits.",
+    ]);
+    // Without the card's word for it, none changed gives no line, as before.
+    expect(approvedOf(1_234, 2, 0, false)).toEqual([
+      "1,236 segments and calculated metrics approved",
+      "1,234 segments",
+      "2 calculated metrics",
+    ]);
+    // A line of the year with changes is as before.
+    expect(approvedOf(1, 2, 1)?.at(-1)).toBe("1 of them was created or edited this year.");
+    expect(oneApproved(1)).toMatchObject({ thisYear: "It was created or edited this year." });
   });
 
   it("never say on the approved card how many say yes or no", () => {
