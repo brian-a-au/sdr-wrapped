@@ -37,7 +37,7 @@ const none: Cards = {
 function oneApproved(changed: number, heldSteady = false) {
   return cardWords({
     ...none,
-    approved: { approved: 1, byFamily: [{ family: "segment", approved: 1 }], changedThisYear: changed, heldSteady, counted: ["segment"] },
+    approved: { approved: 1, byFamily: [{ family: "segment", approved: 1 }], changedThisYear: changed, heldSteady },
   })[0];
 }
 
@@ -54,7 +54,6 @@ function approvedOf(segments: number, metrics: number, changed: number, heldStea
         ],
         changedThisYear: changed,
         heldSteady,
-        counted: ["segment", "calculatedMetric"],
       },
     }),
   ).approved?.lines;
@@ -608,7 +607,6 @@ describe("the words for other numbers", () => {
           byFamily: [{ family: "segment", approved: 1 }],
           changedThisYear: 1,
           heldSteady: false,
-          counted: ["segment"],
         },
       }),
     );
@@ -628,7 +626,7 @@ describe("the words for other numbers", () => {
     });
   });
 
-  it("names in the headline only the families with an approved one, and in the footnote every family read", () => {
+  it("names in the headline and the footnote only the families with an approved one", () => {
     const cards = byKey(
       cardTexts({
         ...none,
@@ -637,14 +635,41 @@ describe("the words for other numbers", () => {
           byFamily: [{ family: "segment", approved: 5 }],
           changedThisYear: 0,
           heldSteady: false,
-          counted: ["segment", "calculatedMetric"],
         },
       }),
     );
+    // No calculated metric is approved, so the card does not name them, whatever their files say.
     expect(cards.approved).toMatchObject({
       lines: ["5 segments approved"],
-      footnote: "Segments and calculated metrics, by approval, from cja_auto_sdr.",
+      footnote: "Segments, by approval, from cja_auto_sdr.",
     });
+    const metrics = byKey(
+      cardTexts({
+        ...none,
+        approved: {
+          approved: 2,
+          byFamily: [{ family: "calculatedMetric", approved: 2 }],
+          changedThisYear: 0,
+          heldSteady: false,
+        },
+      }),
+    );
+    expect(metrics.approved?.footnote).toBe("Calculated metrics, by approval, from cja_auto_sdr.");
+    const two = byKey(
+      cardTexts({
+        ...none,
+        approved: {
+          approved: 3,
+          byFamily: [
+            { family: "segment", approved: 1 },
+            { family: "calculatedMetric", approved: 2 },
+          ],
+          changedThisYear: 0,
+          heldSteady: false,
+        },
+      }),
+    );
+    expect(two.approved?.footnote).toBe("Segments and calculated metrics, by approval, from cja_auto_sdr.");
   });
 
   it("split the approved ones by family, one in the singular, and say how many of them were changed this year", () => {
@@ -684,7 +709,6 @@ describe("the words for other numbers", () => {
             byFamily: [{ family: "segment", approved: 38 }],
             changedThisYear: 0,
             heldSteady: true,
-            counted: ["segment"],
           },
         }),
       ).approved?.lines,

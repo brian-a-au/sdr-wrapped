@@ -161,7 +161,6 @@ describe("the cards on the CJA year", () => {
       changedThisYear: cja.approved.changedThisYear,
       // Some approved ones were changed in the year, so they did not all hold steady.
       heldSteady: false,
-      counted: cja.approved.families,
     });
   });
 

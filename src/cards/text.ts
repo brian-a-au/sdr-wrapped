@@ -689,7 +689,8 @@ function approvedWords(card: ApprovedCard): ApprovedWords {
         ? []
         : card.byFamily.map(({ family, approved }) => ({ big: number(approved), label: families([family], approved) })),
     thisYear: changedLine(card.approved, changed, card.heldSteady),
-    footnote: `${capital(families(card.counted))}, by approval, from cja_auto_sdr.`,
+    // The footnote names the families of the headline, so it never points at a family with none approved.
+    footnote: `${capital(families(named))}, by approval, from cja_auto_sdr.`,
   };
 }
 

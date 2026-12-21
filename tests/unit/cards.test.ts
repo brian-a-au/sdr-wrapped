@@ -896,7 +896,6 @@ describe("approved", () => {
       changedThisYear: 0,
       // The files give no modified dates, so the card cannot say that none was edited.
       heldSteady: false,
-      counted: ["segment", "calculatedMetric"],
     });
   });
 
@@ -913,11 +912,10 @@ describe("approved", () => {
       changedThisYear: 0,
       // The files give no modified dates, so the card cannot say that none was edited.
       heldSteady: false,
-      counted: ["segment", "calculatedMetric"],
     });
   });
 
-  it("reads the newest snapshot of the year only, and names only the families that say yes or no", () => {
+  it("reads the newest snapshot of the year only", () => {
     const march = snapshot("2026-03-31", { calculatedMetrics: [built("c1", { approved: true }), built("c2", { approved: true })] });
     const june = snapshot("2026-06-30", {
       segments: [built("s1", { approved: true }), built("s2", { approved: false })],
@@ -929,7 +927,6 @@ describe("approved", () => {
       changedThisYear: 0,
       // The files give no modified dates, so the card cannot say that none was edited.
       heldSteady: false,
-      counted: ["segment"],
     });
   });
 

@@ -24,8 +24,6 @@ export interface ApprovedCard {
    * of its own. A later snapshot shows only the last edit of each, so it cannot tell.
    */
   heldSteady: boolean;
-  /** The families that say yes or no, in the order segments, calculated metrics. */
-  counted: DatedFamily[];
 }
 
 export function approved(view: YearView): ApprovedCard | null {
@@ -34,13 +32,10 @@ export function approved(view: YearView): ApprovedCard | null {
   let changedThisYear = 0;
   // A modified date is the last change, and nothing is created after it, so a created date adds nothing.
   let allBefore = true;
-  const counted = new Set<DatedFamily>();
   const byFamily = new Map<DatedFamily, number>();
   for (const [family, component] of datedOf(view.reference)) {
-    // A file that does not say is not a no.
-    if (component.approved === null) continue;
-    counted.add(family);
-    if (!component.approved) continue;
+    // Only a yes counts. A file that does not say is not a no.
+    if (component.approved !== true) continue;
     yes += 1;
     byFamily.set(family, (byFamily.get(family) ?? 0) + 1);
     if (changed.has(keyOf(family, component.id))) changedThisYear += 1;
@@ -55,6 +50,5 @@ export function approved(view: YearView): ApprovedCard | null {
     }),
     changedThisYear,
     heldSteady: changedThisYear === 0 && allBefore && view.inYear.length > 0,
-    counted: FAMILIES.filter((family) => counted.has(family)),
   };
 }
