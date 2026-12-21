@@ -39,17 +39,19 @@ export function wrap(measure: Measure, content: string, font: Font, maxWidth: nu
       continue;
     }
     if (line !== "") lines.push(line);
-    // A word wider than the line is cut into pieces. The most letters that fit are found by halving.
+    // A word wider than the line is cut into pieces, each ending in a hyphen when it fits.
+    // The most letters that fit are found by halving.
     let rest = letters(word);
     while (rest.length > 1 && !fits(rest.join(""))) {
+      const mark = fits(`${rest[0]}-`) ? "-" : "";
       let fitting = 1;
       let tooMany = rest.length;
       while (tooMany - fitting > 1) {
         const middle = Math.floor((fitting + tooMany) / 2);
-        if (fits(rest.slice(0, middle).join(""))) fitting = middle;
+        if (fits(`${rest.slice(0, middle).join("")}${mark}`)) fitting = middle;
         else tooMany = middle;
       }
-      lines.push(rest.slice(0, fitting).join(""));
+      lines.push(`${rest.slice(0, fitting).join("")}${mark}`);
       rest = rest.slice(fitting);
     }
     line = rest.join("");
@@ -60,19 +62,33 @@ export function wrap(measure: Measure, content: string, font: Font, maxWidth: nu
 
 /**
  * Keeps the first lines, and ends the last one kept with three dots when lines were left out.
- * A tail, e.g., ", 2026", is put back after the dots, so cutting a name never loses the year.
+ * When room remains on the last kept line, letters from the next line are pulled in so a short
+ * word before a long one does not become "Short…". A tail, e.g., ", 2026", is put back after
+ * the dots, so cutting a name never loses the year.
  */
 function clampLines(
   measure: Measure,
   lines: string[],
   style: { maxLines: number; font: Font; maxWidth: number; spacing: number; tail: string },
 ): string[] {
-  if (lines.length <= style.maxLines) return lines;
   const kept = lines.slice(0, style.maxLines);
+  const next = lines[style.maxLines];
   const end = `${ELLIPSIS}${style.tail}`;
+  const fits = (candidate: string) => textWidth(measure, candidate, style.font, style.spacing) <= style.maxWidth;
   let last = letters(kept.pop() ?? "");
-  while (last.length > 0 && textWidth(measure, `${last.join("").trimEnd()}${end}`, style.font, style.spacing) > style.maxWidth)
-    last = last.slice(0, -1);
+  if (
+    next !== undefined &&
+    fits(`${last.join("")}${end}`) &&
+    (next.endsWith("-") || textWidth(measure, last.join(""), style.font, style.spacing) < style.maxWidth / 2)
+  ) {
+    const prefix = last.length === 0 ? [] : [...last, " "];
+    const extra = letters(next.endsWith("-") ? next.slice(0, -1) : next);
+    let added = 0;
+    while (added < extra.length && fits(`${[...prefix, ...extra.slice(0, added + 1)].join("").trimEnd()}${end}`)) added += 1;
+    if (added > 0) last = [...prefix, ...extra.slice(0, added)];
+  }
+  while (last.length > 0 && !fits(`${last.join("").trimEnd()}${end}`)) last = last.slice(0, -1);
+  if (last.at(-1) === "-" && next !== undefined) last = last.slice(0, -1);
   return [...kept, `${last.join("").trimEnd()}${end}`];
 }
 
@@ -96,13 +112,18 @@ export function text(measure: Measure, content: string, style: TextStyle): Block
   const { font, fill, maxWidth } = style;
   const spacing = (style.spacing ?? 0) * font.size;
   const tail = style.tail ?? "";
-  const lines = clampLines(measure, wrap(measure, `${content}${tail}`, font, maxWidth, spacing), {
-    maxLines: style.maxLines ?? Number.POSITIVE_INFINITY,
-    font,
-    maxWidth,
-    spacing,
-    tail,
-  });
+  const maxLines = style.maxLines ?? Number.POSITIVE_INFINITY;
+  const full = wrap(measure, `${content}${tail}`, font, maxWidth, spacing);
+  const lines =
+    full.length <= maxLines
+      ? full
+      : clampLines(measure, tail === "" ? full : wrap(measure, content, font, maxWidth, spacing), {
+          maxLines,
+          font,
+          maxWidth,
+          spacing,
+          tail,
+        });
   const lineHeight = (style.lineHeight ?? LINE_HEIGHT) * font.size;
   // The font's own height is centered in the line, as a browser does it.
   const { ascent, descent } = FONT_METRICS[font.family];

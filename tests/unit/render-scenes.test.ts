@@ -652,6 +652,28 @@ describe("the scenes of the CJA year", () => {
     for (const stat of naming.stats) expect(sizeOn("naming-style", stat.big)).toBeLessThan(120);
   });
 
+  it("draws every number in a stat row at the same font size when one is much wider than its neighbour", () => {
+    const uneven: CardWords = {
+      key: "approved",
+      name: "Approved",
+      big: "1,234,568",
+      label: "segments and calculated metrics approved",
+      split: [
+        { big: "1,234,567", label: "segments" },
+        { big: "1", label: "calculated metric" },
+      ],
+      thisYear: "1 of them was created or edited this year.",
+      footnote: "Segments and calculated metrics, by approval, from cja_auto_sdr.",
+    };
+    const scene = cardScene(uneven, { year: YEAR, implementation: "Ours", shape: "square" }, measure);
+    checkScene(scene);
+    const left = texts(scene).find((item) => item.text === "1,234,567");
+    const right = texts(scene).find((item) => item.text === "1");
+    expect(left?.font.size).toBeDefined();
+    expect(right?.font.size).toBe(left?.font.size);
+    expect(left?.font.size).toBeLessThan(96);
+  });
+
   it("keeps 40 pixels or more between the groups of the archetype on both samples", () => {
     for (const [folder, name] of [
       ["cja", cja.implementation.name],
@@ -917,7 +939,10 @@ function expectFavorite(scene: Scene, favorite: string): TextItem[] {
     expect(line.font.size).toBe(size);
     expect(line.y - lime[0]!.y).toBeCloseTo(index * 0.95 * size, 1);
   }
-  const joined = lime.map((line) => line.text).join(" ");
+  const joined = lime.reduce(
+    (whole, line) => (whole === "" ? line.text : whole.endsWith("-") ? `${whole.slice(0, -1)}${line.text}` : `${whole} ${line.text}`),
+    "",
+  );
   expect(joined === favorite || (joined.endsWith("…") && bare(favorite).startsWith(bare(joined.slice(0, -1))))).toBe(true);
   return lime;
 }
