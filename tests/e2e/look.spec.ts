@@ -1029,13 +1029,70 @@ test.describe("in a forced colors mode, e.g., Windows high contrast", () => {
         return {
           line: trackStyle?.borderTopStyle ?? "",
           track: trackStyle?.backgroundColor ?? "",
+          trackText: trackStyle?.color ?? "",
           knob: knobStyle?.backgroundColor ?? "",
         };
       });
       expect(parts.line, `pressed ${pressed}: the track has a line`).toBe("solid");
       expect(parts.knob, `pressed ${pressed}: the knob differs from the track`).not.toBe(parts.track);
+      if (pressed) expect(parts.knob, "pressed: the knob takes the highlight text color").toBe(parts.trackText);
       if (!pressed) await page.locator("#names-switch").click();
     }
+  });
+
+  test("the player and the privacy panel keep a line and their marks", async ({ page }) => {
+    await page.emulateMedia({ forcedColors: "active" });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await loadSample(page);
+
+    const privacy = await page.locator("#privacy").evaluate((aside) => {
+      const style = getComputedStyle(aside);
+      const bar = getComputedStyle(aside.querySelector(".privacy-title")!, "::before");
+      const dot = getComputedStyle(aside.querySelector("li")!, "::before");
+      return {
+        line: style.borderTopStyle,
+        ground: style.backgroundColor,
+        text: style.color,
+        bar: bar.backgroundColor,
+        dot: dot.backgroundColor,
+      };
+    });
+    expect(privacy.line, "the privacy panel has a line").toBe("solid");
+    expect(privacy.bar, "the bar above the heading differs from the ground").not.toBe(privacy.ground);
+    expect(privacy.bar, "the bar is the color of the text").toBe(privacy.text);
+    expect(privacy.dot, "a bullet differs from the ground").not.toBe(privacy.ground);
+    expect(privacy.dot, "a bullet is the color of the text").toBe(privacy.text);
+
+    await page.getByRole("button", { name: "Play", exact: true }).click();
+    await page.locator("#player-next").click();
+    const player = await page.locator("#player").evaluate((dialog) => {
+      const style = getComputedStyle(dialog);
+      const full = getComputedStyle(dialog.querySelector(".player-segment.is-full")!);
+      const empty = getComputedStyle(dialog.querySelector(".player-segment:not(.is-full)")!);
+      return {
+        line: style.borderTopStyle,
+        ground: style.backgroundColor,
+        text: style.color,
+        fullLine: full.borderTopStyle,
+        fullGround: full.backgroundColor,
+        emptyLine: empty.borderTopStyle,
+        emptyGround: empty.backgroundColor,
+      };
+    });
+    expect(player.line, "the player has a line").toBe("solid");
+    expect(player.fullLine, "a full segment has a line").toBe("solid");
+    expect(player.emptyLine, "an empty segment has a line").toBe("solid");
+    expect(player.fullGround, "a full segment differs from an empty one").not.toBe(player.emptyGround);
+    expect(player.fullGround, "a full segment is the color of the text").toBe(player.text);
+
+    await page.emulateMedia({ forcedColors: "active", reducedMotion: "reduce" });
+    await page.getByRole("button", { name: "Auto-play" }).click();
+    const shown = await page.locator(".player-segment.is-shown").evaluate((segment) => ({
+      animation: getComputedStyle(segment).animationName,
+      ground: getComputedStyle(segment).backgroundColor,
+    }));
+    expect(shown.animation, "reduced motion: no fill animation").toBe("none");
+    expect(shown.ground, "reduced motion: the shown segment is full at once").toBe(player.text);
   });
 
   test("each badge's dot differs from its pill, for a file read, left out and not read", async ({ page }) => {
@@ -1068,4 +1125,15 @@ test.describe("in a forced colors mode, e.g., Windows high contrast", () => {
       expect(badge.dot, `${badge.label}: the dot is the color of the word`).toBe(badge.word);
     }
   });
+});
+
+test('"Your cards" and "What was read" are two separate landmarks', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await loadSample(page);
+  const cards = page.getByRole("region", { name: "Your cards" });
+  const files = page.getByRole("region", { name: "What was read" });
+  await expect(cards).toBeVisible();
+  await expect(files).toBeVisible();
+  await expect(files.locator("#card-list")).toHaveCount(0);
+  await expect(cards.locator("#files-toggle")).toHaveCount(0);
 });

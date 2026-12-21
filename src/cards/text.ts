@@ -258,7 +258,7 @@ export interface TextOptions {
 
 /** The line at the foot of every card. */
 export const CREDIT = "Made with sdr-wrapped";
-/** Where the page will live once it is public. The summary card shows it as text. Nothing is fetched from it. */
+/** Where the page lives. The summary card shows it as text. Nothing is fetched from it. */
 const PAGE_ADDRESS = "brian-a-au.github.io/sdr-wrapped";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];

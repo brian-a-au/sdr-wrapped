@@ -1,2 +1,4 @@
 # The fixture script writes these files. GitHub folds them in a pull request.
 fixtures/** linguist-generated=true
+# The scene lock test compares the file's bytes, so keep LF on every checkout.
+tests/unit/scene-lock.json text eol=lf

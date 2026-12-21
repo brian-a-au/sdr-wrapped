@@ -113,10 +113,10 @@ interface Box {
 }
 
 /** The ink of a line of text, a little smaller than its line box. */
-function boxOf(item: TextItem): Box {
+function boxOf(item: TextItem, by: Measure = measure): Box {
   return {
     left: item.x,
-    right: item.x + textWidth(measure, item.text, item.font, item.spacing),
+    right: item.x + textWidth(by, item.text, item.font, item.spacing),
     top: item.y - item.font.size * 0.7,
     bottom: item.y + item.font.size * 0.1,
   };
@@ -190,13 +190,13 @@ function headingsWith(scene: Scene, parts: readonly string[]): Array<[string, nu
 const STORY_TOP = 420;
 
 /** Everything a scene must hold to, whatever is on it. In a story, the card lies between 420 and 1500 from the top. */
-function checkScene(scene: Scene, shape: Shape = "square"): void {
+function checkScene(scene: Scene, shape: Shape = "square", by: Measure = measure): void {
   expect([scene.width, scene.height]).toEqual([SIZE, shape === "story" ? STORY_HEIGHT : SIZE]);
   const top = shape === "story" ? STORY_TOP : 0;
   // The summary has a padding of 80, and the cards one of 88.
   const edge = scene.key === "summary" ? 79 : 87;
   for (const item of texts(scene)) {
-    const box = boxOf(item);
+    const box = boxOf(item, by);
     expect(item.text.trim(), "no empty text").not.toBe("");
     expect(box.left, `left of "${item.text}"`).toBeGreaterThanOrEqual(edge);
     expect(box.right, `right of "${item.text}"`).toBeLessThanOrEqual(SIZE - edge);
@@ -212,7 +212,7 @@ function checkScene(scene: Scene, shape: Shape = "square"): void {
     expect(item.y + item.height).toBeLessThanOrEqual(top + SIZE - edge);
     expect(item.d).not.toContain("NaN");
   }
-  const boxes = texts(scene).map((item) => [item.text, boxOf(item)] as const);
+  const boxes = texts(scene).map((item) => [item.text, boxOf(item, by)] as const);
   for (const [index, [text, box]] of boxes.entries()) {
     for (const [otherText, other] of boxes.slice(index + 1)) {
       expect(overlap(box, other), `"${text}" and "${otherText}" overlap`).toBe(false);
@@ -636,7 +636,7 @@ describe("the scenes of the CJA year", () => {
           ).toEqual(ARCHETYPE_LABELS.map((label) => (label === archetype.label ? [COLORS.ink, COLORS.ink] : [COLORS.chip, COLORS.bar])));
           for (const chip of chips)
             expect(groundOf(scene, chip), `${what}: ${chip.text}`).toBe(chip.fill === COLORS.lime ? COLORS.ink : COLORS.chip);
-          if (scale === measure) checkScene(scene, shape);
+          if (name !== "a far wider") checkScene(scene, shape, scale);
         }
       }
     }
@@ -1474,8 +1474,8 @@ describe("scenes with words that are hard to fit", () => {
       // A short headline at the largest size, two families and the line of the year.
       key: "approved",
       name: "Approved",
-      big: "1",
-      label: "segment or calculated metric approved",
+      big: "2",
+      label: "segments and calculated metrics approved",
       split: [
         { big: "1", label: "segment" },
         { big: "1", label: "calculated metric" },
@@ -1484,18 +1484,14 @@ describe("scenes with words that are hard to fit", () => {
       footnote: "Segments and calculated metrics, by approval, from cja_auto_sdr.",
     },
     {
-      // The hardest case: the headline at its largest size, the counts of the families at theirs,
-      // and a line of two lines. The words do not add up, but each takes the most room it can.
+      // One approved component, created or edited in the year.
       key: "approved",
       name: "Approved",
       big: "1",
-      label: "segment or calculated metric approved",
-      split: [
-        { big: "1", label: "segment" },
-        { big: "1", label: "calculated metric" },
-      ],
-      thisYear: "1,234,567 of them were created or edited this year.",
-      footnote: "Segments and calculated metrics, by approval, from cja_auto_sdr.",
+      label: "calculated metric approved",
+      split: [],
+      thisYear: "It was created or edited this year.",
+      footnote: "Calculated metrics, by approval, from cja_auto_sdr.",
     },
     {
       key: "approved",
@@ -1535,11 +1531,11 @@ describe("scenes with words that are hard to fit", () => {
       footnote: "Segments, by approval, from cja_auto_sdr.",
     },
     {
-      // The tightest case of the line: the headline at its largest size and two families.
+      // The tightest case of the line: the headline at its largest size, two families, and a line of two lines.
       key: "approved",
       name: "Approved",
-      big: "1",
-      label: "segment or calculated metric approved",
+      big: "2",
+      label: "segments and calculated metrics approved",
       split: [
         { big: "1", label: "segment" },
         { big: "1", label: "calculated metric" },
@@ -1656,8 +1652,7 @@ describe("scenes with words that are hard to fit", () => {
     const twoFamilies = "In 120 calculated metrics and 12 derived fields. One of 15 functions in use.";
     const drawn = (card: typeof sample, context: typeof square | typeof story, by: Measure = measure) => {
       const scene = cardScene(card, context, by);
-      // The checks of every text's place measure with the test's measure.
-      if (by === measure) checkScene(scene, context.shape);
+      checkScene(scene, context.shape, by);
       return {
         lines: expectFavorite(scene, card.favorite),
         detail: detailLines(scene).map((line) => line.font.size),

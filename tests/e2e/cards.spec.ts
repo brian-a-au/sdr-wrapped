@@ -244,8 +244,9 @@ test("the switch on the top tags card hides the tags on its image and its words,
   await expect(hidden).toHaveAttribute("id", "hide-top-tags");
   const words = await image();
   for (const tag of tags) {
-    // As a whole word: "app" is one of the tags, and "Made with sdr-wrapped" holds its letters. The sample's tags are plain words.
-    const word = new RegExp(`\\b${tag.name}\\b`);
+    // As a whole word: "app" is one of the tags, and "Made with sdr-wrapped" holds its letters.
+    const escaped = tag.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const word = new RegExp(`\\b${escaped}\\b`);
     expect(words).not.toMatch(word);
     await expect(card.locator(".visually-hidden")).not.toContainText(word);
   }
