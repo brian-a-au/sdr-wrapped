@@ -526,3 +526,23 @@ test("JSON output and snapshots of one data view can be loaded together", async 
   await expect(page.locator("#chips")).toContainText("2 snapshots");
   expect(await cardNames(page)).toContain("The family grew");
 });
+
+test("the shapes of real files are drawn whole with the real fonts, in both shapes", async ({ page }) => {
+  const { shapes } = expected;
+  await page.goto("./");
+  await chooseFiles(
+    page,
+    readdirSync(fixture("shapes")).map((file) => fixture("shapes", file)),
+  );
+  await expect(page.locator("#files .file")).toHaveCount(shapes.snapshots);
+  for (const shape of ["square", "story"]) {
+    await page.locator("#shape-select").selectOption(shape);
+    const texts = await page.locator("#card-list article svg text").allTextContents();
+    // The long tag and the names in capitals are there, and no text on any card is cut.
+    expect(texts).toContain(shapes.tag.name);
+    expect(texts.join(" ")).toContain(`added, newest: ${shapes.fields.newest.join(", ")}`);
+    expect(texts.filter((text) => text.includes("…"))).toEqual([]);
+    // The dash in the name of the data view goes with the word after it.
+    expect(texts.filter((text) => text.endsWith(" -"))).toEqual([]);
+  }
+});

@@ -808,12 +808,21 @@ interface StatColors {
 /** Numbers on paper, in ink, with what each counts in a softer color. */
 const PAPER_STATS: StatColors = { rule: COLORS.ink, big: COLORS.ink, label: COLORS.softOnPaper };
 
+/** The largest of the sizes at which every number fits its width on one line, so numbers side by side share one size. */
+function sharedSize(measure: Measure, bigs: readonly string[], sizes: readonly number[], width: number): number {
+  return sizes.find((size) => bigs.every((big) => textWidth(measure, big, heading(size), TIGHT * size) <= width)) ?? sizes.at(-1) ?? 0;
+}
+
 /** Numbers side by side, each under a rule, with what it counts under it. Every number in the row shares the largest of `sizes` that fits all of them. */
 function statsRow(measure: Measure, rows: readonly Row[], colors: StatColors, sizes: readonly number[]): Block {
   const gap = 20;
   const statWidth = (WIDTH - gap * Math.max(0, rows.length - 1)) / Math.max(1, rows.length);
-  const shared =
-    sizes.find((size) => rows.every((stat) => textWidth(measure, stat.big, heading(size), TIGHT * size) <= statWidth)) ?? sizes.at(-1) ?? 0;
+  const shared = sharedSize(
+    measure,
+    rows.map((stat) => stat.big),
+    sizes,
+    statWidth,
+  );
   const stats = rows.map((stat) =>
     column(
       [
@@ -1021,12 +1030,13 @@ function familyGrew(measure: Measure, words: FamilyGrewWords, context: SceneCont
 
   const pointer = arrow(110, COLORS.ink);
   const room = (WIDTH - pointer.width - 2 * ARROW_GAP) / 2;
+  // The two counts share one size, so the words under them are in one line.
+  const size = sharedSize(measure, [words.before.big, words.after.big], [150, 120, 96, 72], room);
   const count = (line: Row, fill: string) =>
     column([
-      fit(measure, line.big, {
+      text(measure, line.big, {
         spacing: TIGHT,
-        font: heading(0),
-        sizes: [150, 120, 96, 72],
+        font: heading(size),
         fill,
         maxWidth: room,
         maxLines: 1,

@@ -34,8 +34,8 @@ export function modelOf(loaded: Loaded): Model {
   return loaded.model;
 }
 
-export function expectedCounts(): { cja: Expected; aa: Expected } {
-  return JSON.parse(readFileSync(path.join(FIXTURES, "expected.json"), "utf8")) as { cja: Expected; aa: Expected };
+export function expectedCounts(): { cja: Expected; aa: Expected; shapes: Expected } {
+  return JSON.parse(readFileSync(path.join(FIXTURES, "expected.json"), "utf8")) as { cja: Expected; aa: Expected; shapes: Expected };
 }
 
 // oxlint-disable-next-line typescript/no-explicit-any -- expected.json is read as loose data, and each test names the count it checks.

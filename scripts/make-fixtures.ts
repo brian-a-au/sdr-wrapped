@@ -1,6 +1,6 @@
 /**
  * Writes the fixtures: a made-up year for one CJA data view and one AA report suite, two
- * sdr-grader files, and expected.json with the counts that were planted.
+ * sdr-grader files, a small set with the shapes that real files showed, and expected.json with the counts that were planted.
  *
  * Run it with: npm run fixtures
  *
