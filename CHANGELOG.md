@@ -4,6 +4,15 @@ All notable changes to sdr-wrapped are listed here. The project follows [semanti
 
 ## Unreleased
 
+## 0.6.4 (2026-12-21)
+
+### Fixed
+
+- Numbers in a stat row (e.g., Approved's family counts, Your naming style's stats, and Your archetype's stats) now share one font size across the row, so a wide number beside a short one is no longer drawn smaller than its neighbour.
+- A single word wider than a line now ends each broken piece with a hyphen when it fits, instead of breaking mid-word with no mark.
+- Clamping text that has a short word before a long word now pulls letters from the next line before the ellipsis instead of cutting right after the short word (e.g., `"Short…"`).
+- No sample card image changed.
+
 ## 0.6.3 (2026-12-20)
 
 ### Fixed

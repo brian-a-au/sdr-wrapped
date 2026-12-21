@@ -18,8 +18,10 @@ describe("wrap", () => {
     expect(wrap(measure, "  one   two ", font, 20)).toEqual(["one", "two"]);
   });
 
-  it("cuts a word that is wider than the line", () => {
-    expect(wrap(measure, "abcdefghij kl", font, 24)).toEqual(["abcd", "efgh", "ij", "kl"]);
+  it("cuts a word that is wider than the line, with a hyphen on each broken piece", () => {
+    expect(wrap(measure, "abcdefghij kl", font, 24)).toEqual(["abc-", "def-", "ghij", "kl"]);
+    // When a line can hold only one letter, no hyphen is added so wrapping still finishes.
+    expect(wrap(measure, "abc", font, 6)).toEqual(["a", "b", "c"]);
   });
 
   it("cuts a very long word without measuring it over and over", () => {
@@ -29,9 +31,10 @@ describe("wrap", () => {
       return measure(content, face);
     };
     const lines = wrap(counting, "x".repeat(300), font, 60);
-    expect(lines).toHaveLength(30);
-    expect(lines.every((line) => line.length === 10)).toBe(true);
-    expect(calls).toBeLessThan(600);
+    expect(lines).toHaveLength(34);
+    expect(lines.slice(0, -1).every((line) => line.length === 10 && line.endsWith("-"))).toBe(true);
+    expect(lines.at(-1)).toBe("xxx");
+    expect(calls).toBeLessThan(700);
   });
 
   it("gives no line for no text", () => {
@@ -41,7 +44,7 @@ describe("wrap", () => {
   it("counts the space between letters", () => {
     // Three letters are 18 wide, and 22 with two gaps of 2.
     expect(textWidth(measure, "abc", font, 2)).toBe(22);
-    expect(wrap(measure, "abc def", font, 20, 2)).toEqual(["ab", "c", "de", "f"]);
+    expect(wrap(measure, "abc def", font, 20, 2)).toEqual(["a-", "bc", "d-", "ef"]);
   });
 });
 
@@ -64,6 +67,21 @@ describe("text", () => {
     expect(lines).toHaveLength(2);
     expect(lines[1]?.endsWith("…, 2026")).toBe(true);
     for (const line of lines) expect(textWidth(measure, line, font)).toBeLessThanOrEqual(80);
+  });
+
+  it("pulls letters from a long word on the next line instead of cutting right after a short word", () => {
+    // Each letter is 6 wide, so 96 holds 16 letters.
+    const broken = text(measure, "Short Supercalifragilistic", { ...style, maxWidth: 96, maxLines: 1 });
+    expect(texts(broken.draw(0, 0)).map((line) => line.text)).toEqual(["Short Supercali…"]);
+    // A long word that fits on a line of its own still fills the line after a short word.
+    const longNext = text(measure, "Short Verylongword", { ...style, maxWidth: 96, maxLines: 1 });
+    expect(texts(longNext.draw(0, 0)).map((line) => line.text)).toEqual(["Short Verylongw…"]);
+    // A break hyphen from wrap is replaced by the ellipsis, never kept beside it.
+    const single = text(measure, "abcdefghijklmnopqrstuvwxyz", { ...style, maxWidth: 48, maxLines: 1 });
+    expect(texts(single.draw(0, 0)).map((line) => line.text)).toEqual(["abcdefg…"]);
+    // With a tail, pulling never duplicates the tail.
+    const tailed = text(measure, "Short Supercalifragilistic", { ...style, maxWidth: 120, maxLines: 1, tail: ", 2026" });
+    expect(texts(tailed.draw(0, 0)).map((line) => line.text)).toEqual(["Short Superca…, 2026"]);
   });
 
   it("puts the first baseline below the top by the font's ascent", () => {
