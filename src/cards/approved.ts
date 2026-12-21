@@ -25,6 +25,8 @@ export interface ApprovedCard {
    * newer date in a later snapshot, or none at all, cannot tell.
    */
   heldSteady: boolean;
+  /** True when no snapshot was taken in the year, so the approvals come from the first snapshot after it. */
+  fromLaterSnapshot: boolean;
 }
 
 export function approved(view: YearView): ApprovedCard | null {
@@ -53,5 +55,6 @@ export function approved(view: YearView): ApprovedCard | null {
     }),
     changedThisYear,
     heldSteady: changedThisYear === 0 && allBefore && view.inYear.length > 0,
+    fromLaterSnapshot: view.inYear.length === 0,
   };
 }

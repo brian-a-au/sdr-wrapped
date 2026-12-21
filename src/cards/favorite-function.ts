@@ -49,6 +49,8 @@ export interface FavoriteFunctionCard {
   inUse: number;
   /** The families that list a function, in the order segments, calculated metrics, derived fields. */
   counted: FunctionFamily[];
+  /** True when no snapshot was taken in the year, so the functions come from the first snapshot after it. */
+  fromLaterSnapshot: boolean;
 }
 
 export function favoriteFunction(view: YearView): FavoriteFunctionCard | null {
@@ -70,5 +72,5 @@ export function favoriteFunction(view: YearView): FavoriteFunctionCard | null {
     const components = first?.[family] ?? 0;
     return components > 0 ? [{ family, components }] : [];
   });
-  return { functions, favoriteIn, inUse: use.size, counted };
+  return { functions, favoriteIn, inUse: use.size, counted, fromLaterSnapshot: view.inYear.length === 0 };
 }

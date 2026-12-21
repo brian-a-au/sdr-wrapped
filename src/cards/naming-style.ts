@@ -33,6 +33,8 @@ export interface NamingStyleCard {
   /** How many separators the styles in use have between them. */
   separators: number;
   label: NamingLabel;
+  /** True when no snapshot was taken in the year, so the names come from the first snapshot after it. */
+  fromLaterSnapshot: boolean;
 }
 
 function share(part: number, whole: number): number {
@@ -87,5 +89,6 @@ export function namingStyle(view: YearView): NamingStyleCard | null {
     styles,
     separators,
     label,
+    fromLaterSnapshot: view.inYear.length === 0,
   };
 }

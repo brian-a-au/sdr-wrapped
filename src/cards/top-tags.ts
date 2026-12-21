@@ -21,6 +21,8 @@ export interface TopTagsCard {
   different: number;
   /** The families the snapshot has, in the order dimensions, metrics, segments, calculated metrics. */
   counted: TagFamily[];
+  /** True when no snapshot was taken in the year, so the tags come from the first snapshot after it. */
+  fromLaterSnapshot: boolean;
 }
 
 export function topTags(view: YearView): TopTagsCard | null {
@@ -49,5 +51,5 @@ export function topTags(view: YearView): TopTagsCard | null {
     .map(([name, components]) => ({ name, components }))
     .toSorted((a, b) => b.components - a.components || (a.name < b.name ? -1 : 1))
     .slice(0, HOW_MANY);
-  return { tags, tagged, different: counts.size, counted: counted.map(([family]) => family) };
+  return { tags, tagged, different: counts.size, counted: counted.map(([family]) => family), fromLaterSnapshot: view.inYear.length === 0 };
 }

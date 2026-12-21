@@ -231,11 +231,11 @@ describe("the parts of the busiest day and archetype cards", () => {
 
   it("archetype: five chips for every label, with only that label lit, and the sentence and the numbers of that label", () => {
     const archetypes: Array<NonNullable<Cards["archetype"]>> = [
-      { label: "The architect", functionsInUse: 8, highestScore: 80, counted: ["calculatedMetric"] },
-      { label: "The collaborator", owners: 5, created: 5, counted: ["segment"] },
-      { label: "The builder", created: 10, edited: 0, counted: ["segment"] },
-      { label: "The refiner", created: 0, edited: 10, counted: ["segment"] },
-      { label: "The refiner", created: null, edited: 10, counted: ["segment"] },
+      { label: "The architect", functionsInUse: 8, highestScore: 80, counted: ["calculatedMetric"], fromLaterSnapshot: false },
+      { label: "The collaborator", owners: 5, created: 5, counted: ["segment"], fromLaterSnapshot: false },
+      { label: "The builder", created: 10, edited: 0, activeMonths: 4, counted: ["segment"], fromLaterSnapshot: false },
+      { label: "The refiner", created: 0, edited: 10, activeMonths: 3, counted: ["segment"], fromLaterSnapshot: false },
+      { label: "The refiner", created: null, edited: 10, activeMonths: 5, counted: ["segment"], fromLaterSnapshot: false },
       { label: "The keeper", components: 3, snapshots: 1, platform: "cja" },
     ];
     const sentences = [

@@ -598,10 +598,36 @@ describe("the scenes of the CJA year", () => {
   it("draws the five labels as chips with the year's one lit, for every label", () => {
     const sample = buildCards(modelOf(loadFixtures("cja", "grader")), YEAR);
     const archetypes: Array<NonNullable<Cards["archetype"]>> = [
-      { label: "The architect", functionsInUse: 14, highestScore: 97, counted: ["segment", "calculatedMetric", "derivedField"] },
-      { label: "The collaborator", owners: 1_234_567, created: 1_234_567, counted: ["segment", "calculatedMetric"] },
-      { label: "The builder", created: 148, edited: 60, counted: ["segment", "calculatedMetric"] },
-      { label: "The refiner", created: 148, edited: 412, counted: ["segment", "calculatedMetric"] },
+      {
+        label: "The architect",
+        functionsInUse: 14,
+        highestScore: 97,
+        counted: ["segment", "calculatedMetric", "derivedField"],
+        fromLaterSnapshot: false,
+      },
+      {
+        label: "The collaborator",
+        owners: 1_234_567,
+        created: 1_234_567,
+        counted: ["segment", "calculatedMetric"],
+        fromLaterSnapshot: false,
+      },
+      {
+        label: "The builder",
+        created: 148,
+        edited: 60,
+        activeMonths: 12,
+        counted: ["segment", "calculatedMetric"],
+        fromLaterSnapshot: false,
+      },
+      {
+        label: "The refiner",
+        created: 148,
+        edited: 412,
+        activeMonths: 12,
+        counted: ["segment", "calculatedMetric"],
+        fromLaterSnapshot: false,
+      },
       { label: "The keeper", components: 1_234_567, snapshots: 12, platform: "aa" },
     ];
     for (const archetype of archetypes) {

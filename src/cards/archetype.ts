@@ -13,14 +13,21 @@ import { type FunctionFamily, functionUse } from "./favorite-function.ts";
 import { isScore } from "./most-complex.ts";
 import { createdByOwner } from "./top-builders.ts";
 import { createdAndEdited } from "./year-in-numbers.ts";
-import type { DatedFamily, YearView } from "./year-view.ts";
+import { changeTimes, type DatedFamily, type YearView } from "./year-view.ts";
 
 export type ArchetypeCard =
-  | { label: "The architect"; functionsInUse: number; highestScore: number; counted: FunctionFamily[] }
-  | { label: "The collaborator"; owners: number; created: number; counted: DatedFamily[] }
-  | { label: "The builder"; created: number; edited: number; counted: DatedFamily[] }
+  | { label: "The architect"; functionsInUse: number; highestScore: number; counted: FunctionFamily[]; fromLaterSnapshot: boolean }
+  | { label: "The collaborator"; owners: number; created: number; counted: DatedFamily[]; fromLaterSnapshot: boolean }
+  | { label: "The builder"; created: number; edited: number; activeMonths: number; counted: DatedFamily[]; fromLaterSnapshot: boolean }
   /** `created` is null when the files give no created dates. `edited` then counts every create and edit. */
-  | { label: "The refiner"; created: number | null; edited: number; counted: DatedFamily[] }
+  | {
+      label: "The refiner";
+      created: number | null;
+      edited: number;
+      activeMonths: number;
+      counted: DatedFamily[];
+      fromLaterSnapshot: boolean;
+    }
   /** The components in the year's snapshot, and the snapshots taken in the year: 1 or more. */
   | { label: "The keeper"; components: number; snapshots: number; platform: Platform };
 
@@ -61,19 +68,22 @@ export function archetype(view: YearView): ArchetypeCard | null {
     created,
     edited,
   });
+  const fromLaterSnapshot = view.inYear.length === 0;
+  // Distinct months with at least one create or edit in the year, from the same times the busiest month counts.
+  const activeMonths = new Set(changeTimes(view).map((time) => view.dateOf(time).month)).size;
   switch (label) {
     case "The architect":
-      return { label, functionsInUse, highestScore: highestScore ?? 0, counted };
+      return { label, functionsInUse, highestScore: highestScore ?? 0, counted, fromLaterSnapshot };
     case "The collaborator":
-      return { label, owners, created: created ?? 0, counted: dated };
+      return { label, owners, created: created ?? 0, counted: dated, fromLaterSnapshot };
     case "The builder":
-      return { label, created: created ?? 0, edited, counted: dated };
+      return { label, created: created ?? 0, edited, activeMonths, counted: dated, fromLaterSnapshot };
     case "The refiner":
-      return { label, created, edited, counted: dated };
+      return { label, created, edited, activeMonths, counted: dated, fromLaterSnapshot };
     case "The keeper":
     default:
       // The keeper reads only the year's own snapshots. A year read from a later snapshot has none, so it has no card.
-      if (view.inYear.length === 0) return null;
+      if (fromLaterSnapshot) return null;
       return { label: "The keeper", components, snapshots: view.inYear.length, platform: reference.platform };
   }
 }

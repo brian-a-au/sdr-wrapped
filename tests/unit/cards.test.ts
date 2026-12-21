@@ -565,6 +565,7 @@ describe("your naming style", () => {
       styles: [],
       separators: 0,
       label: "Easygoing",
+      fromLaterSnapshot: false,
     });
   });
 
@@ -617,6 +618,7 @@ describe("favorite function", () => {
       favoriteIn: [{ family: "calculatedMetric", components: 3 }],
       inUse: 5,
       counted: ["segment", "calculatedMetric", "derivedField"],
+      fromLaterSnapshot: false,
     });
   });
 
@@ -713,6 +715,7 @@ describe("favorite function", () => {
       favoriteIn: [{ family: "derivedField", components: 1 }],
       inUse: 1,
       counted: ["derivedField"],
+      fromLaterSnapshot: false,
     });
   });
 
@@ -746,6 +749,7 @@ describe("top tags", () => {
       tagged: 5,
       different: 4,
       counted: ["dimension", "metric", "segment", "calculatedMetric"],
+      fromLaterSnapshot: false,
     });
   });
 
@@ -756,6 +760,7 @@ describe("top tags", () => {
       tagged: 1,
       different: 1,
       counted: ["metric", "segment"],
+      fromLaterSnapshot: false,
     });
   });
 
@@ -783,6 +788,7 @@ describe("top tags", () => {
       tagged: 4,
       different: 6,
       counted: ["dimension"],
+      fromLaterSnapshot: false,
     });
   });
 
@@ -811,6 +817,7 @@ describe("most shared", () => {
       sharedTo: 9,
       shared: 3,
       counted: ["segment", "calculatedMetric"],
+      fromLaterSnapshot: false,
     });
   });
 
@@ -832,6 +839,7 @@ describe("most shared", () => {
       sharedTo: 2,
       shared: 1,
       counted: ["calculatedMetric"],
+      fromLaterSnapshot: false,
     });
   });
 
@@ -904,6 +912,7 @@ describe("approved", () => {
       changedThisYear: 0,
       // The files give no modified dates, so the card cannot say that none was edited.
       heldSteady: false,
+      fromLaterSnapshot: false,
     });
   });
 
@@ -920,6 +929,7 @@ describe("approved", () => {
       changedThisYear: 0,
       // The files give no modified dates, so the card cannot say that none was edited.
       heldSteady: false,
+      fromLaterSnapshot: false,
     });
   });
 
@@ -935,6 +945,7 @@ describe("approved", () => {
       changedThisYear: 0,
       // The files give no modified dates, so the card cannot say that none was edited.
       heldSteady: false,
+      fromLaterSnapshot: false,
     });
   });
 
@@ -1292,6 +1303,7 @@ describe("archetype", () => {
       functionsInUse: 8,
       highestScore: 80,
       counted: ["calculatedMetric"],
+      fromLaterSnapshot: false,
     });
     expect(archetypeOf({ functions: 7, score: 80 })?.label).toBe("The keeper");
     expect(archetypeOf({ functions: 8, score: 79 })?.label).toBe("The keeper");
@@ -1313,6 +1325,7 @@ describe("archetype", () => {
       functionsInUse: 8,
       highestScore: 97,
       counted: ["segment", "calculatedMetric", "derivedField"],
+      fromLaterSnapshot: false,
     });
   });
 
@@ -1322,6 +1335,7 @@ describe("archetype", () => {
       owners: 5,
       created: 5,
       counted: ["segment", "calculatedMetric"],
+      fromLaterSnapshot: false,
     });
     expect(archetypeOf({ created: 5, owners: 4 })?.label).toBe("The keeper");
   });
@@ -1332,6 +1346,7 @@ describe("archetype", () => {
       owners: 5,
       created: 10,
       counted: ["segment", "calculatedMetric"],
+      fromLaterSnapshot: false,
     });
   });
 
@@ -1340,7 +1355,9 @@ describe("archetype", () => {
       label: "The builder",
       created: 10,
       edited: 10,
+      activeMonths: 2,
       counted: ["segment", "calculatedMetric"],
+      fromLaterSnapshot: false,
     });
     expect(archetypeOf({ created: 9 })?.label).toBe("The keeper");
     expect(archetypeOf({ created: 10, edited: 11 })?.label).toBe("The keeper");
@@ -1351,14 +1368,23 @@ describe("archetype", () => {
       label: "The refiner",
       created: 5,
       edited: 10,
+      activeMonths: 2,
       counted: ["segment", "calculatedMetric"],
+      fromLaterSnapshot: false,
     });
     expect(archetypeOf({ edited: 9 })?.label).toBe("The keeper");
     expect(archetypeOf({ created: 6, edited: 11 })?.label).toBe("The keeper");
   });
 
   it("with no created dates, is the refiner with 10 or more created or edited, and never the collaborator or the builder", () => {
-    expect(noCreatedArchetype(10)).toEqual({ label: "The refiner", created: null, edited: 10, counted: ["segment"] });
+    expect(noCreatedArchetype(10)).toEqual({
+      label: "The refiner",
+      created: null,
+      edited: 10,
+      activeMonths: 1,
+      counted: ["segment"],
+      fromLaterSnapshot: false,
+    });
     expect(noCreatedArchetype(9)?.label).toBe("The keeper");
   });
 
@@ -1375,12 +1401,20 @@ describe("archetype", () => {
     // The year before the oldest snapshot: its snapshot is the first one taken after it.
     const architect = modelOf(
       snapshot("2026-04-30", {
+        dimensions: [field("d1", { name: "page_name", tags: ["web"] })],
+        segments: [built("s1", { name: "VIP", created: at("2025-03-02"), approved: true, sharedTo: 4 })],
         calculatedMetrics: [
           built("cm", { created: at("2020-01-01"), functionsUsed: ["A", "B", "C", "D", "E", "F", "G", "H"], complexityScore: 90 }),
         ],
       }),
     );
-    expect(buildCards(architect, YEAR - 1).archetype).toMatchObject({ label: "The architect", functionsInUse: 8, highestScore: 90 });
+    const past = buildCards(architect, YEAR - 1);
+    expect(past.archetype).toMatchObject({ label: "The architect", functionsInUse: 8, highestScore: 90, fromLaterSnapshot: true });
+    expect(past.namingStyle?.fromLaterSnapshot).toBe(true);
+    expect(past.favoriteFunction?.fromLaterSnapshot).toBe(true);
+    expect(past.topTags?.fromLaterSnapshot).toBe(true);
+    expect(past.mostShared?.fromLaterSnapshot).toBe(true);
+    expect(past.approved?.fromLaterSnapshot).toBe(true);
     const keeper = modelOf(snapshot("2026-04-30", { dimensions: [field("d1")], segments: [built("s1", { created: at("2025-03-02") })] }));
     expect(buildCards(keeper, YEAR - 1).archetype).toBeNull();
     // The same snapshot in its own year is the keeper.
@@ -1404,6 +1438,7 @@ describe("archetype", () => {
       functionsInUse: 8,
       highestScore: 93,
       counted: ["segment", "calculatedMetric", "derivedField"],
+      fromLaterSnapshot: false,
     });
   });
 });

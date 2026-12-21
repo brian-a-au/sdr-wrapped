@@ -37,7 +37,13 @@ const none: Cards = {
 function oneApproved(changed: number, heldSteady = false) {
   return cardWords({
     ...none,
-    approved: { approved: 1, byFamily: [{ family: "segment", approved: 1 }], changedThisYear: changed, heldSteady },
+    approved: {
+      approved: 1,
+      byFamily: [{ family: "segment", approved: 1 }],
+      changedThisYear: changed,
+      heldSteady,
+      fromLaterSnapshot: false,
+    },
   })[0];
 }
 
@@ -54,6 +60,7 @@ function approvedOf(segments: number, metrics: number, changed: number, heldStea
         ],
         changedThisYear: changed,
         heldSteady,
+        fromLaterSnapshot: false,
       },
     }),
   ).approved?.lines;
@@ -95,6 +102,7 @@ const tagsLead = (tagged: number, different: number) =>
         tagged,
         different,
         counted: ["dimension"],
+        fromLaterSnapshot: false,
       },
     }),
   )["top-tags"]?.lines[1];
@@ -111,6 +119,7 @@ const functionsDetail = (favoriteIn: Array<{ family: Family; components: number 
         favoriteIn,
         inUse,
         counted: favoriteIn.map((one) => one.family),
+        fromLaterSnapshot: false,
       },
     }),
   )["favorite-function"]?.lines[2];
@@ -543,6 +552,7 @@ describe("the words for other numbers", () => {
           styles: ["snake"],
           separators: 1,
           label: "Minimalist",
+          fromLaterSnapshot: false,
         },
       }),
     );
@@ -577,8 +587,9 @@ describe("the words for other numbers", () => {
           favoriteIn: [{ family: "derivedField", components: 1 }],
           inUse: 1,
           counted: ["derivedField"],
+          fromLaterSnapshot: false,
         },
-        topTags: { tags: [{ name: "web", components: 1 }], tagged: 1, different: 1, counted: ["dimension"] },
+        topTags: { tags: [{ name: "web", components: 1 }], tagged: 1, different: 1, counted: ["dimension"], fromLaterSnapshot: false },
       }),
     );
     expect(cards["favorite-function"]).toMatchObject({
@@ -601,12 +612,20 @@ describe("the words for other numbers", () => {
     const cards = byKey(
       cardTexts({
         ...none,
-        mostShared: { family: "calculatedMetric", name: "Orders", sharedTo: 1, shared: 1, counted: ["calculatedMetric"] },
+        mostShared: {
+          family: "calculatedMetric",
+          name: "Orders",
+          sharedTo: 1,
+          shared: 1,
+          counted: ["calculatedMetric"],
+          fromLaterSnapshot: false,
+        },
         approved: {
           approved: 1,
           byFamily: [{ family: "segment", approved: 1 }],
           changedThisYear: 1,
           heldSteady: false,
+          fromLaterSnapshot: false,
         },
       }),
     );
@@ -635,6 +654,7 @@ describe("the words for other numbers", () => {
           byFamily: [{ family: "segment", approved: 5 }],
           changedThisYear: 0,
           heldSteady: false,
+          fromLaterSnapshot: false,
         },
       }),
     );
@@ -651,6 +671,7 @@ describe("the words for other numbers", () => {
           byFamily: [{ family: "calculatedMetric", approved: 2 }],
           changedThisYear: 0,
           heldSteady: false,
+          fromLaterSnapshot: false,
         },
       }),
     );
@@ -666,6 +687,7 @@ describe("the words for other numbers", () => {
           ],
           changedThisYear: 0,
           heldSteady: false,
+          fromLaterSnapshot: false,
         },
       }),
     );
@@ -709,6 +731,7 @@ describe("the words for other numbers", () => {
             byFamily: [{ family: "segment", approved: 38 }],
             changedThisYear: 0,
             heldSteady: true,
+            fromLaterSnapshot: false,
           },
         }),
       ).approved?.lines,
@@ -741,7 +764,10 @@ describe("the words for other numbers", () => {
 
   it("leave out a most shared component's name when the file has none, as the other cards do", () => {
     const lines = byKey(
-      cardTexts({ ...none, mostShared: { family: "segment", name: null, sharedTo: 1_234, shared: 2, counted: ["segment"] } }),
+      cardTexts({
+        ...none,
+        mostShared: { family: "segment", name: null, sharedTo: 1_234, shared: 2, counted: ["segment"], fromLaterSnapshot: false },
+      }),
     )["most-shared"]?.lines;
     expect(lines).toEqual(["Your most shared build", "SEGMENT", "Shared with 1,234 people or groups.", "2 segments shared with others"]);
   });
@@ -811,7 +837,15 @@ describe("the words for other numbers", () => {
 
   it("say the sentence of each archetype, with the numbers its rule read", () => {
     const both = ["segment", "calculatedMetric"] as const;
-    expect(archetypeText({ label: "The architect", functionsInUse: 8, highestScore: 80, counted: ["calculatedMetric"] })).toMatchObject({
+    expect(
+      archetypeText({
+        label: "The architect",
+        functionsInUse: 8,
+        highestScore: 80,
+        counted: ["calculatedMetric"],
+        fromLaterSnapshot: false,
+      }),
+    ).toMatchObject({
       lines: [
         "Your archetype is",
         "The architect",
@@ -822,7 +856,9 @@ describe("the words for other numbers", () => {
       ],
       footnote: "Calculated metrics in the data view, built in any year, from cja_auto_sdr.",
     });
-    expect(archetypeText({ label: "The collaborator", owners: 6, created: 31, counted: [...both] })).toMatchObject({
+    expect(
+      archetypeText({ label: "The collaborator", owners: 6, created: 31, counted: [...both], fromLaterSnapshot: false }),
+    ).toMatchObject({
       lines: [
         "Your archetype is",
         "The collaborator",
@@ -833,7 +869,9 @@ describe("the words for other numbers", () => {
       ],
       footnote: "Segments and calculated metrics, by owner. No one is named.",
     });
-    expect(archetypeText({ label: "The builder", created: 148, edited: 60, counted: [...both] })).toMatchObject({
+    expect(
+      archetypeText({ label: "The builder", created: 148, edited: 60, activeMonths: 12, counted: [...both], fromLaterSnapshot: false }),
+    ).toMatchObject({
       lines: [
         "Your archetype is",
         "The builder",
@@ -844,7 +882,9 @@ describe("the words for other numbers", () => {
       ],
       footnote: "Segments and calculated metrics, by created and modified dates.",
     });
-    expect(archetypeText({ label: "The refiner", created: 148, edited: 412, counted: [...both] })).toMatchObject({
+    expect(
+      archetypeText({ label: "The refiner", created: 148, edited: 412, activeMonths: 12, counted: [...both], fromLaterSnapshot: false }),
+    ).toMatchObject({
       lines: [
         "Your archetype is",
         "The refiner",
@@ -870,11 +910,11 @@ describe("the words for other numbers", () => {
 
   it("compare the person with no one in an archetype, and never say what they did not do", () => {
     const all: Array<Cards["archetype"]> = [
-      { label: "The architect", functionsInUse: 8, highestScore: 80, counted: ["calculatedMetric"] },
-      { label: "The collaborator", owners: 5, created: 5, counted: ["segment"] },
-      { label: "The builder", created: 10, edited: 0, counted: ["segment"] },
-      { label: "The refiner", created: 0, edited: 10, counted: ["segment"] },
-      { label: "The refiner", created: null, edited: 10, counted: ["segment"] },
+      { label: "The architect", functionsInUse: 8, highestScore: 80, counted: ["calculatedMetric"], fromLaterSnapshot: false },
+      { label: "The collaborator", owners: 5, created: 5, counted: ["segment"], fromLaterSnapshot: false },
+      { label: "The builder", created: 10, edited: 0, activeMonths: 4, counted: ["segment"], fromLaterSnapshot: false },
+      { label: "The refiner", created: 0, edited: 10, activeMonths: 3, counted: ["segment"], fromLaterSnapshot: false },
+      { label: "The refiner", created: null, edited: 10, activeMonths: 5, counted: ["segment"], fromLaterSnapshot: false },
       { label: "The keeper", components: 3, snapshots: 1, platform: "cja" },
     ];
     for (const archetype of all) {
@@ -884,37 +924,73 @@ describe("the words for other numbers", () => {
     }
   });
 
-  it("word each archetype in the singular, leave out a count of none, and say when the files give no created dates", () => {
-    expect(archetypeText({ label: "The builder", created: 10, edited: 1, counted: ["segment"] })?.lines.slice(2)).toEqual([
+  it("word each archetype in the singular, show active months when a count is none or unknown, and say when the files give no created dates", () => {
+    expect(
+      archetypeText({
+        label: "The builder",
+        created: 10,
+        edited: 1,
+        activeMonths: 3,
+        counted: ["segment"],
+        fromLaterSnapshot: false,
+      })?.lines.slice(2),
+    ).toEqual([
       "10 creations to 1 edit. You spent the year making something new.",
       ONE_OF,
       "10 segments created",
       "1 edit to one you already had",
     ]);
-    // A count of none is left out: no card says what the person did not do.
-    expect(archetypeText({ label: "The builder", created: 10, edited: 0, counted: ["segment"] })?.lines.slice(2)).toEqual([
-      "10 creations. You spent the year making something new.",
-      ONE_OF,
-      "10 segments created",
-    ]);
-    expect(archetypeText({ label: "The refiner", created: 1, edited: 10, counted: ["segment"] })?.lines.slice(2)).toEqual([
+    // With no edits, the second stat shows active months instead of a count of none.
+    expect(
+      archetypeText({
+        label: "The builder",
+        created: 10,
+        edited: 0,
+        activeMonths: 1,
+        counted: ["segment"],
+        fromLaterSnapshot: false,
+      })?.lines.slice(2),
+    ).toEqual(["10 creations. You spent the year making something new.", ONE_OF, "10 segments created", "1 active month this year"]);
+    expect(
+      archetypeText({
+        label: "The refiner",
+        created: 1,
+        edited: 10,
+        activeMonths: 4,
+        counted: ["segment"],
+        fromLaterSnapshot: false,
+      })?.lines.slice(2),
+    ).toEqual([
       "10 edits to 1 creation. You spent the year making what you have better.",
       ONE_OF,
       "10 edits to the ones you already had",
       "1 segment created",
     ]);
-    expect(archetypeText({ label: "The refiner", created: 0, edited: 10, counted: ["segment"] })?.lines.slice(2)).toEqual([
+    expect(
+      archetypeText({
+        label: "The refiner",
+        created: 0,
+        edited: 10,
+        activeMonths: 4,
+        counted: ["segment"],
+        fromLaterSnapshot: false,
+      })?.lines.slice(2),
+    ).toEqual([
       "10 edits. You spent the year making what you have better.",
       ONE_OF,
       "10 edits to the ones you already had",
+      "4 active months this year",
     ]);
-    expect(archetypeText({ label: "The refiner", created: null, edited: 10, counted: ["segment"] })).toMatchObject({
+    expect(
+      archetypeText({ label: "The refiner", created: null, edited: 10, activeMonths: 6, counted: ["segment"], fromLaterSnapshot: false }),
+    ).toMatchObject({
       lines: [
         "Your archetype is",
         "The refiner",
         "10 segments created or edited. You spent the year shaping what you have.",
         ONE_OF,
         "10 segments created or edited",
+        "6 active months this year",
       ],
       footnote: "Segments, by modified dates. The files give no created dates.",
     });
@@ -924,6 +1000,47 @@ describe("the words for other numbers", () => {
       "1 component in the data view",
       "1 snapshot this year",
     ]);
+  });
+
+  it('end every single-snapshot card footnote with "From a later snapshot." when the year has no snapshot of its own', () => {
+    const cards = byKey(
+      cardTexts({
+        ...none,
+        namingStyle: {
+          names: 10,
+          described: 5,
+          describedPercent: 50,
+          tagged: 5,
+          taggedPercent: 50,
+          versionEndings: 0,
+          endingsFound: [],
+          styles: ["snake"],
+          separators: 1,
+          label: "Easygoing",
+          fromLaterSnapshot: true,
+        },
+        favoriteFunction: {
+          functions: [{ name: "If", components: 2 }],
+          favoriteIn: [{ family: "calculatedMetric", components: 2 }],
+          inUse: 1,
+          counted: ["calculatedMetric"],
+          fromLaterSnapshot: true,
+        },
+        topTags: { tags: [{ name: "web", components: 2 }], tagged: 2, different: 1, counted: ["dimension"], fromLaterSnapshot: true },
+        mostShared: { family: "segment", name: "VIP", sharedTo: 4, shared: 2, counted: ["segment"], fromLaterSnapshot: true },
+        approved: {
+          approved: 2,
+          byFamily: [{ family: "segment", approved: 2 }],
+          changedThisYear: 1,
+          heldSteady: false,
+          fromLaterSnapshot: true,
+        },
+        archetype: { label: "The architect", functionsInUse: 8, highestScore: 80, counted: ["calculatedMetric"], fromLaterSnapshot: true },
+      }),
+    );
+    for (const key of ["naming-style", "favorite-function", "top-tags", "most-shared", "approved", "archetype"] as const) {
+      expect(cards[key]?.footnote, key).toMatch(/ From a later snapshot\.$/);
+    }
   });
 
   it("say in the busiest month's footnote when the files give no created dates", () => {
@@ -1026,6 +1143,7 @@ describe("the words for other numbers", () => {
       endingsFound: [],
       styles: ["spaces", "snake"],
       separators: 2,
+      fromLaterSnapshot: false,
     } as const;
     const texts = (["Librarian", "Purist", "Chaotic Neutral", "Version Collector", "Minimalist", "Easygoing"] as const).map((label) =>
       style({ ...base, styles: [...base.styles], endingsFound: ["v2", "final", "old"], versionEndings: 14, label }),
