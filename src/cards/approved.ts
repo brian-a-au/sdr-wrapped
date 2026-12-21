@@ -18,6 +18,12 @@ export interface ApprovedCard {
    * created dates, it counts the edits of the year.
    */
   changedThisYear: number;
+  /**
+   * True when the approved ones are known to have held steady through the year: none was created
+   * or edited in it, each has a modified date from before the year, and the year has a snapshot
+   * of its own. A later snapshot shows only the last edit of each, so it cannot tell.
+   */
+  heldSteady: boolean;
   /** The families that say yes or no, in the order segments, calculated metrics. */
   counted: DatedFamily[];
 }
@@ -26,6 +32,8 @@ export function approved(view: YearView): ApprovedCard | null {
   const changed = changedKeys(view);
   let yes = 0;
   let changedThisYear = 0;
+  // A modified date is the last change, and nothing is created after it, so a created date adds nothing.
+  let allBefore = true;
   const counted = new Set<DatedFamily>();
   const byFamily = new Map<DatedFamily, number>();
   for (const [family, component] of datedOf(view.reference)) {
@@ -36,6 +44,7 @@ export function approved(view: YearView): ApprovedCard | null {
     yes += 1;
     byFamily.set(family, (byFamily.get(family) ?? 0) + 1);
     if (changed.has(keyOf(family, component.id))) changedThisYear += 1;
+    if (component.modified === null || view.dateOf(component.modified).year >= view.year) allBefore = false;
   }
   if (yes === 0) return null;
   return {
@@ -45,6 +54,7 @@ export function approved(view: YearView): ApprovedCard | null {
       return count === 0 ? [] : [{ family, approved: count }];
     }),
     changedThisYear,
+    heldSteady: changedThisYear === 0 && allBefore && view.inYear.length > 0,
     counted: FAMILIES.filter((family) => counted.has(family)),
   };
 }

@@ -865,6 +865,20 @@ describe("most shared", () => {
   });
 });
 
+/** Two approved segments last changed before the year, and one not approved that was created in it. */
+function steady() {
+  return [
+    built("old", { created: at("2020-01-01"), modified: at("2024-05-01"), approved: true }),
+    built("older", { created: at("2019-01-01"), modified: at("2019-01-01"), approved: true }),
+    built("new", { created: at("2026-02-01"), modified: at("2026-02-01"), approved: false }),
+  ];
+}
+
+/** The words of the approved card of a year. */
+function thisYear(model: ReturnType<typeof modelOf>, year = YEAR) {
+  return cardWords(buildCards(model, year)).find((one) => one.key === "approved");
+}
+
 describe("approved", () => {
   it("counts the approved segments and calculated metrics, of those that say yes or no", () => {
     const model = modelOf(
@@ -880,6 +894,8 @@ describe("approved", () => {
         { family: "calculatedMetric", approved: 1 },
       ],
       changedThisYear: 0,
+      // The files give no modified dates, so the card cannot say that none was edited.
+      heldSteady: false,
       counted: ["segment", "calculatedMetric"],
     });
   });
@@ -895,6 +911,8 @@ describe("approved", () => {
       approved: 2,
       byFamily: [{ family: "segment", approved: 2 }],
       changedThisYear: 0,
+      // The files give no modified dates, so the card cannot say that none was edited.
+      heldSteady: false,
       counted: ["segment", "calculatedMetric"],
     });
   });
@@ -909,6 +927,8 @@ describe("approved", () => {
       approved: 1,
       byFamily: [{ family: "segment", approved: 1 }],
       changedThisYear: 0,
+      // The files give no modified dates, so the card cannot say that none was edited.
+      heldSteady: false,
       counted: ["segment"],
     });
   });
@@ -956,18 +976,48 @@ describe("approved", () => {
     expect(words).toMatchObject({ thisYear: "2 of them were created or edited this year." });
   });
 
-  it("has no line of the year when no approved one was created or edited in it", () => {
-    const model = modelOf(
-      snapshot("2026-06-30", {
-        segments: [
-          built("old", { created: at("2020-01-01"), modified: at("2024-05-01"), approved: true }),
-          built("new", { created: at("2026-02-01"), modified: at("2026-02-01"), approved: false }),
-        ],
-      }),
-    );
-    expect(buildCards(model, YEAR).approved).toMatchObject({ approved: 1, changedThisYear: 0 });
-    const words = cardWords(buildCards(model, YEAR)).find((one) => one.key === "approved");
-    expect(words).toMatchObject({ thisYear: "" });
+  describe("held steady", () => {
+    it("says that every approved one held steady when none was created or edited in a year with a snapshot of its own", () => {
+      const model = modelOf(snapshot("2026-06-30", { segments: steady() }));
+      expect(buildCards(model, YEAR).approved).toMatchObject({ approved: 2, changedThisYear: 0, heldSteady: true });
+      expect(thisYear(model)).toMatchObject({ thisYear: "All of them held steady this year, with no edits." });
+      const one = modelOf(snapshot("2026-06-30", { segments: steady().slice(0, 1) }));
+      expect(buildCards(one, YEAR).approved).toMatchObject({ approved: 1, changedThisYear: 0, heldSteady: true });
+      expect(thisYear(one)).toMatchObject({ thisYear: "It held steady this year, with no edits." });
+    });
+
+    it("needs a modified date for every approved one, and no created date", () => {
+      // A created date alone cannot show that the component was never edited.
+      const segments = [...steady(), built("dateless", { created: at("2018-01-01"), approved: true })];
+      const model = modelOf(snapshot("2026-06-30", { segments }));
+      expect(buildCards(model, YEAR).approved).toMatchObject({ approved: 3, changedThisYear: 0, heldSteady: false });
+      expect(thisYear(model)).toMatchObject({ thisYear: "" });
+      // A modified date with no created date is enough: nothing is created after its last change.
+      const noCreated = [...steady(), built("modified-only", { modified: at("2023-03-01"), approved: true })];
+      expect(buildCards(modelOf(snapshot("2026-06-30", { segments: noCreated })), YEAR).approved).toMatchObject({
+        approved: 3,
+        heldSteady: true,
+      });
+    });
+
+    it("is not said for a year read from a later snapshot, which shows only the last edit of each", () => {
+      const model = modelOf(snapshot("2026-06-30", { segments: steady() }));
+      expect(buildCards(model, YEAR - 1).approved).toMatchObject({ approved: 2, changedThisYear: 0, heldSteady: false });
+      expect(thisYear(model, YEAR - 1)).toMatchObject({ thisYear: "" });
+    });
+
+    it("is not said when one approved component was changed this year, and the line counts it as before", () => {
+      const segments = [...steady(), built("edited", { created: at("2020-01-01"), modified: at("2026-03-01"), approved: true })];
+      const model = modelOf(snapshot("2026-06-30", { segments }));
+      expect(buildCards(model, YEAR).approved).toMatchObject({ approved: 3, changedThisYear: 1, heldSteady: false });
+      expect(thisYear(model)).toMatchObject({ thisYear: "1 of them was created or edited this year." });
+    });
+
+    it("is not said when an approved one was last changed after the year", () => {
+      // A time with no zone stays as written, so it can fall after a snapshot of the year.
+      const segments = [...steady(), built("later", { created: at("2020-01-01"), modified: "2027-01-01T09:00:00", approved: true })];
+      expect(buildCards(modelOf(snapshot("2026-06-30", { segments })), YEAR).approved).toMatchObject({ approved: 3, heldSteady: false });
+    });
   });
 
   it("is missing when nothing is approved, when the files do not say, and when the year has no snapshot", () => {

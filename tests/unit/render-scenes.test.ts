@@ -1516,6 +1516,38 @@ describe("scenes with words that are hard to fit", () => {
       footnote: "Segments, by approval, from cja_auto_sdr.",
     },
     {
+      // None changed in the year: the line says they held steady, with one family.
+      key: "approved",
+      name: "Approved",
+      big: "1,234,567",
+      label: "segments approved",
+      split: [],
+      thisYear: "All of them held steady this year, with no edits.",
+      footnote: "Segments, by approval, from cja_auto_sdr.",
+    },
+    {
+      key: "approved",
+      name: "Approved",
+      big: "1",
+      label: "segment approved",
+      split: [],
+      thisYear: "It held steady this year, with no edits.",
+      footnote: "Segments, by approval, from cja_auto_sdr.",
+    },
+    {
+      // The tightest case of the line: the headline at its largest size and two families.
+      key: "approved",
+      name: "Approved",
+      big: "1",
+      label: "segment or calculated metric approved",
+      split: [
+        { big: "1", label: "segment" },
+        { big: "1", label: "calculated metric" },
+      ],
+      thisYear: "All of them held steady this year, with no edits.",
+      footnote: "Segments and calculated metrics, by approval, from cja_auto_sdr.",
+    },
+    {
       // A hard case: numbers of seven digits, a sentence of four lines and labels of three lines.
       key: "archetype",
       name: "Your archetype",

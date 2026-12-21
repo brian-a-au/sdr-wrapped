@@ -458,16 +458,28 @@ describe("altText", () => {
     if (odd.familyGrew) odd.familyGrew.newest = ["ACME: WEB", "Builds / Reports", "Return to"];
     if (odd.topTags)
       odd.topTags.tags = odd.topTags.tags.map((tag, index) => ({ ...tag, name: ["PII: EMAIL", "A / B", "Opt in to"][index] ?? tag.name }));
+    // The CJA year with approved ones that held steady, so the approved card has that line.
+    const steady: Cards = structuredClone(cjaCards);
+    if (steady.approved) {
+      steady.approved.changedThisYear = 0;
+      steady.approved.heldSteady = true;
+    }
     const optionSets: Array<[string, TextOptions]> = [
       ["as shown", {}],
       ["with names and tags hidden", { hideNames: new Set(CARDS_WITH_NAMES) }],
       ["with names on", { showNames: true }],
     ];
 
+    it("has the line of the year of approved ones that held steady among the lines it checks", () => {
+      const approved = cardWords(steady).find((one) => one.key === "approved");
+      expect(approved && linesOf(approved)).toContain("All of them held steady this year, with no edits.");
+    });
+
     for (const [name, cards] of [
       ["the CJA sample", cjaCards],
       ["the AA sample", aaCards],
       ["names the page could misread", odd],
+      ["approved ones that held steady", steady],
     ] as const) {
       for (const [how, options] of optionSets) {
         it(`on ${name}, ${how}`, () => {

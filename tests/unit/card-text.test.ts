@@ -34,15 +34,15 @@ const none: Cards = {
 };
 
 /** The words of an approved card with one approved segment, and this many of them changed this year. */
-function oneApproved(changed: number) {
+function oneApproved(changed: number, heldSteady = false) {
   return cardWords({
     ...none,
-    approved: { approved: 1, byFamily: [{ family: "segment", approved: 1 }], changedThisYear: changed, counted: ["segment"] },
+    approved: { approved: 1, byFamily: [{ family: "segment", approved: 1 }], changedThisYear: changed, heldSteady, counted: ["segment"] },
   })[0];
 }
 
 /** The lines of an approved card with this many approved segments and calculated metrics, and this many of them changed this year. */
-function approvedOf(segments: number, metrics: number, changed: number): string[] | undefined {
+function approvedOf(segments: number, metrics: number, changed: number, heldSteady = false): string[] | undefined {
   return byKey(
     cardTexts({
       ...none,
@@ -53,6 +53,7 @@ function approvedOf(segments: number, metrics: number, changed: number): string[
           { family: "calculatedMetric", approved: metrics },
         ],
         changedThisYear: changed,
+        heldSteady,
         counted: ["segment", "calculatedMetric"],
       },
     }),
@@ -602,7 +603,13 @@ describe("the words for other numbers", () => {
       cardTexts({
         ...none,
         mostShared: { family: "calculatedMetric", name: "Orders", sharedTo: 1, shared: 1, counted: ["calculatedMetric"] },
-        approved: { approved: 1, byFamily: [{ family: "segment", approved: 1 }], changedThisYear: 1, counted: ["segment"] },
+        approved: {
+          approved: 1,
+          byFamily: [{ family: "segment", approved: 1 }],
+          changedThisYear: 1,
+          heldSteady: false,
+          counted: ["segment"],
+        },
       }),
     );
     expect(cards["most-shared"]).toMatchObject({
@@ -629,6 +636,7 @@ describe("the words for other numbers", () => {
           approved: 5,
           byFamily: [{ family: "segment", approved: 5 }],
           changedThisYear: 0,
+          heldSteady: false,
           counted: ["segment", "calculatedMetric"],
         },
       }),
@@ -662,6 +670,40 @@ describe("the words for other numbers", () => {
     expect(oneApproved(0)).toMatchObject({ thisYear: "" });
     // Two approved, one of them changed: the count stays.
     expect(approvedOf(1, 1, 1)?.at(-1)).toBe("1 of them was created or edited this year.");
+  });
+
+  it("say that the approved ones held steady when the card says none was changed, for one, for many in one family and in two", () => {
+    expect(oneApproved(0, true)).toMatchObject({ thisYear: "It held steady this year, with no edits." });
+    expect(altText(oneApproved(0, true)!)).toBe("1 segment approved. It held steady this year, with no edits.");
+    expect(
+      byKey(
+        cardTexts({
+          ...none,
+          approved: {
+            approved: 38,
+            byFamily: [{ family: "segment", approved: 38 }],
+            changedThisYear: 0,
+            heldSteady: true,
+            counted: ["segment"],
+          },
+        }),
+      ).approved?.lines,
+    ).toEqual(["38 segments approved", "All of them held steady this year, with no edits."]);
+    expect(approvedOf(1_234, 2, 0, true)).toEqual([
+      "1,236 segments and calculated metrics approved",
+      "1,234 segments",
+      "2 calculated metrics",
+      "All of them held steady this year, with no edits.",
+    ]);
+    // Without the card's word for it, none changed gives no line, as before.
+    expect(approvedOf(1_234, 2, 0, false)).toEqual([
+      "1,236 segments and calculated metrics approved",
+      "1,234 segments",
+      "2 calculated metrics",
+    ]);
+    // A line of the year with changes is as before.
+    expect(approvedOf(1, 2, 1)?.at(-1)).toBe("1 of them was created or edited this year.");
+    expect(oneApproved(1)).toMatchObject({ thisYear: "It was created or edited this year." });
   });
 
   it("never say on the approved card how many say yes or no", () => {
