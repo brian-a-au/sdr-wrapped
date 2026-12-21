@@ -446,10 +446,20 @@ function busiestDayWords(card: BusiestDayCard, zone: string): BusiestDayWords {
   };
 }
 
-/** "Builder 1", or the owner's name when names are on. An AA owner is a number, and an ID never goes on a card. */
+/**
+ * True for an owner "name" that is an ID, as an API client or a technical account can have in
+ * place of a name: a UUID, digits alone, or 16 or more hex digits, with an Adobe account domain
+ * or none, e.g., "0123456789ABCDEF01234567@techacct.adobe.com".
+ */
+export function looksLikeId(owner: string): boolean {
+  const text = owner.trim();
+  return /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(text) || /^\d+$/.test(text) || /^[0-9a-f]{16,}(?:@[\w.-]+)?$/i.test(text);
+}
+
+/** "Builder 1", or the owner's name when names are on. An AA owner is a number, and an ID never goes on a card, also when a file gives one as a name. */
 function builderName(card: TopBuildersCard, index: number, options: TextOptions): string {
   const owner = card.builders[index]?.owner;
-  return options.showNames === true && card.ownersAreNames && owner !== undefined ? owner : `Builder ${index + 1}`;
+  return options.showNames === true && card.ownersAreNames && owner !== undefined && !looksLikeId(owner) ? owner : `Builder ${index + 1}`;
 }
 
 function topBuildersWords(card: TopBuildersCard, options: TextOptions): TopBuildersWords {
@@ -486,7 +496,8 @@ function vintageWords(card: VintageCard, zone: string, options: TextOptions): Vi
     component: hidden("vintage", options) ? null : card.name,
     year: String(date.year),
     detail: `${since}${years}`,
-    footnote: `Oldest ${families(card.counted, 1)} nobody changed this year.${daysIn(zone, card.asWritten)}`,
+    // The footnote ends with the zone of the day it shows, as every card that shows a day does.
+    footnote: `Oldest ${families(card.counted, 1)} nobody changed this year.${laterSnapshot(card.fromLaterSnapshot)}${daysIn(zone, card.asWritten)}`,
   };
 }
 

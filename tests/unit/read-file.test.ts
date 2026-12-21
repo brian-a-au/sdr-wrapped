@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MAX_FILE_BYTES } from "../../src/read/limits.ts";
-import { readFile } from "../../src/read/read-file.ts";
+import { NOT_A_NUMBER_MESSAGE, readFile } from "../../src/read/read-file.ts";
 import { aaOutput, aaSnapshot, cjaOutput, cjaSnapshot, graderOutput, text } from "./helpers/samples.ts";
 
 const KINDS = "It reads aa_auto_sdr or cja_auto_sdr JSON output or snapshots, and sdr-grader JSON output.";
@@ -18,6 +18,14 @@ describe("readFile", () => {
     expect(readFile("a.json", "   \n ")).toEqual({ name: "a.json", status: "bad", message: "This file is empty." });
     expect(readFile("a.csv", "id,name\n1,Orders")).toEqual({ name: "a.csv", status: "bad", message: "This is not a JSON file." });
     expect(readFile("a.json", '{"metadata": {')).toEqual({ name: "a.json", status: "bad", message: "This is not a JSON file." });
+  });
+
+  it("says so when a file has NaN or Infinity, which older cja_auto_sdr versions write", () => {
+    for (const content of ['{"metadata": {}, "a": NaN}', '{"a": [1, -Infinity]}', '{"a": [NaN]}']) {
+      expect(readFile("old.json", content)).toEqual({ name: "old.json", status: "bad", message: NOT_A_NUMBER_MESSAGE });
+    }
+    // The words inside a text are not values.
+    expect(readFile("a.json", '{"name": "NaN" ')).toMatchObject({ message: "This is not a JSON file." });
   });
 
   it("turns JSON of a kind it does not know into a plain message", () => {

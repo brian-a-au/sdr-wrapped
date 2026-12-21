@@ -88,6 +88,7 @@ describe("the cards on the CJA year", () => {
       asWritten: false,
       fullYears: 7,
       counted: ["segment", "calculatedMetric"],
+      fromLaterSnapshot: false,
     });
   });
 

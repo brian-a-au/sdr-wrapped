@@ -30,7 +30,7 @@ import type { Loaded, Model } from "../../src/read/model.ts";
 import { readFile } from "../../src/read/read-file.ts";
 import { loadFixtures, modelOf } from "./helpers/fixtures.ts";
 import { at as day, built, modelOf as modelOfSnapshots, snapshot } from "./helpers/model.ts";
-import { aaSnapshot, cjaOutput, graderOutput, text } from "./helpers/samples.ts";
+import { aaSnapshot, cjaOutput, cjaSnapshot, graderOutput, text } from "./helpers/samples.ts";
 
 type Json = Record<string, unknown>;
 
@@ -141,6 +141,25 @@ describe("chipsFor", () => {
 });
 
 describe("fileRows", () => {
+  it("leaves out a family the file does not hold, since an empty list is not a count of zero", () => {
+    // A cja_auto_sdr snapshot never holds derived fields, and this one was saved without inventories.
+    const bare = cjaSnapshot();
+    delete bare.segments_inventory;
+    delete bare.calculated_metrics_inventory;
+    bare.created_at = "2026-03-29T13:00:00Z";
+    const details = fileRows(
+      load([
+        ["full.json", text(cjaSnapshot())],
+        ["bare.json", text(bare)],
+      ]).files,
+      "UTC",
+    ).map((row) => row.detail);
+    expect(details).toEqual([
+      "Data view snapshot, Mar 28, 2026. 2 dimensions, 2 metrics, 2 segments, 1 calculated metric.",
+      "Data view snapshot, Mar 29, 2026. 2 dimensions, 2 metrics.",
+    ]);
+  });
+
   it("says what each file is, with read files first and in order of time", () => {
     const fallback = graderOutput();
     fallback.generated_at_source = "fallback";

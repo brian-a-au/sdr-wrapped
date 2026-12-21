@@ -1,7 +1,7 @@
 /** The words of each card. The CJA year must read as the mockup does. */
 import { describe, expect, it } from "vitest";
 import { buildCards, type Cards } from "../../src/cards/index.ts";
-import { cardTexts, type CardText, cardWords, summaryWords } from "../../src/cards/text.ts";
+import { cardTexts, type CardText, cardWords, looksLikeId, summaryWords } from "../../src/cards/text.ts";
 import { altText } from "../../src/page/describe.ts";
 import { expectedCounts, loadFixtures, modelOf as fixtureModel } from "./helpers/fixtures.ts";
 import { at, built, derived, field, grade, modelOf, snapshot, withGrades } from "./helpers/model.ts";
@@ -84,6 +84,7 @@ const vintageLines = (parts: { neverEdited: boolean; fullYears: number; name?: s
         lastChanged: "2014-08-05T10:00:00.000Z",
         asWritten: false,
         counted: ["segment", "calculatedMetric"],
+        fromLaterSnapshot: false,
         ...parts,
       },
     }),
@@ -1277,5 +1278,22 @@ describe("the summary's footnote", () => {
     // A snapshot whose only content is one derived field has no summary.
     const one = modelOf(snapshot("2026-06-01", { derivedFields: [derived("d", { functionsUsed: ["Case When"], complexityScore: 40 })] }));
     expect(summaryWords(buildCards(one, YEAR), options)).toBeNull();
+  });
+});
+
+describe("looksLikeId", () => {
+  it("knows a UUID, digits alone and a long run of hex digits, with an account domain or none", () => {
+    for (const id of [
+      "0f3c2b1a-9d8e-4f7a-b6c5-d4e3f2a1b0c9",
+      "200123456",
+      "0123456789ABCDEF01234567@techacct.adobe.com",
+      "abcdef0123456789",
+    ]) {
+      expect(looksLikeId(id), id).toBe(true);
+    }
+  });
+
+  it("leaves a name as it is", () => {
+    for (const name of ["Ana P.", "Data Team", "Feedface Cafe", "ops-bot 2", "Bea"]) expect(looksLikeId(name), name).toBe(false);
   });
 });

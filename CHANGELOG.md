@@ -4,6 +4,17 @@ All notable changes to sdr-wrapped are listed here. The project follows [semanti
 
 ## Unreleased
 
+## 0.7.1 (2026-12-21)
+
+### Fixed
+
+- "What was read" no longer counts a family that a file does not hold. A cja_auto_sdr snapshot holds no derived fields, and one saved without inventories holds no segments or calculated metrics, so its line no longer says "0 derived fields" or "0 segments". A newer file's `collected_components` list says which families it holds.
+- When JSON output and a snapshot of one data view are taken on the same day, the cards read the one that holds more families. Before, a snapshot saved beside the JSON output took its place and dropped the derived fields from Favorite function and from Your archetype's count of components.
+- A file with `NaN` or `Infinity` values, which older versions of cja_auto_sdr write, now says so and asks for the file to be made again with a newer version, instead of "This is not a JSON file."
+- An owner whose name is an ID, e.g., the UUID of an API client, now shows as "Builder N" on Top builders and on the summary's top builder tile, also with names on.
+- The vintage award of a year with no snapshot of its own now counts its years to the last day of that year, not to the later snapshot, and its footnote says "From a later snapshot.", as the other single-snapshot cards do.
+- On the samples, only the 2025 vintage award moved, for AA and CJA. No 2026 card image changed.
+
 ## 0.7.0 (2026-12-21)
 
 ### Changed

@@ -419,6 +419,7 @@ describe("vintage award", () => {
       asWritten: false,
       fullYears: 6,
       counted: ["segment", "calculatedMetric"],
+      fromLaterSnapshot: false,
     });
   });
 
@@ -1440,5 +1441,53 @@ describe("archetype", () => {
       counted: ["segment", "calculatedMetric", "derivedField"],
       fromLaterSnapshot: false,
     });
+  });
+});
+
+describe("real files, as found on an owner's computer", () => {
+  it("reads the JSON output, not a snapshot of the same day that holds fewer families", () => {
+    // cja_auto_sdr JSON output and a snapshot saved minutes apart. The snapshot holds no derived fields.
+    const output = snapshot("2026-12-21", {
+      segments: [built("s1", { created: at("2026-03-02") })],
+      derivedFields: [derived("d1", { functionsUsed: ["Case When"] }), derived("d2")],
+    });
+    const saved = snapshot("2026-12-21", {
+      takenAt: "2026-12-21T12:20:00.000Z",
+      segments: [built("s1", { created: at("2026-03-02") })],
+      holds: ["segments", "calculatedMetrics"],
+    });
+    const view = viewYear(modelOf(output, saved), YEAR, "UTC");
+    expect(view?.reference).toBe(output);
+    expect(view?.inYear).toHaveLength(2);
+    // On another day, the newest snapshot is read, as before.
+    const later = { ...saved, takenAt: "2026-12-22T12:00:00.000Z" };
+    expect(viewYear(modelOf(output, later), YEAR, "UTC")?.reference).toBe(later);
+  });
+
+  it("counts the vintage award's years to the end of a year read from a later snapshot, and says so", () => {
+    const model = modelOf(snapshot("2026-07-28", { segments: [built("s1", { name: "Old one", modified: at("2022-03-31") })] }));
+    expect(buildCards(model, YEAR).vintage).toMatchObject({ fullYears: 4, fromLaterSnapshot: false });
+    const later = buildCards(model, YEAR - 1);
+    expect(later.vintage).toMatchObject({ fullYears: 3, fromLaterSnapshot: true });
+    const words = cardWords(later).find((card) => card.key === "vintage");
+    expect(words).toMatchObject({
+      detail: "Last changed March 31, 2022. Three years without a single edit.",
+      footnote: "Oldest segment nobody changed this year. From a later snapshot. Days in UTC.",
+    });
+  });
+
+  it("never shows an owner whose name is an ID, also with names on", () => {
+    const model = modelOf(
+      snapshot("2026-06-01", {
+        segments: [
+          built("s1", { owner: "0f3c2b1a-9d8e-4f7a-b6c5-d4e3f2a1b0c9", created: at("2026-03-02") }),
+          built("s2", { owner: "0f3c2b1a-9d8e-4f7a-b6c5-d4e3f2a1b0c9", created: at("2026-03-03") }),
+          built("s3", { owner: "Ana P.", created: at("2026-03-04") }),
+        ],
+      }),
+    );
+    const cards = buildCards(model, YEAR);
+    const builders = cardWords(cards, { showNames: true }).find((card) => card.key === "top-builders");
+    expect(builders).toMatchObject({ rows: [{ builder: "Builder 1" }, { builder: "Ana P." }] });
   });
 });
