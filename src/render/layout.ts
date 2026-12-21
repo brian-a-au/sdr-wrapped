@@ -32,7 +32,7 @@ export function wrap(measure: Measure, content: string, font: Font, maxWidth: nu
   const fits = (candidate: string) => textWidth(measure, candidate, font, spacing) <= maxWidth;
   const lines: string[] = [];
   let line = "";
-  for (const word of content.split(/\s+/).filter((part) => part !== "")) {
+  for (const word of wordsOf(content, fits)) {
     const joined = line === "" ? word : `${line} ${word}`;
     if (fits(joined)) {
       line = joined;
@@ -58,6 +58,27 @@ export function wrap(measure: Measure, content: string, font: Font, maxWidth: nu
   }
   if (line !== "") lines.push(line);
   return lines;
+}
+
+/** A mark that stands between two words, e.g., the dash in "Web - EMEA". */
+const BETWEEN = /^[-\u2013\u2014|\u00b7\u2022/:]$/u;
+
+/**
+ * The words of a text, with a mark that stands alone kept with the word after it, so a line
+ * never ends in " -". They stay apart when the two together are wider than a line.
+ */
+function wordsOf(content: string, fits: (candidate: string) => boolean): string[] {
+  const parts = content.split(/\s+/).filter((part) => part !== "");
+  const kept: string[] = [];
+  for (let index = 0; index < parts.length; index += 1) {
+    const part = parts[index] ?? "";
+    const next = parts[index + 1];
+    if (next !== undefined && BETWEEN.test(part) && fits(`${part} ${next}`)) {
+      kept.push(`${part} ${next}`);
+      index += 1;
+    } else kept.push(part);
+  }
+  return kept;
 }
 
 /**

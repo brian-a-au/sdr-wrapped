@@ -350,6 +350,16 @@ describe("the words of the history cards", () => {
     snapshots: 2,
   };
 
+  const newestLabel = (newest: string[]) => familyWords({ ...family, added: 3, newest }).added.label;
+
+  it("the family grew: names only the newest that fit whole in its box, and cuts a first name that is too long", () => {
+    const twenty = "n".repeat(20);
+    expect(newestLabel([twenty, twenty, twenty])).toBe(`added, newest: ${twenty}, ${twenty}`);
+    expect(newestLabel(["a", "b", "c"])).toBe("added, newest: a, b, c");
+    expect(newestLabel(["x".repeat(50), "b".repeat(20)])).toBe(`added, newest: ${"x".repeat(40)}\u2026`);
+    expect(newestLabel(["x".repeat(50), "b"])).toBe(`added, newest: ${"x".repeat(40)}\u2026, b`);
+  });
+
   it("the family grew: a smaller or a level family gets its own title, and one family is named alone", () => {
     expect(familyWords(family)).toMatchObject({
       title: "The family slimmed down",

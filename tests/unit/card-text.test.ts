@@ -70,7 +70,7 @@ const withChange = (count: number) =>
   byKey(
     cardTexts({
       ...none,
-      yearInNumbers: { created: 0, edited: 3, change: { count, sinceMonth: 0 }, snapshots: 4, counted: ["segment"] },
+      yearInNumbers: { created: 2, edited: 3, change: { count, sinceMonth: 0 }, snapshots: 4, counted: ["segment"] },
     }),
   )["year-in-numbers"]?.lines;
 
@@ -803,7 +803,8 @@ describe("the words for other numbers", () => {
   it("say fewer, or the same number, when the change is not up", () => {
     expect(withChange(-8)?.[2]).toBe("8 fewer segments and calculated metrics than in January");
     expect(withChange(-1)?.[2]).toBe("1 fewer segment or calculated metric than in January");
-    expect(withChange(0)?.[2]).toBe("+0 segments and calculated metrics, the same number as in January");
+    // No change is no row: the card never celebrates a zero.
+    expect(withChange(0)?.[2]).toBeUndefined();
     expect(withChange(1200)?.[2]).toBe("+1,200 more segments and calculated metrics than in January");
   });
 
@@ -812,7 +813,7 @@ describe("the words for other numbers", () => {
     const lines = byKey(
       cardTexts({ ...none, busiestMonth: { months, busiest: 2, quietest: 0, total: 1, counted: ["segment"], createdKnown: true } }),
     )["busiest-month"]?.lines;
-    expect(lines?.[2]).toBe("1 create or edit. Something was launching.");
+    expect(lines?.[2]).toBe("1 create or edit.");
   });
 
   it("word the busiest day by what the files know, with no created dates and in the singular", () => {
@@ -1205,7 +1206,8 @@ describe("the busiest month with no created dates", () => {
         "Your busiest month was",
         "April",
         "5 segments created or edited. Something was launching.",
-        "Created or edited by month: highest in April at 5, lowest in January at 0.",
+        // January to March are level at none, so no month is named the lowest.
+        "Created or edited by month: highest in April at 5.",
         "Jan 0, Feb 0, Mar 0, Apr 5, May 0, Jun 0, Jul 0, Aug 0, Sep 0, Oct 0, Nov 0, Dec 0",
       ],
       footnote: "Segments, by modified dates. The files give no created dates.",
@@ -1218,13 +1220,19 @@ describe("the busiest month with no created dates", () => {
     });
   });
 
-  it("says 1 created or edited on the summary's tile for one change", () => {
-    const one = buildCards(modelOf(snapshot("2026-05-10", { segments: [built("a", { modified: at("2026-04-01") })] })), YEAR);
-    expect(summaryWords(one, { implementationName: "Ours", sample: false })?.tiles).toContainEqual({
+  it("says 1 created or edited on the summary's tile for a busiest month of one change", () => {
+    const segments = [built("a", { modified: at("2026-03-01") }), built("b", { modified: at("2026-04-01") })];
+    const two = buildCards(modelOf(snapshot("2026-05-10", { segments })), YEAR);
+    expect(summaryWords(two, { implementationName: "Ours", sample: false })?.tiles).toContainEqual({
       label: "BUSIEST MONTH",
-      big: "April",
+      big: "March",
       small: "1 created or edited",
     });
+    // A month of one change is no launch.
+    expect(byKey(cardTexts(two))["busiest-month"]?.lines[2]).toBe("1 segment created or edited.");
+    // One change in the year is no busiest month, as one change is no busiest day.
+    const one = buildCards(modelOf(snapshot("2026-05-10", { segments: [built("a", { modified: at("2026-04-01") })] })), YEAR);
+    expect(one.busiestMonth).toBeNull();
   });
 
   it("says creates and edits when the files give created dates", () => {
@@ -1234,7 +1242,7 @@ describe("the busiest month with no created dates", () => {
     );
     expect(byKey(cardTexts(created))["busiest-month"]?.lines.slice(2, 4)).toEqual([
       "2 creates and edits. Something was launching.",
-      "Creates and edits by month: highest in April at 2, lowest in January at 0.",
+      "Creates and edits by month: highest in April at 2.",
     ]);
     expect(summaryWords(created, { implementationName: "Ours", sample: false })?.tiles).toContainEqual({
       label: "BUSIEST MONTH",

@@ -20,6 +20,12 @@ export interface YearInNumbersCard {
   snapshots: number;
   /** The families that created and edited count: those with created dates, or else every family with dates. */
   counted: DatedFamily[];
+  /**
+   * The creates and edits of the families with dates but no created dates, when another family has
+   * created dates, e.g., CJA calculated metrics beside segments. Each change counts once, as the
+   * busiest month counts it. Null when there is no such family.
+   */
+  undated?: { count: number; counted: DatedFamily[] } | null;
 }
 
 function size(snapshot: Snapshot): number {
@@ -63,6 +69,11 @@ export function yearInNumbers(view: YearView): YearInNumbersCard | null {
   const twoMonths = first && last && monthOf(first) !== monthOf(last) && comparable(first, last);
   const change = twoMonths ? { count: size(last) - size(first), sinceMonth: monthOf(first) } : null;
 
-  if ((created ?? 0) + edited === 0 && change === null) return null;
-  return { created, edited, change, snapshots: view.inYear.length, counted };
+  const others = created === null ? [] : view.counted.filter((family) => !counted.includes(family));
+  const undated =
+    others.length === 0 ? null : { count: view.edits.filter((edit) => others.includes(edit.item.family)).length, counted: others };
+
+  // A year with nothing to count has no card: it never celebrates a zero.
+  if ((created ?? 0) + edited + (undated?.count ?? 0) === 0 && (change === null || change.count === 0)) return null;
+  return { created, edited, change, snapshots: view.inYear.length, counted, undated };
 }

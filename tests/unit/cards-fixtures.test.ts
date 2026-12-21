@@ -53,6 +53,7 @@ describe("the cards on the CJA year", () => {
       change: { count: cja.built.change, sinceMonth: 0 },
       snapshots: cja.snapshots,
       counted: ["segment", "calculatedMetric"],
+      undated: null,
     });
   });
 
@@ -285,6 +286,7 @@ describe("the cards on one CJA snapshot", () => {
       change: null,
       snapshots: 1,
       counted: ["segment", "calculatedMetric"],
+      undated: null,
     });
     expect(december.busiestMonth).toMatchObject({
       months: cja.built.activityByMonth,
@@ -338,6 +340,7 @@ describe("the cards on the AA year", () => {
       change: { count: aa.segments.change + calculatedMetrics, sinceMonth: 0 },
       snapshots: aa.snapshots,
       counted: ["segment"],
+      undated: null,
     });
   });
 
