@@ -279,3 +279,14 @@ export function notesOf(problems: Problems, zoneGuessed: string | null, timeOf: 
 
 /** What to say, after "it", about a file with no time the page can read. */
 export const HAS_NO_TIME = "has no time this page can read. The page takes the time from inside the file.";
+
+/**
+ * The families a file says it collected, from the `collected_components` list that newer
+ * aa_auto_sdr and cja_auto_sdr files write, e.g., ["metrics", "segments"]. Null when the file has
+ * no such list, or when it is not a list of texts.
+ */
+export function collectedFamilies(data: Json): Set<string> | null {
+  const value = own(data, "collected_components");
+  if (!Array.isArray(value) || value.length > MAX_ENTRIES || !value.every((item) => typeof item === "string")) return null;
+  return new Set(value);
+}

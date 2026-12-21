@@ -218,6 +218,25 @@ describe("cja_auto_sdr JSON output", () => {
     expect(snapshot.segments).toEqual([]);
     expect(snapshot.calculatedMetrics).toEqual([]);
     expect(snapshot.derivedFields).toEqual([]);
+    // An empty object is a family cja_auto_sdr did not collect, not a count of zero.
+    expect(snapshot.holds).toEqual([]);
+  });
+
+  it("holds every family whose section has its list, also an empty one", () => {
+    expect(readSnapshot(cjaOutput()).snapshot.holds).toEqual(["segments", "calculatedMetrics", "derivedFields"]);
+    const empty = cjaOutput();
+    empty.segments = { summary: {}, segments: [] };
+    expect(readSnapshot(empty).snapshot.holds).toEqual(["segments", "calculatedMetrics", "derivedFields"]);
+  });
+
+  it("takes the families it holds from collected_components when the file has the list", () => {
+    const data = cjaOutput();
+    data.collected_components = ["metrics", "dimensions", "segments"];
+    data.calculated_metrics = { summary: {}, metrics: [] };
+    expect(readSnapshot(data).snapshot.holds).toEqual(["segments"]);
+    // A list that is not of texts is not read, and the sections tell instead.
+    data.collected_components = [7];
+    expect(readSnapshot(data).snapshot.holds).toEqual(["segments", "calculatedMetrics", "derivedFields"]);
   });
 
   it("says so when the zone name after the time is one it does not know", () => {
@@ -413,6 +432,11 @@ describe("cja_auto_sdr snapshots", () => {
     expect(snapshot.segments).toEqual([]);
     expect(snapshot.calculatedMetrics).toEqual([]);
     expect(snapshot.metrics).toHaveLength(2);
+    expect(snapshot.holds).toEqual([]);
+  });
+
+  it("holds the inventories it has, and never derived fields", () => {
+    expect(readSnapshot(cjaSnapshot()).snapshot.holds).toEqual(["segments", "calculatedMetrics"]);
   });
 
   it("says what is wrong with a snapshot, and where", () => {
@@ -446,6 +470,7 @@ describe("cja_auto_sdr snapshots", () => {
     const read = readSnapshot(snapshot).snapshot;
     expect(read.segments).toEqual([]);
     expect(read.calculatedMetrics).toEqual([]);
+    expect(read.holds).toEqual([]);
     expect(read.takenAt).toBe("2026-03-28T13:00:00.000");
   });
 });

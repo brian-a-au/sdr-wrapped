@@ -110,6 +110,23 @@ export function changedKeys(view: Pick<YearView, "created" | "edits">): Set<stri
   return new Set([...view.created, ...view.edits.map((edit) => edit.item)].map((item) => keyOf(item.family, item.component.id)));
 }
 
+/**
+ * Of the snapshots taken on the day of `chosen`, in the zone, the one that holds the most
+ * families, or `chosen` when none holds more. JSON output and a snapshot are often saved together,
+ * and a cja_auto_sdr snapshot holds no derived fields: its empty list must not take the place of
+ * the JSON output's derived fields.
+ */
+function fullestOnDay(snapshots: readonly Snapshot[], chosen: Snapshot, dateOf: (time: string) => LocalDate): Snapshot {
+  const day = dateOf(chosen.takenAt);
+  let fullest = chosen;
+  for (const snapshot of snapshots) {
+    const other = dateOf(snapshot.takenAt);
+    const sameDay = other.year === day.year && other.month === day.month && other.day === day.day;
+    if (sameDay && snapshot.holds.length > fullest.holds.length) fullest = snapshot;
+  }
+  return fullest;
+}
+
 export function viewYear(model: Model, year: number, zone: string): YearView | null {
   const dateOf = cutIn(zone);
   const yearOf = (time: string) => dateOf(time).year;
@@ -118,8 +135,9 @@ export function viewYear(model: Model, year: number, zone: string): YearView | n
   const order = byDate(dateOf);
   const snapshots = model.snapshots.toSorted((a, b) => order(a.takenAt, b.takenAt));
   const taken = snapshots.filter((snapshot) => inYear(snapshot.takenAt));
-  const reference = taken.at(-1) ?? snapshots.find((snapshot) => yearOf(snapshot.takenAt) > year);
-  if (!reference) return null;
+  const chosen = taken.at(-1) ?? snapshots.find((snapshot) => yearOf(snapshot.takenAt) > year);
+  if (!chosen) return null;
+  const reference = fullestOnDay(snapshots, chosen, dateOf);
 
   // Every snapshot is read, also those of other years: a later snapshot can show a component
   // that was created at the end of this year. In the same order, so a component is as the

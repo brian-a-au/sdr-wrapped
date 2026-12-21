@@ -13,6 +13,7 @@
 import type { Read } from "./cja.ts";
 import { AA_SCHEMA_START } from "./detect.ts";
 import {
+  collectedFamilies,
   HAS_NO_TIME,
   type Json,
   isRecord,
@@ -28,7 +29,7 @@ import {
   textList,
 } from "./fields.ts";
 import { MAX_DESCRIPTION, MAX_ID, MAX_NAME } from "./limits.ts";
-import type { BuiltComponent, Component, Snapshot } from "./model.ts";
+import type { BuiltComponent, Component, HeldFamily, Snapshot } from "./model.ts";
 import { parseTimestamp } from "./time.ts";
 
 /** The versions aa_auto_sdr itself reads: v1 to v5, each with an optional minor number. */
@@ -88,9 +89,24 @@ function readParts(problems: Problems, data: Json, parts: Parts): Read<Snapshot>
     segments: built(problems, own(all, "segments"), `${at}segments`, false),
     calculatedMetrics: built(problems, own(all, "calculated_metrics"), `${at}calculated_metrics`, true),
     derivedFields: [],
+    holds: aaHolds(data, all),
   };
   if (problems.message !== null) return { ok: false, message: problems.message };
   return { ok: true, value: snapshot, notes: notesOf(problems, time?.zoneGuessed ?? null, "snapshot") };
+}
+
+/**
+ * The families an AA file holds: those it has the list of and, in a newer file, that
+ * collected_components names, since a family left out can be written as an empty list. AA has no
+ * derived fields.
+ */
+function aaHolds(data: Json, all: Json): HeldFamily[] {
+  const collected = collectedFamilies(data) ?? collectedFamilies(all);
+  const families: Array<[HeldFamily, string]> = [
+    ["segments", "segments"],
+    ["calculatedMetrics", "calculated_metrics"],
+  ];
+  return families.filter(([, key]) => Array.isArray(own(all, key)) && (collected === null || collected.has(key))).map(([family]) => family);
 }
 
 function reportSuiteName(problems: Problems, reportSuite: unknown, where: string): string | null {

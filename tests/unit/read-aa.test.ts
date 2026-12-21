@@ -95,6 +95,15 @@ describe("aa_auto_sdr snapshot", () => {
     const { snapshot } = readSnapshot(data);
     expect(snapshot.calculatedMetrics).toEqual([]);
     expect(snapshot.segments).toHaveLength(1);
+    expect(snapshot.holds).toEqual(["segments"]);
+  });
+
+  it("holds the families it has, or those collected_components lists", () => {
+    expect(readSnapshot(aaSnapshot()).snapshot.holds).toEqual(["segments", "calculatedMetrics"]);
+    const data = aaSnapshot();
+    data.collected_components = ["dimensions", "metrics", "calculated_metrics"];
+    expect(readSnapshot(data).snapshot.holds).toEqual(["calculatedMetrics"]);
+    expect(readSnapshot(aaOutput()).snapshot.holds).toEqual(["segments", "calculatedMetrics"]);
   });
 
   it('reads the text "nan", which old versions wrote for an empty cell, as nothing', () => {

@@ -67,14 +67,12 @@ export interface FileRow {
 }
 
 function describeSnapshot(snapshot: Snapshot, zone: string): string {
-  const parts = [
-    count(snapshot.dimensions.length, "dimension"),
-    count(snapshot.metrics.length, "metric"),
-    count(snapshot.segments.length, "segment"),
-    count(snapshot.calculatedMetrics.length, "calculated metric"),
-  ];
-  // Only CJA has derived fields.
-  if (snapshot.platform === "cja") parts.push(count(snapshot.derivedFields.length, "derived field"));
+  const parts = [count(snapshot.dimensions.length, "dimension"), count(snapshot.metrics.length, "metric")];
+  // A family the file does not hold is left out: an empty list is not a count of zero. Only CJA has derived fields.
+  if (snapshot.holds.includes("segments")) parts.push(count(snapshot.segments.length, "segment"));
+  if (snapshot.holds.includes("calculatedMetrics")) parts.push(count(snapshot.calculatedMetrics.length, "calculated metric"));
+  if (snapshot.platform === "cja" && snapshot.holds.includes("derivedFields"))
+    parts.push(count(snapshot.derivedFields.length, "derived field"));
   const what = snapshot.platform === "cja" ? "Data view snapshot" : "Report suite snapshot";
   return `${what}, ${formatDay(snapshot.takenAt, zone)}. ${parts.join(", ")}.`;
 }

@@ -41,6 +41,9 @@ export interface DerivedField {
   functionsUsed: string[];
 }
 
+/** A family that a file can be made without. */
+export type HeldFamily = "segments" | "calculatedMetrics" | "derivedFields";
+
 export interface Snapshot {
   kind: "snapshot";
   platform: Platform;
@@ -54,6 +57,12 @@ export interface Snapshot {
   segments: BuiltComponent[];
   calculatedMetrics: BuiltComponent[];
   derivedFields: DerivedField[];
+  /**
+   * The families the file holds, in this order. A file can be made without segments, calculated
+   * metrics or derived fields, and then its list is empty, which is not a count of zero. A
+   * cja_auto_sdr snapshot never holds derived fields.
+   */
+  holds: HeldFamily[];
 }
 
 export interface GradeCategory {

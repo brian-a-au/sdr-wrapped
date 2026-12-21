@@ -10,6 +10,11 @@ import { readGraderOutput } from "./grader.ts";
 import { MAX_FILE_BYTES, MAX_FILE_NAME } from "./limits.ts";
 import type { FileReading } from "./model.ts";
 
+/** A value JSON does not allow, after a colon, a comma or a bracket, as Python's json module writes it. */
+const NOT_A_NUMBER = /[:,[]\s*-?(?:NaN|Infinity)\b/;
+export const NOT_A_NUMBER_MESSAGE =
+  "This file has NaN or Infinity values, which JSON does not allow. Older versions of cja_auto_sdr write them. Make the file again with a newer version.";
+
 export const TOO_LARGE = "This file is larger than 100 MB, which is more than this page reads.";
 const UNKNOWN =
   "This is not a file this page knows. It reads aa_auto_sdr or cja_auto_sdr JSON output or snapshots, and sdr-grader JSON output.";
@@ -42,7 +47,7 @@ function readText(name: string, text: string): FileReading {
   try {
     data = JSON.parse(text);
   } catch {
-    return bad("This is not a JSON file.");
+    return bad(NOT_A_NUMBER.test(text) ? NOT_A_NUMBER_MESSAGE : "This is not a JSON file.");
   }
   if (!isRecord(data)) return bad(UNKNOWN);
 

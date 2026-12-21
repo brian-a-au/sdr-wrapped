@@ -731,6 +731,7 @@ describe("the words of the summary", () => {
         asWritten: false,
         fullYears: 0,
         counted: ["segment"],
+        fromLaterSnapshot: false,
       },
       mostComplex: null,
       namingStyle: null,

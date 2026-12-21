@@ -17,6 +17,7 @@
  * derived fields list.
  */
 import {
+  collectedFamilies,
   HAS_NO_TIME,
   type Json,
   isRecord,
@@ -35,7 +36,7 @@ import {
   textList,
 } from "./fields.ts";
 import { MAX_DESCRIPTION, MAX_ENTRIES, MAX_ID, MAX_NAME, MAX_OWNER } from "./limits.ts";
-import type { BuiltComponent, Component, DerivedField, Snapshot } from "./model.ts";
+import type { BuiltComponent, Component, DerivedField, HeldFamily, Snapshot } from "./model.ts";
 import { type ParsedTime, parseTimestamp } from "./time.ts";
 
 const ID_KEYS = ["Data View ID", "data_view_id", "dataViewId"] as const;
@@ -101,6 +102,7 @@ export function readCjaOutput(data: Json): Read<Snapshot> {
     segments: built(problems, data, SEGMENTS),
     calculatedMetrics: built(problems, data, CALCULATED_METRICS),
     derivedFields: derived(problems, data),
+    holds: outputHolds(data),
   };
   if (problems.message !== null) return { ok: false, message: problems.message };
   return { ok: true, value: snapshot, notes: notesOf(problems, time?.zoneGuessed ?? null, "snapshot") };
@@ -125,9 +127,38 @@ export function readCjaSnapshot(data: Json): Read<Snapshot> {
     segments: built(problems, data, SNAPSHOT_SEGMENTS),
     calculatedMetrics: built(problems, data, SNAPSHOT_CALCULATED_METRICS),
     derivedFields: [],
+    // A snapshot keeps segments and calculated metrics only when it was saved with them, and never derived fields.
+    holds: HELD.filter(([, section]) => section !== DERIVED_FIELDS && Array.isArray(own(data, snapshotSection(section).key))).map(
+      ([family]) => family,
+    ),
   };
   if (problems.message !== null) return { ok: false, message: problems.message };
   return { ok: true, value: snapshot, notes: notesOf(problems, time?.zoneGuessed ?? null, "snapshot") };
+}
+
+/** Each family a file can be made without, with its section in the JSON output. */
+const HELD: ReadonlyArray<readonly [HeldFamily, Section]> = [
+  ["segments", SEGMENTS],
+  ["calculatedMetrics", CALCULATED_METRICS],
+  ["derivedFields", DERIVED_FIELDS],
+];
+
+function snapshotSection(section: Section): Section {
+  return section === SEGMENTS ? SNAPSHOT_SEGMENTS : SNAPSHOT_CALCULATED_METRICS;
+}
+
+/**
+ * The families a JSON output holds: those whose section has the list, since cja_auto_sdr writes
+ * an empty object for a family it did not collect, and, in a newer file, that collected_components
+ * names, since it can write an empty list for one too.
+ */
+function outputHolds(data: Json): HeldFamily[] {
+  const collected = collectedFamilies(data);
+  return HELD.filter(([, section]) => {
+    const value = own(data, section.key);
+    const hasList = Array.isArray(value) || (isRecord(value) && Array.isArray(own(value, section.listKey)));
+    return hasList && (collected === null || collected.has(section.key));
+  }).map(([family]) => family);
 }
 
 /** The first of the time keys whose value is a time. */

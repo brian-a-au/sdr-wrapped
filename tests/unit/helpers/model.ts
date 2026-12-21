@@ -39,6 +39,7 @@ export function snapshot(day: string, parts: Partial<Snapshot> = {}): Snapshot {
     segments: [],
     calculatedMetrics: [],
     derivedFields: [],
+    holds: ["segments", "calculatedMetrics", "derivedFields"],
     ...parts,
   };
 }
