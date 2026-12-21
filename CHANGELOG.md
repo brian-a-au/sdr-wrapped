@@ -4,6 +4,19 @@ All notable changes to sdr-wrapped are listed here. The project follows [semanti
 
 ## Unreleased
 
+## 0.8.0 (2026-12-21)
+
+### Changed
+
+- No card or tile celebrates a count of none. Your year in numbers leaves out a row that counts none, and "+0 … the same number as in January", and a year with nothing to count has no card. The summary leaves out a "CREATED" or "CHANGES" tile of 0.
+- Your year in numbers counts a family with modified dates only, beside one with created dates, in a row of its own, "created or edited", as the busiest month counts it. The two cards no longer disagree for CJA files whose calculated metrics have no created dates, and the footnote names that family.
+- The glow-up needs a rise of the letter grade, so it no longer shows "F to F". Its bars show only the categories that rose.
+- The busiest month needs two changes, as the busiest day does. It names its quietest month only when no other known month is level with it, so a quiet year no longer says "lowest in January at 0". It says "Something was launching." only for a month of more than one change.
+- A mark that stands alone, e.g., the dash in "Web - EMEA", stays with the word after it, so a title no longer breaks to leave " -" at a line's end.
+- A long name on top builders and top tags is tried at two smaller sizes before it is cut with three dots. Its row keeps its place.
+- The family grew lists a newest name once, however many added components share it, and only as many names as its box shows whole.
+- No scene of the samples moved.
+
 ## 0.7.1 (2026-12-21)
 
 ### Fixed

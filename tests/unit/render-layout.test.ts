@@ -18,6 +18,18 @@ describe("wrap", () => {
     expect(wrap(measure, "  one   two ", font, 20)).toEqual(["one", "two"]);
   });
 
+  it("keeps a mark that stands alone with the word after it, so no line ends in it", () => {
+    // "Web site -" fits in 60 (10 letters), but the dash goes down with "EMEA".
+    expect(wrap(measure, "Web site - EMEA", font, 60)).toEqual(["Web site", "- EMEA"]);
+    expect(wrap(measure, "Web site | EMEA", font, 60)).toEqual(["Web site", "| EMEA"]);
+    expect(wrap(measure, "Web site \u2014 EMEA", font, 60)).toEqual(["Web site", "\u2014 EMEA"]);
+    // A dash inside a word, or at the very end, stays where it is.
+    expect(wrap(measure, "Web-site EMEA", font, 60)).toEqual(["Web-site", "EMEA"]);
+    expect(wrap(measure, "Web site -", font, 60)).toEqual(["Web site -"]);
+    // When the mark and the next word are wider than a line together, they are apart.
+    expect(wrap(measure, "a - abcdefghij", font, 60)).toEqual(["a -", "abcdefghij"]);
+  });
+
   it("cuts a word that is wider than the line, with a hyphen on each broken piece", () => {
     expect(wrap(measure, "abcdefghij kl", font, 24)).toEqual(["abc-", "def-", "ghij", "kl"]);
     // When a line can hold only one letter, no hyphen is added so wrapping still finishes.

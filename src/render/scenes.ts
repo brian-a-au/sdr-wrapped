@@ -137,6 +137,7 @@ const NUMBER_SIZES: Readonly<Record<number, readonly number[]>> = {
   1: [300, 250, 200, 150],
   2: [190, 160, 130, 100],
   3: [150, 120, 96, 72],
+  4: [120, 100, 84, 64],
 };
 /** The sizes of the label under a number that stands alone, largest first. */
 const ALONE_LABEL_SIZES = [48, 42, 36, 30] as const;
@@ -145,7 +146,7 @@ function yearInNumbers(measure: Measure, words: YearInNumbersWords, context: Sce
   const theme = INK;
   const title = text(measure, words.title, { spacing: TIGHT, font: heading(72), fill: theme.text, maxWidth: WIDTH, lineHeight: 1 });
   const alone = words.rows.length === 1;
-  const sizes = NUMBER_SIZES[words.rows.length] ?? NUMBER_SIZES[3] ?? [];
+  const sizes = NUMBER_SIZES[words.rows.length] ?? NUMBER_SIZES[4] ?? [];
   const numberWidth = words.rows.length === 2 ? 460 : 400;
   const numbers = words.rows.map((line) => {
     const big = fit(measure, line.big, {
@@ -403,6 +404,15 @@ function rankBar(width: number, part: number, colors: RankColors, track = TRACK)
  * `discs`, the rank is on a disc before the row. Four or five rows are a little smaller than
  * one to three.
  */
+/** How much smaller each size of a ranked name is than the one before, when the name does not fit whole. */
+const NAME_STEP = 6;
+
+/** A block set on the baseline of another, with the other's height. */
+function onBaseline(block: Block, reference: Block): Block {
+  const top = reference.baseline - block.baseline;
+  return { width: block.width, height: reference.height, baseline: reference.baseline, draw: (x, y) => block.draw(x, y + top) };
+}
+
 function ranked(measure: Measure, rows: readonly RankedRow[], colors: RankColors, discs: boolean): Block {
   const sizes = rows.length > 3 ? MANY_ROWS : FEW_ROWS;
   const { disc: size } = sizes;
@@ -410,13 +420,17 @@ function ranked(measure: Measure, rows: readonly RankedRow[], colors: RankColors
   return column(
     rows.map((line) => {
       const count = text(measure, line.count, { font: body(32, 600), fill: colors.text, maxWidth: width / 2, maxLines: 1 });
-      const name = text(measure, line.name, {
-        spacing: TIGHT,
-        font: heading(sizes.name),
-        fill: colors.text,
-        maxWidth: width - count.width - 24,
-        maxLines: 1,
-      });
+      const nameStyle = { spacing: TIGHT, fill: colors.text, maxWidth: width - count.width - 24, maxLines: 1 };
+      // A long name is set smaller before it is cut. It keeps the row's height and baseline, so the rows line up.
+      const full = text(measure, line.name, { ...nameStyle, font: heading(sizes.name) });
+      const name = onBaseline(
+        fit(measure, line.name, {
+          ...nameStyle,
+          font: heading(0),
+          sizes: [sizes.name, sizes.name - NAME_STEP, sizes.name - 2 * NAME_STEP],
+        }),
+        full,
+      );
       const content = column([ends(name, count, width), rankBar(width, line.share, colors, sizes.track)], sizes.nameGap);
       if (!discs) return content;
       const rank = text(measure, line.rank, {

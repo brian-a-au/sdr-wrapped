@@ -24,14 +24,15 @@ function takenAt(time: string, parts: Parameters<typeof snapshot>[1] = {}) {
 }
 
 describe("the year of a change", () => {
-  // 03:00 on January 1 in UTC is the evening of December 31 in Los Angeles.
-  const model = modelOf(takenAt("2026-01-01T03:00:00.000Z", { segments: [built("a", { modified: "2026-01-01T03:00:00.000Z" })] }));
+  // 03:00 on January 1 in UTC is the evening of December 31 in Los Angeles. Two changes, since a busiest month needs two.
+  const changed = { modified: "2026-01-01T03:00:00.000Z" };
+  const model = modelOf(takenAt("2026-01-01T03:00:00.000Z", { segments: [built("a", changed), built("b", changed)] }));
 
   it("is the year of the change in the zone", () => {
-    expect(buildCards(model, YEAR, "UTC").yearInNumbers).toMatchObject({ created: null, edited: 1 });
+    expect(buildCards(model, YEAR, "UTC").yearInNumbers).toMatchObject({ created: null, edited: 2 });
     expect(buildCards(model, YEAR - 1, "UTC").yearInNumbers).toBeNull();
-    expect(buildCards(model, YEAR - 1, LA).yearInNumbers).toMatchObject({ created: null, edited: 1 });
-    expect(buildCards(model, YEAR - 1, LA).busiestMonth?.months[11]).toBe(1);
+    expect(buildCards(model, YEAR - 1, LA).yearInNumbers).toMatchObject({ created: null, edited: 2 });
+    expect(buildCards(model, YEAR - 1, LA).busiestMonth?.months[11]).toBe(2);
     expect(buildCards(model, YEAR, LA).yearInNumbers).toBeNull();
   });
 
@@ -42,10 +43,11 @@ describe("the year of a change", () => {
   });
 
   it("stays as written in every zone for a time with no zone", () => {
-    const written = modelOf(takenAt("2026-01-01T12:00:00.000", { segments: [built("a", { modified: "2026-01-01T00:00:00.000" })] }));
+    const noZone = { modified: "2026-01-01T00:00:00.000" };
+    const written = modelOf(takenAt("2026-01-01T12:00:00.000", { segments: [built("a", noZone), built("b", noZone)] }));
     for (const zone of ["UTC", LA, KIRITIMATI]) {
-      expect(buildCards(written, YEAR, zone).yearInNumbers, zone).toMatchObject({ created: null, edited: 1 });
-      expect(buildCards(written, YEAR, zone).busiestMonth?.months[0], zone).toBe(1);
+      expect(buildCards(written, YEAR, zone).yearInNumbers, zone).toMatchObject({ created: null, edited: 2 });
+      expect(buildCards(written, YEAR, zone).busiestMonth?.months[0], zone).toBe(2);
       expect(yearsToTry(written, zone)[0], zone).toBe(YEAR);
     }
   });

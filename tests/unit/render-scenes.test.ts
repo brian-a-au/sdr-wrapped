@@ -2063,3 +2063,41 @@ describe("scenes with words that are hard to fit", () => {
     expect(none).toEqual([]);
   });
 });
+
+/** A top tags card with a long first name. */
+const rankedScene = (name: string) =>
+  cardScene(
+    {
+      key: "top-tags",
+      name: "Top tags",
+      title: "Top tags",
+      lead: "12 components have a tag.",
+      rows: [
+        { rank: "1", name, count: "12 components", share: 1 },
+        { rank: "2", name: "web", count: "3 components", share: 0.25 },
+      ],
+      footnote: "Dimensions, by tag.",
+    },
+    { year: YEAR, implementation: "Ours", shape: "square" },
+    measure,
+  );
+
+describe("a long name in a ranked list", () => {
+  it("is set smaller before it is cut, and keeps its row where it was", () => {
+    const sizes = new Set<number>();
+    const cutAt = new Set<number>();
+    const webAt = texts(rankedScene("a")).find((item) => item.text === "web")?.y;
+    for (let length = 10; length <= 60; length += 1) {
+      const name = "t".repeat(length);
+      const items = texts(rankedScene(name));
+      const shown = items.find((item) => item.text.startsWith("t"));
+      if (!shown) throw new Error(`No name of ${length} letters.`);
+      // A name is cut only at the smallest size.
+      (shown.text === name ? sizes : cutAt).add(shown.font.size);
+      // The second row does not move when the first name is smaller.
+      expect(items.find((item) => item.text === "web")?.y, String(length)).toBe(webAt);
+    }
+    expect([...sizes].toSorted((a, b) => b - a)).toEqual([48, 42, 36]);
+    expect([...cutAt]).toEqual([36]);
+  });
+});

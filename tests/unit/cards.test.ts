@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { archetype } from "../../src/cards/archetype.ts";
 import { ARCHETYPE_LABELS, ARCHETYPE_RULES } from "../../src/cards/archetype-rules.ts";
 import { buildCards } from "../../src/cards/index.ts";
-import { cardWords } from "../../src/cards/text.ts";
+import { cardWords, summaryWords } from "../../src/cards/text.ts";
 import { viewYear } from "../../src/cards/year-view.ts";
 import { at, built, derived, field, modelOf, snapshot } from "./helpers/model.ts";
 
@@ -31,7 +31,7 @@ describe("your year in numbers", () => {
       ),
       YEAR,
     );
-    expect(cards.yearInNumbers).toEqual({ created: 1, edited: 2, change: null, snapshots: 1, counted: ["segment"] });
+    expect(cards.yearInNumbers).toEqual({ created: 1, edited: 2, change: null, snapshots: 1, counted: ["segment"], undated: null });
   });
 
   it("does not count an edit to a component made this year as an edit to one you already had", () => {
@@ -58,6 +58,7 @@ describe("your year in numbers", () => {
       change: { count: -1, sinceMonth: 2 },
       snapshots: 2,
       counted: ["segment"],
+      undated: null,
     });
   });
 
@@ -184,6 +185,7 @@ describe("files with modified dates and no created dates, as aa_auto_sdr writes 
       change: { count: 1, sinceMonth: 1 },
       snapshots: 2,
       counted: ["segment", "calculatedMetric"],
+      undated: null,
     });
   });
 
@@ -247,6 +249,7 @@ describe("busiest month", () => {
             built("c", { created: at("2026-03-05") }),
             built("d", { created: at("2026-03-06") }),
             built("e", { created: at("2026-04-06") }),
+            built("f", { created: at("2026-04-07") }),
           ],
         }),
       ),
@@ -254,10 +257,10 @@ describe("busiest month", () => {
     );
     // May to December have no data yet, so February is the quietest, not May.
     expect(cards.busiestMonth).toEqual({
-      months: [2, 1, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0],
+      months: [2, 1, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0],
       busiest: 0,
       quietest: 1,
-      total: 6,
+      total: 7,
       counted: ["segment"],
       createdKnown: true,
     });
@@ -267,8 +270,22 @@ describe("busiest month", () => {
     const firstHalf = ["2025-01-05", "2025-02-05", "2025-02-06", "2025-03-05", "2025-04-05", "2025-05-05", "2025-06-05"];
     const segments = firstHalf.map((day) => built(day, { created: at(day) }));
     const cards = buildCards(modelOf(snapshot("2025-06-30", { segments }), snapshot("2026-01-31", { segments })), 2025);
-    // The later snapshot shows that nothing was made from July on, so July is the quietest, not January.
-    expect(cards.busiestMonth).toMatchObject({ months: [1, 2, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0], busiest: 1, quietest: 6 });
+    // The later snapshot shows that nothing was made from July on. July to December are level at none, so no month is the quietest.
+    expect(cards.busiestMonth).toMatchObject({ months: [1, 2, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0], busiest: 1, quietest: null });
+    // With a change in July and none in January, January and August to December are still level at none.
+    const withJuly = [...segments.filter((one) => one.id !== "2025-01-05"), built("july", { created: at("2025-07-05") })];
+    const both = buildCards(modelOf(snapshot("2025-06-30", { segments: withJuly }), snapshot("2026-01-31", { segments: withJuly })), 2025);
+    expect(both.busiestMonth).toMatchObject({ months: [0, 2, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0], quietest: null });
+  });
+
+  it("names no quietest month when two or more are level at the fewest, and no busiest month for one change", () => {
+    const one = buildCards(modelOf(snapshot("2026-04-30", { segments: [built("a", { created: at("2026-01-05") })] })), YEAR);
+    expect(one.busiestMonth).toBeNull();
+    const four = ["2026-01-05", "2026-02-05", "2026-02-06", "2026-03-05"].map((day) => built(day, { created: at(day) }));
+    expect(buildCards(modelOf(snapshot("2026-03-31", { segments: four })), YEAR).busiestMonth).toMatchObject({
+      busiest: 1,
+      quietest: null,
+    });
   });
 
   it("is missing when nothing was created or edited in the year", () => {
@@ -1489,5 +1506,49 @@ describe("real files, as found on an owner's computer", () => {
     const cards = buildCards(model, YEAR);
     const builders = cardWords(cards, { showNames: true }).find((card) => card.key === "top-builders");
     expect(builders).toMatchObject({ rows: [{ builder: "Builder 1" }, { builder: "Ana P." }] });
+  });
+});
+
+describe("your year in numbers on real files", () => {
+  // Segments with created dates, and calculated metrics with modified dates only, as cja_auto_sdr can write them.
+  const mixed = modelOf(
+    snapshot("2026-12-21", {
+      segments: [built("s1", { created: at("2026-03-02") }), built("s2", { created: at("2026-04-02") })],
+      calculatedMetrics: [
+        built("c1", { modified: at("2026-04-03") }),
+        built("c2", { modified: at("2026-08-03") }),
+        built("c3", { modified: at("2025-08-03") }),
+      ],
+    }),
+  );
+
+  it("counts the changes of a family with no created dates in a row of its own, as the busiest month counts them", () => {
+    const cards = buildCards(mixed, YEAR);
+    expect(cards.yearInNumbers).toMatchObject({ created: 2, edited: 0, undated: { count: 2, counted: ["calculatedMetric"] } });
+    expect(cards.busiestMonth?.total).toBe(4);
+    const words = cardWords(cards).find((card) => card.key === "year-in-numbers");
+    expect(words).toMatchObject({
+      rows: [
+        { big: "2", label: "segments created" },
+        { big: "2", label: "calculated metrics created or edited" },
+      ],
+      footnote: "The files give no created dates for calculated metrics, so each of their changes counts once. 1 snapshot.",
+    });
+  });
+
+  it("leaves out a row that counts none, and the card when every row would", () => {
+    const quiet = modelOf(
+      snapshot("2026-01-31", { segments: [built("s1", { created: at("2024-03-02") })] }),
+      snapshot("2026-12-21", { segments: [built("s1", { created: at("2024-03-02") })] }),
+    );
+    const cards = buildCards(quiet, YEAR);
+    expect(cards.yearInNumbers).toBeNull();
+    expect(summaryWords(cards, { implementationName: "Ours", sample: false })?.tiles.map((tile) => tile.label)).not.toContain("CREATED");
+    const grown = modelOf(
+      snapshot("2026-01-31", { segments: [built("s1", { created: at("2024-03-02") })] }),
+      snapshot("2026-12-21", { segments: [built("s1", { created: at("2024-03-02") }), built("s2", { created: at("2025-03-02") })] }),
+    );
+    const words = cardWords(buildCards(grown, YEAR)).find((card) => card.key === "year-in-numbers");
+    expect(words).toMatchObject({ rows: [{ big: "+1", label: "more segment or calculated metric than in January" }] });
   });
 });

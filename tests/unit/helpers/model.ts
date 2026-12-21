@@ -61,14 +61,22 @@ export function at(day: string): string {
   return `${day}T09:00:00.000Z`;
 }
 
-/** A grade of the snapshot taken at noon UTC on the day given, by the made-up pack "test" in version 1.0. */
+/** A letter for a percent, as a rubric might give it: 90 and up is an A, under 60 an F. */
+function letterOf(percent: number): string {
+  return percent >= 90 ? "A" : percent >= 80 ? "B" : percent >= 70 ? "C" : percent >= 60 ? "D" : "F";
+}
+
+/**
+ * A grade of the snapshot taken at noon UTC on the day given, by the made-up pack "test" in
+ * version 1.0. Its letter follows its percent unless one is given, so a rise of a whole band shows in it.
+ */
 export function grade(day: string, parts: Partial<Grade> = {}): Grade {
   return {
     kind: "grade",
     implementationId: "dv_test_one",
     implementationName: "Test data view",
     platform: "cja",
-    grade: "C",
+    grade: letterOf(parts.overallPct ?? 60),
     overallPct: 60,
     categories: [],
     findings: [],

@@ -9,8 +9,8 @@ export interface BusiestMonthCard {
   months: number[];
   /** The month with the most, 0 for January. The earlier month when two are level. */
   busiest: number;
-  /** The month with the fewest, among the months the files know about. */
-  quietest: number;
+  /** The month with the fewest, among the months the files know about. Null when two or more months share the fewest, as a quiet year's many empty months do. */
+  quietest: number | null;
   total: number;
   counted: DatedFamily[];
   /** False when no family has created dates. Then a creation cannot be told from an edit. */
@@ -25,14 +25,15 @@ export function busiestMonth(view: YearView): BusiestMonthCard | null {
     months[month] = (months[month] ?? 0) + 1;
   }
   const total = times.length;
-  if (total === 0) return null;
+  // A busiest month of one change is no busiest month, as a busiest day of one change is no busiest day.
+  if (total < 2) return null;
 
   // The months after the newest snapshot have no data yet. They are not quiet, they are unknown.
   const known = months.slice(0, view.knownThrough + 1);
   return {
     months,
     busiest: months.indexOf(Math.max(...months)),
-    quietest: known.indexOf(Math.min(...known)),
+    quietest: known.filter((count) => count === Math.min(...known)).length === 1 ? known.indexOf(Math.min(...known)) : null,
     total,
     counted: view.counted,
     createdKnown: view.withCreated.length > 0,

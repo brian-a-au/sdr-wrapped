@@ -59,8 +59,9 @@ function compared(grades: readonly Grade[], order: (a: string, b: string) => num
   const rises = [...byRubric].flatMap(([key, list]) => {
     const first = list[0];
     const last = list.at(-1);
-    // The card shows whole percents, so the rise must show in them.
+    // The card shows whole percents, so the rise must show in them. Its headline is the letter grade, so the letter must change too: "F to F" is no glow-up.
     if (!first || !last || first === last || Math.round(last.overallPct) <= Math.round(first.overallPct)) return [];
+    if (first.grade.trim() === last.grade.trim()) return [];
     return [{ key, first, last, count: list.length }];
   });
   const chosen = rises.toSorted((a, b) => order(b.last.generatedAt, a.last.generatedAt) || byCodeUnit(a.key, b.key))[0];
@@ -85,7 +86,9 @@ export function glowUp(model: Model, year: number, zone: string): GlowUpCard | n
     const was = before.get(category.name);
     if (was === undefined || seen.has(category.name)) return [];
     seen.add(category.name);
-    return [{ name: category.name, before: Math.round(was), after: Math.round(category.pct) }];
+    // The card celebrates a rise, so it shows only the categories that rose, never one that held or fell.
+    const entry = { name: category.name, before: Math.round(was), after: Math.round(category.pct) };
+    return entry.after > entry.before ? [entry] : [];
   });
   // The rise that leads. Level rises go by name, so the same files always give the same card.
   const byRise = both.toSorted((a, b) => b.after - b.before - (a.after - a.before) || (a.name < b.name ? -1 : 1));

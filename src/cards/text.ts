@@ -355,22 +355,28 @@ function longDay(date: LocalDate): string {
 }
 
 function yearInNumbersWords(card: YearInNumbersCard): YearInNumbersWords {
+  // A row that counts none is left out, so the card never celebrates a zero.
+  const rows: Row[] = [];
   // Without created dates, a change cannot be told from a creation, so the two are one number.
-  const rows: Row[] =
-    card.created === null
-      ? [{ big: number(card.edited), label: `${families(card.counted, card.edited)} created or edited` }]
-      : [
-          { big: number(card.created), label: `${families(card.counted, card.created)} created` },
-          { big: number(card.edited), label: card.edited === 1 ? "edit to one you already had" : "edits to the ones you already had" },
-        ];
-  if (card.change) {
+  if (card.created === null) {
+    if (card.edited > 0) rows.push({ big: number(card.edited), label: `${families(card.counted, card.edited)} created or edited` });
+  } else {
+    if (card.created > 0) rows.push({ big: number(card.created), label: `${families(card.counted, card.created)} created` });
+    if (card.edited > 0) rows.push(editsRow(card.edited));
+  }
+  // A family with dates but no created dates, beside one that has them, is counted once for each change.
+  if (card.undated && card.undated.count > 0)
+    rows.push({ big: number(card.undated.count), label: `${families(card.undated.counted, card.undated.count)} created or edited` });
+  if (card.change && card.change.count !== 0) {
     // The change compares snapshots by count, so it has both families even when only one has dates.
     const { count, sinceMonth } = card.change;
     const month = MONTHS[sinceMonth] ?? "";
     const things = families(BOTH, Math.abs(count));
-    if (count > 0) rows.push({ big: `+${number(count)}`, label: `more ${things} than in ${month}` });
-    else if (count < 0) rows.push({ big: number(-count), label: `fewer ${things} than in ${month}` });
-    else rows.push({ big: "+0", label: `${families(BOTH)}, the same number as in ${month}` });
+    rows.push(
+      count > 0
+        ? { big: `+${number(count)}`, label: `more ${things} than in ${month}` }
+        : { big: number(-count), label: `fewer ${things} than in ${month}` },
+    );
   }
   // A year with no snapshot of its own is read from the first snapshot taken after it.
   const snapshots =
@@ -378,9 +384,11 @@ function yearInNumbersWords(card: YearInNumbersCard): YearInNumbersWords {
   const footnote =
     card.created === null
       ? `The files give no created dates. ${capital(snapshots)}.`
-      : card.counted.length === BOTH.length
-        ? `${capital(families(BOTH))}, ${snapshots}.`
-        : `Created and edited count ${families(card.counted)} only. ${capital(snapshots)}.`;
+      : card.undated
+        ? `The files give no created dates for ${families(card.undated.counted)}, so each of their changes counts once. ${capital(snapshots)}.`
+        : card.counted.length === BOTH.length
+          ? `${capital(families(BOTH))}, ${snapshots}.`
+          : `Created and edited count ${families(card.counted)} only. ${capital(snapshots)}.`;
   return { key: "year-in-numbers", name: "Your year in numbers", title: "Your year in numbers", rows, footnote };
 }
 
@@ -397,13 +405,14 @@ function byDates(counted: readonly DatedFamily[], createdKnown = true): string {
 
 function busiestMonthWords(card: BusiestMonthCard): BusiestMonthWords {
   const at = (month: number) => `${MONTHS[month] ?? ""} at ${number(card.months[month] ?? 0)}`;
-  const lowest = card.quietest === card.busiest ? "" : `, lowest in ${at(card.quietest)}`;
+  const lowest = card.quietest === null || card.quietest === card.busiest ? "" : `, lowest in ${at(card.quietest)}`;
   return {
     key: "busiest-month",
     name: "Busiest month",
     lead: "Your busiest month was",
     month: MONTHS[card.busiest] ?? "",
-    detail: `${changes(card.months[card.busiest] ?? 0, card.createdKnown, card.counted)}. Something was launching.`,
+    // One change is no launch, so the sentence is said only for a month with more.
+    detail: `${changes(card.months[card.busiest] ?? 0, card.createdKnown, card.counted)}.${(card.months[card.busiest] ?? 0) > 1 ? " Something was launching." : ""}`,
     chartLabel: `${card.createdKnown ? "Creates and edits" : "Created or edited"} by month: highest in ${at(card.busiest)}${lowest}.`,
     bars: card.months.map((value, month) => {
       const name = MONTHS[month] ?? "";
@@ -717,7 +726,7 @@ function plainFamilies(counted: readonly PlainFamily[]): string {
 function familyGrewWords(card: FamilyGrewCard, zone: string, options: TextOptions): FamilyGrewWords {
   const times = twoTimes(card.first.takenAt, card.last.takenAt, zone);
   const net = card.last.count - card.first.count;
-  const names = hidden("family-grew", options) ? [] : card.newest;
+  const names = hidden("family-grew", options) ? [] : newestThatFit(card.newest);
   const where = card.platform === "cja" ? "data view" : "report suite";
   // The name on the page says what the image says.
   const title = net > 0 ? "The family grew" : net < 0 ? "The family slimmed down" : "The family held steady";
@@ -732,6 +741,25 @@ function familyGrewWords(card: FamilyGrewCard, zone: string, options: TextOption
     removed: { big: card.removed === 0 ? "0" : signed(-card.removed), label: "removed during the year" },
     footnote: `Compared by component ID across ${number(card.snapshots)} snapshots.${times.by === "month" ? "" : daysIn(zone, card.asWritten)}`,
   };
+}
+
+/** The most letters of the newest names on the family grew card, so its box shows them whole. */
+const MOST_NEWEST_LETTERS = 60;
+/** The most letters of the one newest name that is too long for the box. */
+const MOST_NEWEST_NAME = 40;
+
+/** The newest names that fit in the family grew box: the first always, cut when it is too long, then each that fits whole. */
+function newestThatFit(names: readonly string[]): string[] {
+  const [first, ...rest] = names;
+  if (first === undefined) return [];
+  const kept = [cut(first, MOST_NEWEST_NAME)];
+  let used = kept[0]?.length ?? 0;
+  for (const name of rest) {
+    if (used + 2 + name.length > MOST_NEWEST_LETTERS) break;
+    kept.push(name);
+    used += 2 + name.length;
+  }
+  return kept;
 }
 
 const WHOLE = 100;
@@ -937,7 +965,9 @@ export function summaryWords(cards: Cards, options: SummaryOptions): SummaryWord
         : families(yearInNumbers.counted, count);
     // Only "segments, created or edited" fits the tile. Any other family's name is too long, so the
     // line names none, as the busiest month tile beside it does. The year in numbers card names them.
-    if (yearInNumbers.created === null) {
+    if (count === 0) {
+      // A zero is no tile: the summary never celebrates one.
+    } else if (yearInNumbers.created === null) {
       const segmentsAlone = yearInNumbers.counted.length === 1 && yearInNumbers.counted[0] === "segment";
       const small = segmentsAlone ? `${counted}, created or edited` : "created or edited";
       tiles.push({ label: "CHANGES", big: number(count), small });

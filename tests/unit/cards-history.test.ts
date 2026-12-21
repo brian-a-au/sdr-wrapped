@@ -88,6 +88,17 @@ describe("the family grew", () => {
     expect(card?.newest).toEqual(["Bravo", "Zulu", "Alpha"]);
   });
 
+  it("lists a name once when two added components share it", () => {
+    const card = grew(
+      snapshot("2026-01-15", { dimensions: fields("a") }),
+      snapshot("2026-03-15", {
+        dimensions: [field("a"), field("id-1", { name: "Copy" }), field("id-2", { name: "Copy" }), field("id-3", { name: "Other" })],
+      }),
+    );
+    expect(card?.added).toBe(3);
+    expect(card?.newest).toEqual(["Copy", "Other"]);
+  });
+
   it("leaves out a family that one of the two snapshots was made without", () => {
     const card = grew(
       snapshot("2026-01-15", { dimensions: fields("a", "b") }),
@@ -221,12 +232,23 @@ describe("the glow-up", () => {
     ]);
   });
 
-  it("marks no category when none rose", () => {
+  it("shows only the categories that rose, never one that held or fell", () => {
     const card = glow(
-      grade("2026-01-15", { overallPct: 50, categories: [category("Naming", 60), category("Schema", 70)] }),
-      grade("2026-12-15", { overallPct: 70, categories: [category("Naming", 60), category("Schema", 65)] }),
+      grade("2026-01-15", { overallPct: 50, categories: [category("Naming", 60), category("Schema", 70), category("Clarity", 40)] }),
+      grade("2026-12-15", { overallPct: 70, categories: [category("Naming", 60), category("Schema", 65), category("Clarity", 45)] }),
     );
-    expect(card?.categories.map((one) => one.top)).toEqual([false, false]);
+    expect(card?.categories).toEqual([{ name: "Clarity", before: 40, after: 45, top: true }]);
+    // With no category that rose, the card shows the grades alone.
+    const flat = glow(
+      grade("2026-01-15", { overallPct: 50, categories: [category("Naming", 60)] }),
+      grade("2026-12-15", { overallPct: 70, categories: [category("Naming", 55)] }),
+    );
+    expect(flat?.categories).toEqual([]);
+  });
+
+  it("is left out when the letter grade did not change, since its headline is the letter", () => {
+    expect(glow(grade("2026-01-15", { grade: "F", overallPct: 41 }), grade("2026-12-15", { grade: "F", overallPct: 43 }))).toBeNull();
+    expect(glow(grade("2026-01-15", { grade: "C", overallPct: 70 }), grade("2026-12-15", { grade: "C+", overallPct: 78 }))).not.toBeNull();
   });
 
   it("keeps the five categories that rose most, in the order of the last grade", () => {
