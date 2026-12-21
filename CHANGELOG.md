@@ -4,6 +4,18 @@ All notable changes to sdr-wrapped are listed here. The project follows [semanti
 
 ## Unreleased
 
+## 0.6.3 (2026-12-20)
+
+### Fixed
+
+- In a forced colors mode, e.g., Windows high contrast, a pressed switch's knob now takes the system's highlight text color so it stands out against its highlighted track, the player dialog and its progress rail keep a border and visible fill (and stay full at once with reduced motion), and the "Your files stay here" panel keeps a border, its heading bar, and its bullets.
+- "Your cards" and "What was read" are now two separate section landmarks for screen readers. Before, the outer loaded container labelled the controls, the cards, and the file list together as "What was read".
+- `.gitattributes` now pins `tests/unit/scene-lock.json` to LF line endings so a Windows checkout with `core.autocrlf` does not fail the byte-exact scene lock check.
+- `tests/unit/render-scenes.test.ts` now runs `checkScene` with the measure each test uses (including `narrow` and `wide`), and replaces three `approved` stress entries whose word combinations `approvedWords` cannot produce.
+- `tests/e2e/cards.spec.ts` now escapes tag names before building its whole-word regex.
+- `docs/images/player.gif` was re-recorded without the focus ring on "Next" and reduced from 442 kB to 374 kB.
+- No card image changed.
+
 ## 0.6.2 (2026-12-20)
 
 ### Fixed

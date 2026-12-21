@@ -52,10 +52,10 @@
 
       <p id="status" class="status" role="status"></p>
 
-      <section id="loaded" class="loaded" aria-labelledby="files-title" hidden>
+      <div id="loaded" class="loaded" hidden>
         <div id="chips" class="chips"></div>
         <p id="problem" class="problem" role="alert" hidden></p>
-        <div id="cards" class="cards" hidden>
+        <section id="cards" class="cards" aria-labelledby="cards-title" hidden>
           <div class="controls">
             <div class="controls-grid">
               <div class="control">
@@ -106,8 +106,8 @@
           </p>
           <div id="card-list" class="card-list"></div>
           <p id="card-status" class="visually-hidden" role="status"></p>
-        </div>
-        <div class="ledger">
+        </section>
+        <section class="ledger" aria-labelledby="files-title">
           <div class="files-head">
             <h2 id="files-title" class="files-title">
               <button type="button" id="files-toggle" class="files-toggle" aria-expanded="false" aria-controls="files">
@@ -121,8 +121,8 @@
             <button type="button" id="start-over" class="button button-link">Start over</button>
           </div>
           <ul id="files" class="files" hidden></ul>
-        </div>
-      </section>
+        </section>
+      </div>
 
       <div class="start">
         <section id="drop-zone" class="drop-zone" aria-labelledby="drop-title">

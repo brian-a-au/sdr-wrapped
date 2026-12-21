@@ -1244,8 +1244,9 @@ html.is-playing {
 
 /*
  * In a forced colors mode, e.g., Windows high contrast, the system paints every ground alike. A
- * pressed toggle takes the system's highlight, a switch keeps a line around its track and a knob,
- * and a badge keeps its dot.
+ * pressed toggle takes the system's highlight, a switch keeps a line around its track and a knob
+ * that contrasts with it, the player and the privacy panel keep a line and their marks, and a
+ * badge keeps its dot.
  */
 @media (forced-colors: active) {
   .button-small[aria-pressed="true"],
@@ -1256,15 +1257,36 @@ html.is-playing {
     color: HighlightText;
   }
 
-  .switch-track {
+  .switch-track,
+  .player,
+  .player-segment,
+  .privacy {
     border: 1px solid CanvasText;
   }
 
   .switch-knob,
   .file-label::before,
   .file-read .file-label::before,
-  .file-bad .file-label::before {
+  .file-bad .file-label::before,
+  .player-segment.is-full,
+  .privacy-title::before,
+  .privacy li::before {
     forced-color-adjust: none;
     background: CanvasText;
+  }
+
+  .switch[aria-pressed="true"] .switch-knob {
+    background: HighlightText;
+  }
+
+  .player.is-auto .player-segment.is-shown {
+    forced-color-adjust: none;
+    background: linear-gradient(CanvasText, CanvasText) left / 0% 100% no-repeat Canvas;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .player.is-auto .player-segment.is-shown {
+      background: CanvasText;
+    }
   }
 }
