@@ -126,6 +126,7 @@ describe("the cards on the CJA year", () => {
       favoriteIn: [{ family: "calculatedMetric", components: cja.functions.favorite.byFamily.calculatedMetric }],
       inUse: cja.functions.inUse,
       counted: cja.functions.families,
+      fromLaterSnapshot: false,
     });
     // Segments list no function in these files, so they are not counted.
     expect(cards.favoriteFunction?.counted).not.toContain("segment");
@@ -138,6 +139,7 @@ describe("the cards on the CJA year", () => {
       tagged: cja.tags.tagged,
       different: cja.tags.different,
       counted: ["dimension", "metric", "segment", "calculatedMetric"],
+      fromLaterSnapshot: false,
     });
   });
 
@@ -148,6 +150,7 @@ describe("the cards on the CJA year", () => {
       sharedTo: cja.shared.top.count,
       shared: cja.shared.shared,
       counted: cja.shared.families,
+      fromLaterSnapshot: false,
     });
   });
 
@@ -161,6 +164,7 @@ describe("the cards on the CJA year", () => {
       changedThisYear: cja.approved.changedThisYear,
       // Some approved ones were changed in the year, so they did not all hold steady.
       heldSteady: false,
+      fromLaterSnapshot: false,
     });
   });
 
@@ -377,6 +381,7 @@ describe("the cards on the AA year", () => {
       owners: aa.archetype.ownersWhoCreated,
       created: aa.segments.created,
       counted: ["segment"],
+      fromLaterSnapshot: false,
     });
   });
 
@@ -421,6 +426,7 @@ describe("the cards on the AA year", () => {
       tagged: aa.tags.tagged,
       different: aa.tags.different,
       counted: ["dimension", "metric", "segment", "calculatedMetric"],
+      fromLaterSnapshot: false,
     });
   });
 });

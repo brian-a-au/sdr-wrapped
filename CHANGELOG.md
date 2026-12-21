@@ -4,6 +4,14 @@ All notable changes to sdr-wrapped are listed here. The project follows [semanti
 
 ## Unreleased
 
+## 0.7.0 (2026-12-21)
+
+### Changed
+
+- Every single-snapshot card now ends its footnote with `"From a later snapshot."` when a year has no snapshot of its own and is read from the first snapshot taken after it: Your naming style, Favorite function, Top tags, Most shared, Approved, and Your archetype join Summary, Your year in numbers, and Top builders.
+- When "The builder" has no edits, or "The refiner" has no creations (or files give no created dates), Your archetype now shows `"active month this year"` or `"active months this year"` (counted from the same change times as Busiest month) as its second stat so all five archetype cards carry two balanced stats.
+- On the samples, only the 2025 single-snapshot cards changed (naming-style, favorite-function, top-tags, most-shared, approved, and archetype for CJA; naming-style, top-tags, and archetype for AA). No 2026 card image changed.
+
 ## 0.6.4 (2026-12-21)
 
 ### Fixed

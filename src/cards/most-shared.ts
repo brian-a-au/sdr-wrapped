@@ -18,12 +18,14 @@ export interface MostSharedCard {
   shared: number;
   /** The families that give a count of shares, in the order segments, calculated metrics. */
   counted: DatedFamily[];
+  /** True when no snapshot was taken in the year, so the shares come from the first snapshot after it. */
+  fromLaterSnapshot: boolean;
 }
 
 /** The order of the families when all else is level. */
 const FAMILIES: readonly DatedFamily[] = ["segment", "calculatedMetric"];
 
-type Top = Omit<MostSharedCard, "shared" | "counted"> & { id: string };
+type Top = Omit<MostSharedCard, "shared" | "counted" | "fromLaterSnapshot"> & { id: string };
 
 /**
  * True when `a` goes before `b`: more shares first, then a named one before one with no name,
@@ -53,5 +55,12 @@ export function mostShared(view: YearView): MostSharedCard | null {
     if (top === null || before(next, top)) top = next;
   }
   if (top === null) return null;
-  return { family: top.family, name: top.name, sharedTo: top.sharedTo, shared, counted: FAMILIES.filter((family) => counted.has(family)) };
+  return {
+    family: top.family,
+    name: top.name,
+    sharedTo: top.sharedTo,
+    shared,
+    counted: FAMILIES.filter((family) => counted.has(family)),
+    fromLaterSnapshot: view.inYear.length === 0,
+  };
 }

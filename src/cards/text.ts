@@ -314,6 +314,11 @@ function daysIn(zone: string, asWritten: boolean): string {
   return asWritten ? ` Days in ${zone} or as written.` : ` Days in ${zone}.`;
 }
 
+/** Appended to a single-snapshot card's footnote when no snapshot was taken in the year. */
+function laterSnapshot(fromLater: boolean): string {
+  return fromLater ? " From a later snapshot." : "";
+}
+
 /** How a card names two times of one year. */
 interface TwoTimes {
   first: string;
@@ -463,7 +468,7 @@ function topBuildersWords(card: TopBuildersCard, options: TextOptions): TopBuild
       share: most === 0 ? 0 : builder.created / most,
     })),
     // The owners of a year with no snapshot of its own come from a later one, and the footnote says so.
-    footnote: `${capital(families(card.counted))} by owner.${named ? "" : " Names hidden."}${card.fromLaterSnapshot ? " From a later snapshot." : ""}`,
+    footnote: `${capital(families(card.counted))} by owner.${named ? "" : " Names hidden."}${laterSnapshot(card.fromLaterSnapshot)}`,
   };
 }
 
@@ -564,9 +569,9 @@ function namingStyleWords(card: NamingStyleCard): NamingStyleWords {
     examples: EXAMPLE_ORDER.filter((style) => card.styles.includes(style)).map((style) => ({ style, text: EXAMPLE_OF[style] })),
     stats,
     footnote:
-      card.label === "Librarian"
+      (card.label === "Librarian"
         ? `Librarians describe and tag ${share}% or more.`
-        : `Room to grow: Librarians describe and tag ${share}%.`,
+        : `Room to grow: Librarians describe and tag ${share}%.`) + laterSnapshot(card.fromLaterSnapshot),
   };
 }
 
@@ -616,7 +621,7 @@ function favoriteFunctionWords(card: FavoriteFunctionCard): FavoriteFunctionWord
       count: components(one.components),
       share: most === 0 ? 0 : one.components / most,
     })),
-    footnote: `${capital(familyNames(card.counted))}, by the functions they use.`,
+    footnote: `${capital(familyNames(card.counted))}, by the functions they use.${laterSnapshot(card.fromLaterSnapshot)}`,
   };
 }
 
@@ -638,7 +643,7 @@ function topTagsWords(card: TopTagsCard, options: TextOptions): TopTagsWords {
       count: components(tag.components),
       share: most === 0 ? 0 : tag.components / most,
     })),
-    footnote: `${capital(familyNames(card.counted))}, by tag.${hide ? " Tags hidden." : ""}`,
+    footnote: `${capital(familyNames(card.counted))}, by tag.${hide ? " Tags hidden." : ""}${laterSnapshot(card.fromLaterSnapshot)}`,
   };
 }
 
@@ -653,7 +658,7 @@ function mostSharedWords(card: MostSharedCard, options: TextOptions): MostShared
     component: hidden("most-shared", options) ? null : card.name,
     detail: `Shared with ${number(card.sharedTo)} ${people}.`,
     stat: { big: number(card.shared), label: `${families(card.counted, card.shared)} shared with others` },
-    footnote: `${capital(families(card.counted))}, by how many people or groups each is shared with.`,
+    footnote: `${capital(families(card.counted))}, by how many people or groups each is shared with.${laterSnapshot(card.fromLaterSnapshot)}`,
   };
 }
 
@@ -690,7 +695,7 @@ function approvedWords(card: ApprovedCard): ApprovedWords {
         : card.byFamily.map(({ family, approved }) => ({ big: number(approved), label: families([family], approved) })),
     thisYear: changedLine(card.approved, changed, card.heldSteady),
     // The footnote names the families of the headline, so it never points at a family with none approved.
-    footnote: `${capital(families(named))}, by approval, from cja_auto_sdr.`,
+    footnote: `${capital(families(named))}, by approval, from cja_auto_sdr.${laterSnapshot(card.fromLaterSnapshot)}`,
   };
 }
 
@@ -773,6 +778,11 @@ function createdRow(created: number, counted: readonly DatedFamily[]): Row {
   return { big: number(created), label: `${families(counted, created)} created` };
 }
 
+/** Shown as the second stat of The builder or The refiner when the other count is zero or unknown. */
+function activeMonthsRow(months: number): Row {
+  return { big: number(months), label: months === 1 ? "active month this year" : "active months this year" };
+}
+
 /**
  * The words of each archetype: the label, one sentence that says why, and the numbers its rule
  * read. Each sentence celebrates. None compares the person with anyone, and a count of none is
@@ -804,7 +814,7 @@ function archetypeWords(card: ArchetypeCard): ArchetypeWords {
           { big: functions, label: "different functions in use" },
           { big: score, label: `highest complexity score in the data view, of ${MAX_SCORE}` },
         ],
-        footnote: `${capital(familyNames(card.counted))} in the data view, built in any year, from cja_auto_sdr.`,
+        footnote: `${capital(familyNames(card.counted))} in the data view, built in any year, from cja_auto_sdr.${laterSnapshot(card.fromLaterSnapshot)}`,
       };
     }
     case "The collaborator": {
@@ -817,7 +827,7 @@ function archetypeWords(card: ArchetypeCard): ArchetypeWords {
           { big: number(card.owners), label: `${card.owners === 1 ? "person" : "people"} who created ${things}` },
           createdRow(card.created, card.counted),
         ],
-        footnote: `${capital(things)}, by owner. No one is named.`,
+        footnote: `${capital(things)}, by owner. No one is named.${laterSnapshot(card.fromLaterSnapshot)}`,
       };
     }
     case "The builder": {
@@ -826,8 +836,8 @@ function archetypeWords(card: ArchetypeCard): ArchetypeWords {
       return {
         ...common,
         why: `${why}. You spent the year making something new.`,
-        stats: [createdRow(card.created, card.counted), ...(card.edited === 0 ? [] : [editsRow(card.edited)])],
-        footnote: byDates(card.counted),
+        stats: [createdRow(card.created, card.counted), card.edited === 0 ? activeMonthsRow(card.activeMonths) : editsRow(card.edited)],
+        footnote: `${byDates(card.counted)}${laterSnapshot(card.fromLaterSnapshot)}`,
       };
     }
     case "The refiner": {
@@ -837,8 +847,11 @@ function archetypeWords(card: ArchetypeCard): ArchetypeWords {
         return {
           ...common,
           why: `${changed}. You spent the year shaping what you have.`,
-          stats: [{ big: number(card.edited), label: `${families(card.counted, card.edited)} created or edited` }],
-          footnote: byDates(card.counted, false),
+          stats: [
+            { big: number(card.edited), label: `${families(card.counted, card.edited)} created or edited` },
+            activeMonthsRow(card.activeMonths),
+          ],
+          footnote: `${byDates(card.counted, false)}${laterSnapshot(card.fromLaterSnapshot)}`,
         };
       }
       const edits = plural(card.edited, "edit", "edits");
@@ -846,8 +859,8 @@ function archetypeWords(card: ArchetypeCard): ArchetypeWords {
       return {
         ...common,
         why: `${why}. You spent the year making what you have better.`,
-        stats: [editsRow(card.edited), ...(card.created === 0 ? [] : [createdRow(card.created, card.counted)])],
-        footnote: byDates(card.counted),
+        stats: [editsRow(card.edited), card.created === 0 ? activeMonthsRow(card.activeMonths) : createdRow(card.created, card.counted)],
+        footnote: `${byDates(card.counted)}${laterSnapshot(card.fromLaterSnapshot)}`,
       };
     }
     case "The keeper":
