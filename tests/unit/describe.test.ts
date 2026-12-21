@@ -29,6 +29,7 @@ import { buildModel } from "../../src/read/build-model.ts";
 import type { Loaded, Model } from "../../src/read/model.ts";
 import { readFile } from "../../src/read/read-file.ts";
 import { loadFixtures, modelOf } from "./helpers/fixtures.ts";
+import { at as day, built, modelOf as modelOfSnapshots, snapshot } from "./helpers/model.ts";
 import { aaSnapshot, cjaOutput, graderOutput, text } from "./helpers/samples.ts";
 
 type Json = Record<string, unknown>;
@@ -458,12 +459,19 @@ describe("altText", () => {
     if (odd.familyGrew) odd.familyGrew.newest = ["ACME: WEB", "Builds / Reports", "Return to"];
     if (odd.topTags)
       odd.topTags.tags = odd.topTags.tags.map((tag, index) => ({ ...tag, name: ["PII: EMAIL", "A / B", "Opt in to"][index] ?? tag.name }));
-    // The CJA year with approved ones that held steady, so the approved card has that line.
-    const steady: Cards = structuredClone(cjaCards);
-    if (steady.approved) {
-      steady.approved.changedThisYear = 0;
-      steady.approved.heldSteady = true;
-    }
+    // A made-up year whose approved ones held steady, so the approved card has that line.
+    const steady = buildCards(
+      modelOfSnapshots(
+        snapshot("2026-06-30", {
+          segments: [
+            built("old", { name: "Old visits", created: day("2020-01-01"), modified: day("2024-05-01"), approved: true }),
+            built("older", { name: "Older visits", created: day("2019-01-01"), modified: day("2019-01-01"), approved: true }),
+            built("new", { name: "New visits", owner: "Ana P.", created: day("2026-02-01"), modified: day("2026-02-01"), approved: false }),
+          ],
+        }),
+      ),
+      year,
+    );
     const optionSets: Array<[string, TextOptions]> = [
       ["as shown", {}],
       ["with names and tags hidden", { hideNames: new Set(CARDS_WITH_NAMES) }],

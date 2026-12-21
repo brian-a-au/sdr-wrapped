@@ -874,6 +874,14 @@ function steady() {
   ];
 }
 
+/** A snapshot of the steady segments in the year, then one after it in which "old" was last modified at this time. */
+function seenAfterYear(modified: string) {
+  return modelOf(
+    snapshot("2026-03-31", { segments: steady() }),
+    snapshot("2027-02-01", { segments: steady().map((one) => (one.id === "old" ? { ...one, modified } : one)) }),
+  );
+}
+
 /** The words of the approved card of a year. */
 function thisYear(model: ReturnType<typeof modelOf>, year = YEAR) {
   return cardWords(buildCards(model, year)).find((one) => one.key === "approved");
@@ -1008,6 +1016,37 @@ describe("approved", () => {
       const model = modelOf(snapshot("2026-06-30", { segments }));
       expect(buildCards(model, YEAR).approved).toMatchObject({ approved: 3, changedThisYear: 1, heldSteady: false });
       expect(thisYear(model)).toMatchObject({ thisYear: "1 of them was created or edited this year." });
+    });
+
+    it("is not said when an approved one was created this year, even with its dates read and the year's own snapshot", () => {
+      // Odd dates, a creation in the year with a modified date before it: only the count of the year stops the line.
+      const segments = [...steady(), built("odd", { created: at("2026-02-01"), modified: at("2025-06-01"), approved: true })];
+      const model = modelOf(snapshot("2026-06-30", { segments }));
+      expect(buildCards(model, YEAR).approved).toMatchObject({ approved: 3, changedThisYear: 1, heldSteady: false });
+      expect(thisYear(model)).toMatchObject({ thisYear: "1 of them was created or edited this year." });
+    });
+
+    it("is not said when a later snapshot of the year shows an edit", () => {
+      const later = steady().map((one) => (one.id === "old" ? { ...one, modified: at("2026-09-01") } : one));
+      const model = modelOf(snapshot("2026-03-31", { segments: steady() }), snapshot("2026-10-31", { segments: later }));
+      expect(buildCards(model, YEAR).approved).toMatchObject({ approved: 2, changedThisYear: 1, heldSteady: false });
+    });
+
+    it("reads each approved one's newest modified date across all the snapshots, also those after the year", () => {
+      // A snapshot in the year, then one after it: an edit between them is hidden, and the newer date shows it may be.
+      expect(buildCards(seenAfterYear(at("2027-01-15")), YEAR).approved).toMatchObject({
+        approved: 2,
+        changedThisYear: 0,
+        heldSteady: false,
+      });
+      expect(thisYear(seenAfterYear(at("2027-01-15")))).toMatchObject({ thisYear: "" });
+      // The newer date is still before the year, so nothing changed in it.
+      expect(buildCards(seenAfterYear(at("2025-11-01")), YEAR).approved).toMatchObject({
+        approved: 2,
+        changedThisYear: 0,
+        heldSteady: true,
+      });
+      expect(thisYear(seenAfterYear(at("2025-11-01")))).toMatchObject({ thisYear: "All of them held steady this year, with no edits." });
     });
 
     it("is not said when an approved one was last changed after the year", () => {

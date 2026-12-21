@@ -20,8 +20,9 @@ export interface ApprovedCard {
   changedThisYear: number;
   /**
    * True when the approved ones are known to have held steady through the year: none was created
-   * or edited in it, each has a modified date from before the year, and the year has a snapshot
-   * of its own. A later snapshot shows only the last edit of each, so it cannot tell.
+   * or edited in it, the newest modified date any snapshot gives for each is from before the year,
+   * and the year has a snapshot of its own. A snapshot shows only the last edit of each, so a
+   * newer date in a later snapshot, or none at all, cannot tell.
    */
   heldSteady: boolean;
 }
@@ -39,7 +40,9 @@ export function approved(view: YearView): ApprovedCard | null {
     yes += 1;
     byFamily.set(family, (byFamily.get(family) ?? 0) + 1);
     if (changed.has(keyOf(family, component.id))) changedThisYear += 1;
-    if (component.modified === null || view.dateOf(component.modified).year >= view.year) allBefore = false;
+    // The newest modified date of any snapshot, also one after the year: an edit in the year can hide behind it.
+    const modified = view.lastModified.get(keyOf(family, component.id));
+    if (modified === undefined || view.dateOf(modified).year >= view.year) allBefore = false;
   }
   if (yes === 0) return null;
   return {
