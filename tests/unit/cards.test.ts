@@ -301,7 +301,16 @@ describe("top builders", () => {
       created: 5,
       ownersAreNames: true,
       counted: ["segment"],
+      fromLaterSnapshot: false,
     });
+  });
+
+  it("says when the year has no snapshot of its own and is read from a later one", () => {
+    const segments = [built("a", { created: at("2025-06-01"), owner: "Owner A" })];
+    const later = modelOf(snapshot("2026-04-30", { segments }));
+    expect(buildCards(later, YEAR - 1).topBuilders).toMatchObject({ owners: 1, created: 1, fromLaterSnapshot: true });
+    const own = modelOf(snapshot("2025-12-30", { segments }), snapshot("2026-04-30", { segments }));
+    expect(buildCards(own, YEAR - 1).topBuilders).toMatchObject({ owners: 1, created: 1, fromLaterSnapshot: false });
   });
 
   it("counts every person who created and what they created, also past the fifth, and leaves a component with no owner out of both", () => {
@@ -354,6 +363,7 @@ describe("top builders", () => {
       created: 1,
       ownersAreNames: true,
       counted: ["segment"],
+      fromLaterSnapshot: false,
     });
     const segments = ["Owner A", "Owner B", "Owner C", "Owner D"].map((owner, index) =>
       built(`s${index}`, { created: at("2026-01-05"), owner }),

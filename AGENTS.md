@@ -92,6 +92,7 @@ Run `npm run check:all` before each push. The pre-push hook (`.githooks/pre-push
 - **The glow-up compares two grades only when their rubric pack and version match**, and only shows a rise. It says "by sdr-grader's rubric" and names the pack version. A finding's ID never goes on a card.
 - **One snapshot can have grades from more than one rubric pack.** The model keeps one grade for each pack and version at each time. The glow-up takes the pack with the latest grade, the first by name when two are level, and names the pack when there is more than one.
 - **The summary's footnote says where its tiles are from**: "From 2 snapshots." for snapshots taken in the year, "From a later snapshot." for a year read from a snapshot taken after it, and its grades only when no snapshot was taken in or after the year.
+- **Top builders' footnote ends "From a later snapshot." when no snapshot was taken in the year**, e.g., "Segments and calculated metrics by owner. Names hidden. From a later snapshot." The card says so in `fromLaterSnapshot` (`top-builders.ts`). The lead stays as it is, since it counts what was created in the year.
 - **Change a naming label's threshold in `NAMING_RULES`**, and keep a unit test for each label.
 - **Change an archetype's threshold in `ARCHETYPE_RULES`**, and keep a unit test for each label.
 

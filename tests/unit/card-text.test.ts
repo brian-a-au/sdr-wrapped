@@ -218,6 +218,20 @@ describe("the words of the cards on the CJA year", () => {
     expect(named?.footnote).toBe("Segments and calculated metrics by owner.");
   });
 
+  it("top builders, read from a later snapshot in a year with none of its own, names off and on", () => {
+    const later = buildCards(model, YEAR - 1);
+    expect(byKey(cardTexts(later))["top-builders"]?.footnote).toBe(
+      "Segments and calculated metrics by owner. Names hidden. From a later snapshot.",
+    );
+    expect(byKey(cardTexts(later, { showNames: true }))["top-builders"]?.footnote).toBe(
+      "Segments and calculated metrics by owner. From a later snapshot.",
+    );
+    // The lead counts the creations of that year, so it stays as it is.
+    expect(byKey(cardTexts(later))["top-builders"]?.lines[0]).toMatch(
+      /^\d+ people created \d+ segments and calculated metrics this year\.$/,
+    );
+  });
+
   it("vintage award", () => {
     expect(cards.vintage).toMatchObject({
       lines: [
@@ -474,6 +488,15 @@ describe("the words of the cards on the AA year", () => {
     ]);
   });
 
+  it("say on top builders when the year is read from a later snapshot, names off and on", () => {
+    const later = buildCards(model, YEAR - 1);
+    expect(byKey(cardTexts(later))["top-builders"]?.footnote).toBe("Segments by owner. Names hidden. From a later snapshot.");
+    // An AA owner is a number, so the names stay hidden even with names on.
+    expect(byKey(cardTexts(later, { showNames: true }))["top-builders"]?.footnote).toBe(
+      "Segments by owner. Names hidden. From a later snapshot.",
+    );
+  });
+
   it("never show an owner number, even with names turned on", () => {
     const named = cardTexts(buildCards(model, YEAR), { showNames: true });
     expect(byKey(named)["top-builders"]).toMatchObject({
@@ -506,6 +529,7 @@ describe("the words for other numbers", () => {
           created: 1,
           ownersAreNames: true,
           counted: ["calculatedMetric"],
+          fromLaterSnapshot: false,
         },
         mostComplex: { family: "segment", name: "One", score: 41.5, functionsUsed: [], metricReferences: 1 },
         namingStyle: {

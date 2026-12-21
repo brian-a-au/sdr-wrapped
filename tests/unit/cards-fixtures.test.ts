@@ -75,6 +75,7 @@ describe("the cards on the CJA year", () => {
       created: cja.topBuilders.created,
       ownersAreNames: true,
       counted: ["segment", "calculatedMetric"],
+      fromLaterSnapshot: false,
     });
   });
 
@@ -290,6 +291,7 @@ describe("the cards on one CJA snapshot", () => {
       created: cja.topBuilders.created,
       ownersAreNames: true,
       counted: ["segment", "calculatedMetric"],
+      fromLaterSnapshot: false,
     });
     expect(december.vintage).toMatchObject({ family: cja.oldest.kind, name: cja.oldest.name, fullYears: 7 });
     expect(december.mostComplex).toMatchObject({
@@ -348,6 +350,7 @@ describe("the cards on the AA year", () => {
       owners: aa.topBuilders.owners,
       created: aa.topBuilders.created,
       ownersAreNames: false,
+      fromLaterSnapshot: false,
       counted: ["segment"],
     });
   });
@@ -436,6 +439,17 @@ describe("the cards for another year", () => {
     expect(cards.namingStyle?.names).toBe(
       cja.january.dimensions + cja.january.metrics + cja.january.segments + cja.january.calculatedMetrics,
     );
+  });
+
+  it("say on top builders that a year with no snapshot of its own is read from a later one", () => {
+    // Every snapshot of both samples was taken in the year, so the year before has none.
+    for (const times of [cja.snapshotTimes, aa.snapshotTimes])
+      expect(times.every((time: string) => time.startsWith(String(YEAR)))).toBe(true);
+    expect(buildCards(model, YEAR - 1).topBuilders).toMatchObject({ fromLaterSnapshot: true });
+    expect(buildCards(model, YEAR).topBuilders).toMatchObject({ fromLaterSnapshot: false });
+    const aaModel = modelOf(loadFixtures("aa"));
+    expect(buildCards(aaModel, YEAR - 1).topBuilders).toMatchObject({ fromLaterSnapshot: true });
+    expect(buildCards(aaModel, YEAR).topBuilders).toMatchObject({ fromLaterSnapshot: false });
   });
 });
 

@@ -461,7 +461,8 @@ function topBuildersWords(card: TopBuildersCard, options: TextOptions): TopBuild
       count: `${number(builder.created)} created`,
       share: most === 0 ? 0 : builder.created / most,
     })),
-    footnote: `${capital(families(card.counted))} by owner.${named ? "" : " Names hidden."}`,
+    // The owners of a year with no snapshot of its own come from a later one, and the footnote says so.
+    footnote: `${capital(families(card.counted))} by owner.${named ? "" : " Names hidden."}${card.fromLaterSnapshot ? " From a later snapshot." : ""}`,
   };
 }
 

@@ -1384,6 +1384,15 @@ describe("scenes with words that are hard to fit", () => {
       footnote: "Segments and calculated metrics by owner. Names hidden.",
     },
     {
+      // A year with no snapshot of its own: the longest footnote the card writes.
+      key: "top-builders",
+      name: "Top builders",
+      title: "Top builders",
+      lead: builders,
+      rows: builderRows([long, sentence, "A", "Builder 4", "Builder 5"]),
+      footnote: "Segments and calculated metrics by owner. Names hidden. From a later snapshot.",
+    },
+    {
       key: "top-tags",
       name: "Top tags",
       title: "Top tags",
