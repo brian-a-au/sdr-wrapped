@@ -6,6 +6,8 @@
  * - JSON output and a snapshot of one day, where the snapshot holds no derived fields;
  * - an owner whose name is an ID, long tags, long names in capitals and a name two components share;
  * - a dash that stands alone in the name of the data view;
+ * - NaN values, which older versions of cja_auto_sdr write and JSON does not allow, in the March file;
+ * - two grades of one letter, with a rise of more than 5 points;
  * - one approved segment, and no change in many months.
  *
  * Every value is made up. The page never loads these files: only the tests read them.
@@ -103,9 +105,33 @@ function output(time: string, dimensions: object[], segments: object[], calculat
   };
 }
 
+/** A grade of the data view, in the shape of sdr-grader JSON output. */
+const grade = (month: string, percent: number, naming: number) => ({
+  schema_version: 1,
+  id: `SHAPES-2026-${month}`,
+  instance_name: SHAPES_DATA_VIEW.name,
+  instance_id: SHAPES_DATA_VIEW.id,
+  grade: "D",
+  overall_pct: percent,
+  adapter: { platform: "CJA", tool: "cja_auto_sdr", version: "sample" },
+  rubric: { pack: "shapes", version: "1.0" },
+  generated_at: `2026-${month}-15T14:00:00Z`,
+  generated_at_source: "snapshot",
+  categories: [
+    { name: "Naming", pct: naming, grade: "D" },
+    { name: "Descriptions", pct: 60, grade: "D" },
+  ],
+  findings: [],
+});
+
+/** Stands for a NaN until the file is text, since JSON.stringify writes a NaN as null. */
+const NAN = "<NaN>";
+
 export function shapeFiles() {
   const [oldRate] = CALCULATED_METRICS.slice(-1);
-  const march = output("2026-03-05 14:00:00 UTC", MARCH_DIMENSIONS, [OLD], [oldRate ?? {}]);
+  // The page does not read `required`. It reads the description, and takes a NaN as none.
+  const withNaN = MARCH_DIMENSIONS.map((dimension) => ({ ...dimension, description: NAN, required: NAN }));
+  const march = output("2026-03-05 14:00:00 UTC", withNaN, [OLD], [oldRate ?? {}]);
   const december = output("2026-12-15 14:00:00 UTC", DECEMBER_DIMENSIONS, SEGMENTS, CALCULATED_METRICS);
   // Saved two minutes after the JSON output, so it is the newest file of the year.
   const snapshot = {
@@ -125,7 +151,9 @@ export function shapeFiles() {
     ["shapes/shapes-sdr-2026-03.json", march],
     ["shapes/shapes-sdr-2026-12.json", december],
     ["shapes/shapes-snapshot-2026-12.json", snapshot],
-  ].map(([file, content]) => [file as string, `${JSON.stringify(content)}\n`]);
+    ["shapes/shapes-grade-2026-03.json", grade("03", 61, 40)],
+    ["shapes/shapes-grade-2026-12.json", grade("12", 68, 72)],
+  ].map(([file, content]) => [file as string, `${JSON.stringify(content).replaceAll(`"${NAN}"`, "NaN")}\n`]);
   const expected = {
     implementation: { platform: "cja", ...SHAPES_DATA_VIEW },
     year: 2026,
@@ -144,6 +172,8 @@ export function shapeFiles() {
     tag: { name: LONG_TAG, components: 2 },
     fields: { march: 3, december: 6, added: 3, removed: 0, newest: [REPEATED, SECOND] },
     approved: 1,
+    grades: { grade: "D", first: 61, last: 68, rose: [{ name: "Naming", before: 40, after: 72 }] },
+    filesWithNaN: ["shapes-sdr-2026-03.json"],
   };
   return { files, expected };
 }

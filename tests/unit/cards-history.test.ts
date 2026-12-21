@@ -246,8 +246,14 @@ describe("the glow-up", () => {
     expect(flat?.categories).toEqual([]);
   });
 
-  it("is left out when the letter grade did not change, since its headline is the letter", () => {
-    expect(glow(grade("2026-01-15", { grade: "F", overallPct: 41 }), grade("2026-12-15", { grade: "F", overallPct: 43 }))).toBeNull();
+  it("needs a rise of 5 points when the letter grade did not change", () => {
+    const within = (from: number, to: number) =>
+      glow(grade("2026-01-15", { grade: "F", overallPct: from }), grade("2026-12-15", { grade: "F", overallPct: to }));
+    expect(within(41, 43)).toBeNull();
+    expect(within(41, 45)).toBeNull();
+    expect(within(41, 46)).toMatchObject({ first: { percent: 41 }, last: { percent: 46 } });
+    expect(within(46, 41)).toBeNull();
+    // A new letter needs no more than a rise that shows.
     expect(glow(grade("2026-01-15", { grade: "C", overallPct: 70 }), grade("2026-12-15", { grade: "C+", overallPct: 78 }))).not.toBeNull();
   });
 

@@ -235,6 +235,30 @@ const ARROW = {
   ],
 } as const;
 
+/** A round seal with a check mark in it, both as filled shapes. */
+export function seal(size: number, ground: string, mark: string): Block {
+  const at = (x: number, y: number, fromX: number, fromY: number, toX: number, toY: number) =>
+    capsule(x + fromX * size, y + fromY * size, x + toX * size, y + toY * size, 0.09 * size);
+  const disc = shape(size, size, { fill: ground, radii: size / 2 });
+  return {
+    ...disc,
+    draw: (x, y) => [
+      ...disc.draw(x, y),
+      {
+        kind: "shape",
+        d: `${at(x, y, 0.29, 0.52, 0.44, 0.67)} ${at(x, y, 0.44, 0.67, 0.72, 0.36)}`,
+        x: round(x + 0.245 * size),
+        y: round(y + 0.315 * size),
+        width: round(0.52 * size),
+        height: round(0.4 * size),
+        fill: mark,
+        stroke: null,
+        strokeWidth: 0,
+      },
+    ],
+  };
+}
+
 /** An arrow that points right, as wide as given and in the mockup's proportions. */
 export function arrow(width: number, fill: string): Block {
   const scale = width / ARROW.width;

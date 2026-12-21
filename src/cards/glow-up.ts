@@ -39,6 +39,14 @@ export interface GlowUpCard {
   grades: number;
 }
 
+/** The least rise, in whole points, that is a glow-up when the letter grade stays the same. */
+const LEAST_RISE_IN_LETTER = 5;
+
+/** True when two grades have one letter, so the letters cannot show the rise and the card shows the percents. */
+export function sameLetter(a: Pick<Grade, "grade">, b: Pick<Grade, "grade">): boolean {
+  return a.grade.trim() === b.grade.trim();
+}
+
 /** The pack and version of a grade as one key, or null when the file does not give both. */
 function rubricOf(grade: Grade): string | null {
   return grade.rubricPack === null || grade.rubricVersion === null ? null : JSON.stringify([grade.rubricPack, grade.rubricVersion]);
@@ -59,9 +67,11 @@ function compared(grades: readonly Grade[], order: (a: string, b: string) => num
   const rises = [...byRubric].flatMap(([key, list]) => {
     const first = list[0];
     const last = list.at(-1);
-    // The card shows whole percents, so the rise must show in them. Its headline is the letter grade, so the letter must change too: "F to F" is no glow-up.
-    if (!first || !last || first === last || Math.round(last.overallPct) <= Math.round(first.overallPct)) return [];
-    if (first.grade.trim() === last.grade.trim()) return [];
+    // The card shows whole percents, so the rise must show in them.
+    if (!first || !last || first === last) return [];
+    const rise = Math.round(last.overallPct) - Math.round(first.overallPct);
+    // Within one letter, a small rise is no glow-up: "F to F" says nothing.
+    if (rise <= 0 || (sameLetter(first, last) && rise < LEAST_RISE_IN_LETTER)) return [];
     return [{ key, first, last, count: list.length }];
   });
   const chosen = rises.toSorted((a, b) => order(b.last.generatedAt, a.last.generatedAt) || byCodeUnit(a.key, b.key))[0];

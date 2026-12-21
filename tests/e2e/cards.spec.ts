@@ -534,7 +534,7 @@ test("the shapes of real files are drawn whole with the real fonts, in both shap
     page,
     readdirSync(fixture("shapes")).map((file) => fixture("shapes", file)),
   );
-  await expect(page.locator("#files .file")).toHaveCount(shapes.snapshots);
+  await expect(page.locator("#files .file")).toHaveCount(shapes.snapshots + 2);
   for (const shape of ["square", "story"]) {
     await page.locator("#shape-select").selectOption(shape);
     const texts = await page.locator("#card-list article svg text").allTextContents();

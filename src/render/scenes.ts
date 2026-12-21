@@ -29,7 +29,24 @@ import {
   type VintageWords,
   type YearInNumbersWords,
 } from "../cards/text.ts";
-import { arrow, type Block, boxed, column, ends, fit, flow, layers, row, shape, spread, text, textWidth, within, wrap } from "./layout.ts";
+import {
+  arrow,
+  type Block,
+  boxed,
+  column,
+  ends,
+  fit,
+  flow,
+  layers,
+  row,
+  seal,
+  shape,
+  spread,
+  text,
+  textWidth,
+  within,
+  wrap,
+} from "./layout.ts";
 import { COLORS, type Font, type Measure, type Scene, type Shape, SIZE, STORY_HEIGHT } from "./scene.ts";
 
 /** What every card shows besides its own words. */
@@ -675,19 +692,26 @@ function mostShared(measure: Measure, words: MostSharedWords, context: SceneCont
 /** The colors of each family's approved count on the ink ground. */
 const APPROVED_STATS: StatColors = { rule: COLORS.ruleOnInk, big: COLORS.paper, label: COLORS.onInk };
 
+/** The seal beside the approved count, and the least space between the two. */
+const SEAL_SIZE = 260;
+const SEAL_GAP = 48;
+
 function approvedGroups(measure: Measure, words: ApprovedWords, context: SceneContext): Grouped {
   const theme = INK;
+  const big = fit(measure, words.big, {
+    spacing: TIGHT,
+    font: heading(0),
+    sizes: NUMBER_SIZES[1] ?? [],
+    fill: COLORS.lime,
+    maxWidth: WIDTH,
+    maxLines: 1,
+    lineHeight: 0.95,
+  });
+  // With no count for each family under it, the number has a seal at its right, when there is room, so a small count does not stand on an empty card.
+  const sealed = words.split.length === 0 && big.width + SEAL_GAP + SEAL_SIZE <= WIDTH;
   const top = column(
     [
-      fit(measure, words.big, {
-        spacing: TIGHT,
-        font: heading(0),
-        sizes: NUMBER_SIZES[1] ?? [],
-        fill: COLORS.lime,
-        maxWidth: WIDTH,
-        maxLines: 1,
-        lineHeight: 0.95,
-      }),
+      sealed ? row([within(big, WIDTH - SEAL_SIZE, big.height), seal(SEAL_SIZE, COLORS.lime, COLORS.ink)], 0, "center") : big,
       text(measure, words.label, { font: body(48), fill: theme.text, maxWidth: WIDTH, maxLines: 3 }),
     ],
     24,
@@ -1100,13 +1124,14 @@ function glowUp(measure: Measure, words: GlowUpWords, context: SceneContext): Sc
   const theme = INK;
   const pointer = arrow(100, COLORS.lime);
   const room = (WIDTH - pointer.width - 2 * ARROW_GAP) / 2;
-  // Each grade sits on a pill: the earlier one on paper, the later one on lime.
+  // Each grade, or each percent, sits on a pill, and the two share one size.
+  const size = sharedSize(measure, [words.before, words.after], [150, 120, 96, 72], room - 2 * PILL_PAD_X);
+  // The earlier one on paper, the later one on lime.
   const grade = (content: string, ground: string) =>
     boxed(
-      fit(measure, content, {
+      text(measure, content, {
         spacing: TIGHT,
-        font: heading(0),
-        sizes: [150, 120, 96, 72],
+        font: heading(size),
         fill: COLORS.ink,
         maxWidth: room - 2 * PILL_PAD_X,
         maxLines: 1,

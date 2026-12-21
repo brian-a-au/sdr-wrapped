@@ -12,7 +12,7 @@ import type { BusiestDayCard } from "./busiest-day.ts";
 import type { BusiestMonthCard } from "./busiest-month.ts";
 import type { FamilyGrewCard, PlainFamily } from "./family-grew.ts";
 import type { FavoriteFunctionCard, FunctionFamily } from "./favorite-function.ts";
-import type { GlowUpCard } from "./glow-up.ts";
+import { type GlowUpCard, sameLetter } from "./glow-up.ts";
 import type { Cards } from "./index.ts";
 import type { MostComplexCard } from "./most-complex.ts";
 import type { MostSharedCard } from "./most-shared.ts";
@@ -779,6 +779,7 @@ function glowUpWords(card: GlowUpCard, zone: string): GlowUpWords {
       : [`${number(card.findingsStopped)} ${card.findingsStopped === 1 ? "finding" : "findings"} stopped firing.`];
   // The bars are explained only when there are bars.
   const bars = card.categories.length === 0 ? [] : [`White mark: ${times.first}. Bar: ${times.last}.`];
+  const percents = sameLetter(card.first, card.last);
   // A pack version is text from a file. A long one is cut, so the line that follows it stays on the card.
   const version = cut(card.rubricVersion, MOST_VERSION);
   // The pack is named only when the files hold more than one, as the mockup shows the version alone.
@@ -787,9 +788,12 @@ function glowUpWords(card: GlowUpCard, zone: string): GlowUpWords {
     key: "glow-up",
     name: "Glow-up",
     title: "The glow-up",
-    before: card.first.grade,
-    after: card.last.grade,
-    detail: `${card.first.percent}% ${times.inFirst}, ${card.last.percent}% ${times.inLast}.`,
+    // With one letter for both, the percents are the headline, and the letter is not said.
+    before: percents ? `${card.first.percent}%` : card.first.grade,
+    after: percents ? `${card.last.percent}%` : card.last.grade,
+    detail: percents
+      ? `${card.last.percent - card.first.percent} points higher ${times.inLast} than ${times.inFirst}.`
+      : `${card.first.percent}% ${times.inFirst}, ${card.last.percent}% ${times.inLast}.`,
     categories: card.categories.map((category) => ({
       name: category.name,
       before: category.before / WHOLE,
@@ -993,11 +997,12 @@ export function summaryWords(cards: Cards, options: SummaryOptions): SummaryWord
     else tiles.push({ label: net < 0 ? "CHANGED BY" : "GREW BY", big: signed(net), small });
   }
   if (glowUp) {
-    tiles.push({
-      label: "GLOW-UP",
-      big: `${glowUp.first.grade} to ${glowUp.last.grade}`,
-      small: `${glowUp.first.percent}% to ${glowUp.last.percent}%`,
-    });
+    const range = `${glowUp.first.percent}% to ${glowUp.last.percent}%`;
+    tiles.push(
+      sameLetter(glowUp.first, glowUp.last)
+        ? { label: "GLOW-UP", big: range, small: `${glowUp.last.percent - glowUp.first.percent} points higher` }
+        : { label: "GLOW-UP", big: `${glowUp.first.grade} to ${glowUp.last.grade}`, small: range },
+    );
   }
   // The vintage award and the most complex build get a tile when there is room left.
   if (vintage) {
