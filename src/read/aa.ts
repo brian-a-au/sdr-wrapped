@@ -92,7 +92,28 @@ function readParts(problems: Problems, data: Json, parts: Parts): Read<Snapshot>
     holds: aaHolds(data, all),
   };
   if (problems.message !== null) return { ok: false, message: problems.message };
-  return { ok: true, value: snapshot, notes: notesOf(problems, time?.zoneGuessed ?? null, "snapshot") };
+  const notes = notesOf(problems, time?.zoneGuessed ?? null, "snapshot");
+  return { ok: true, value: snapshot, notes: hasNoCustom(snapshot) ? [...notes, NO_CUSTOM_NOTE] : notes };
+}
+
+export const NO_CUSTOM_NOTE =
+  "This file has no eVars, props or custom events. If your report suite has them, the login that made this file may not be allowed to see them, and the cards count less than there is.";
+
+/** The ID of an eVar, a prop or a custom event, and of what comes with one, e.g., "variables/entryprop1" or "metrics/evar1instances". */
+const CUSTOM = /^(?:variables|metrics)\/(?:entry|exit)?(?:evar|prop|event)\d/;
+/**
+ * The IDs of Adobe's own that even a login with little access sees. "variables/page" and
+ * "metrics/visits" are not among them: such a login was seen to get neither.
+ */
+const BUILT_IN = new Set(["variables/daterangeday", "metrics/occurrences"]);
+
+/**
+ * True when a file has IDs of Adobe's own and no eVar, prop or custom event. Adobe leaves out what a
+ * login may not see and says nothing about it, so aa_auto_sdr writes such a file as if it were whole.
+ */
+function hasNoCustom({ dimensions, metrics }: Snapshot): boolean {
+  const all = [...dimensions, ...metrics];
+  return all.some(({ id }) => BUILT_IN.has(id)) && !all.some(({ id }) => CUSTOM.test(id));
 }
 
 /**

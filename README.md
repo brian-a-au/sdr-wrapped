@@ -25,7 +25,7 @@ sdr-wrapped makes shareable "year in review" cards from the SDR snapshots you sa
 - Up to fourteen cards about your year, and a summary card. Each card is a square image, 1080 by 1080 pixels, or, with "Shape" set to "Story", an image of 1080 by 1920 for a phone story, with the same card in its middle.
 - A PNG file of each card, or all of the cards in one zip file.
 - "Play" shows your cards one at a time, large, in the shape you chose, with the summary last. Move with "Previous" and "Next", the left and right arrow keys, Space, a swipe, or a tap on either half of the image. "Auto-play" shows each card for six seconds. It is off each time you open the player, and a move by hand turns it off. Each card keeps its buttons there, and a name you hide there is hidden on the page too.
-- Under each card, "Copy" puts its image on the clipboard, the same PNG that "PNG" saves, and "Alt text" copies its words as one paragraph to paste as the image's alt text in a post. A browser that cannot copy an image or text does not show the button. Where the browser can hand a PNG file to the system's share sheet, "Share" hands it the same PNG, with no words of its own.
+- Under each card, "Copy" puts its image on the clipboard, the same PNG that "PNG" saves, and "Alt text" copies its words as one paragraph to paste as the image's alt text in a post. A browser that cannot copy an image or text does not show the button. Where the browser can hand a PNG file to the system's share sheet, "Share" hands it the same PNG, with no words of its own. On an iPhone or an iPad, use "Share" and then "Save Image" to put a card in Photos.
 - Next to "Download all as PNG", "Post a link on LinkedIn" and "Post a link on X" open each site with a link to this page. Add your card there yourself.
 - Choices before you share. You pick the year, the time zone, the shape and the name on the cards, and you decide whether builders are shown by name. The time zone starts on UTC, and your computer's zone is second in the list.
 
@@ -46,6 +46,7 @@ For AA and for CJA, the page reads the JSON output of the tool and its snapshots
 Notes on the commands:
 
 - For AA, segments and calculated metrics are in every file. For CJA, the inventory flags add the segments and calculated metrics. Most cards count them. Without the flags, the file has only dimensions and metrics.
+- For AA, the login you give aa_auto_sdr needs access to your eVars, props and custom events, which its product profile in the Adobe Admin Console sets. Without it, Adobe leaves them out and the file looks whole. The page says so next to a file that has none.
 - aa_auto_sdr saves each snapshot in `~/.aa/orgs/<profile>/snapshots/<report suite ID>/`.
 - A CJA snapshot has no derived fields, so the most complex card looks only at segments and calculated metrics.
 - Only cja_auto_sdr files list the functions a component uses, so the favorite function card is for CJA only. The top tags card is for both.
