@@ -376,9 +376,9 @@ for (const [width, height] of [
         const drawnWidth = (svg?.right ?? 0) - (svg?.left ?? 0);
         const drawnHeight = (svg?.bottom ?? 0) - (svg?.top ?? 0);
         expect(Math.abs(drawnHeight - (drawnWidth * (shape === "story" ? 1920 : 1080)) / 1080)).toBeLessThan(1.5);
-        // Large: it takes most of the window's width or of its height. A phone held sideways has
-        // little height, so there the image takes the room the controls leave, and it must be whole.
-        if (height >= 800) expect(Math.max(drawnWidth / width, drawnHeight / height)).toBeGreaterThan(0.6);
+        // Large: it takes most of the window's width or of its height, also on a phone held sideways,
+        // where it is beside the controls. In a very small window it takes the room they leave.
+        if (width >= 640 || height >= 800) expect(Math.max(drawnWidth / width, drawnHeight / height)).toBeGreaterThan(0.6);
       }
     });
   }

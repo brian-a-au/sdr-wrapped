@@ -896,16 +896,17 @@ for (const { where, width: pageWidth, height: pageHeight, works, share } of CASE
 }
 
 /**
- * The height of the image in the player in a short window, with four buttons, as measured before
- * the card's buttons became a flex row. It is the same in the three browsers. The last card's is
- * smaller, since "Replay" and "Download all as PNG" take a line of their own.
+ * The height of the image in the player in a short window, with four buttons, and of the card's row
+ * there. Under 640 pixels wide, the row is one line under the image, and the last card's image is
+ * smaller, since "Replay" and "Download all as PNG" take a line of their own. From 640, the image is
+ * beside everything else, as high as the window but for 48 pixels, and the row has its two lines.
  */
 const SHORT_WINDOWS = [
-  { pageWidth: 568, pageHeight: 320, floor: { card: 98, last: 44 } },
-  { pageWidth: 844, pageHeight: 390, floor: { card: 162, last: 162 } },
+  { pageWidth: 568, pageHeight: 320, floor: { card: 98, last: 44 }, bar: 32 },
+  { pageWidth: 844, pageHeight: 390, floor: { card: 342, last: 342 }, bar: 72 },
 ] as const;
 
-for (const { pageWidth, pageHeight, floor } of SHORT_WINDOWS) {
+for (const { pageWidth, pageHeight, floor, bar } of SHORT_WINDOWS) {
   for (const shape of ["square", "story"] as const) {
     test(`in the player at ${pageWidth} by ${pageHeight}, ${shape}, four buttons stay on one line and the image keeps its room`, async ({
       page,
@@ -938,9 +939,9 @@ for (const { pageWidth, pageHeight, floor } of SHORT_WINDOWS) {
           });
           expect(row.count, key).toBe(4);
           expect(row.tops, `${key}: the buttons are on one line`).toBe(1);
-          expect(Math.abs(row.bar - 32), `${key}: the row is 32 high`).toBeLessThan(0.5);
+          expect(Math.abs(row.bar - bar), `${key}: the row is ${bar} high`).toBeLessThan(0.5);
           expect(row.whole, `${key}: no label is cut`).toBe(true);
-          expect(row.image, `${key}: the image is as tall as before`).toBeGreaterThanOrEqual((last ? floor.last : floor.card) - 1);
+          expect(row.image, `${key}: the image keeps its height`).toBeGreaterThanOrEqual((last ? floor.last : floor.card) - 1);
         }
         if (last) break;
         await page.keyboard.press("ArrowRight");
@@ -1136,23 +1137,6 @@ test('"Your cards" and "What was read" are two separate landmarks', async ({ pag
   await expect(files).toBeVisible();
   await expect(files.locator("#card-list")).toHaveCount(0);
   await expect(cards.locator("#files-toggle")).toHaveCount(0);
-});
-
-test.describe("on a touch screen", () => {
-  // Firefox has no mobile mode in Playwright.
-  test.skip(({ browserName }) => browserName === "firefox", "Playwright's Firefox has no touch screen to look like.");
-  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
-
-  test("a field's text is 16 pixels, so a phone does not zoom in on it, and it fits its field", async ({ page }) => {
-    await page.goto("./");
-    await page.locator("#try-sample-cja").click();
-    await expect(page.locator("#card-list article")).not.toHaveCount(0);
-    expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
-    const sizes = await page.locator(".field").evaluateAll((fields) => fields.map((field) => getComputedStyle(field).fontSize));
-    expect(sizes).toHaveLength(4);
-    expect(new Set(sizes)).toEqual(new Set(["16px"]));
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-  });
 });
 
 test("no button's text can be selected by a long press", async ({ page }) => {

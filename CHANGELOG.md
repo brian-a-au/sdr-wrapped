@@ -4,6 +4,21 @@ All notable changes to sdr-wrapped are listed here. The project follows [semanti
 
 ## Unreleased
 
+## 1.0.0 (2026-12-21)
+
+The first version meant to stay as it is: the cards, the files the page reads, and what it keeps private. New cards come in a later version.
+
+### Changed
+
+- On a phone held sideways, the player shows the card beside its controls, as high as the window. Before, every row of controls took its height from the card, and the card was a thumbnail, e.g., 80 pixels high on a small phone.
+
+### Added
+
+- Browser tests on copies of an iPhone and an Android phone, upright and on their side, and of an iPad: the page is as wide as the window, the player fits it also when the device is turned, a card in the player is large, a tap saves one card or all of them, and fields and buttons are large enough.
+- The README says how older files with `NaN` values are read, what the glow-up needs, and why to save files the same way each time.
+
+No card moved.
+
 ## 0.9.1 (2026-12-21)
 
 ### Fixed
