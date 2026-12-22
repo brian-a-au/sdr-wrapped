@@ -4,6 +4,21 @@ All notable changes to sdr-wrapped are listed here. The project follows [semanti
 
 ## Unreleased
 
+## 0.9.0 (2026-12-21)
+
+### Added
+
+- Files with `NaN` or `Infinity` values, which older versions of cja_auto_sdr write, are now read, with each such value as empty. "What was read" says so on the file's row. Before, such a file had to be made again.
+- The glow-up shows a rise of 5 points or more also when the letter grade stays the same, e.g., 70% to 78%. Its headline is then the percents, and it does not say the letter. A smaller rise within one letter is still no glow-up.
+
+### Changed
+
+- The approved card has a seal with a check mark beside its number when only one family has an approved one, so a small count no longer stands on an almost empty card.
+- The two grades of the glow-up share one size, e.g., for "C" and "B+", as its two percents do.
+- On a touch screen, the text of "Year", "Time zone", "Shape" and "Name on the cards" is 16 pixels, so Safari on an iPhone does not zoom in when one is tapped. A long press on a button no longer selects the text of the page.
+
+No card of the samples moved.
+
 ## 0.8.1 (2026-12-21)
 
 ### Fixed

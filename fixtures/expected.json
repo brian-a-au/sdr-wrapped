@@ -651,6 +651,21 @@
         "PAGE DETAIL"
       ]
     },
-    "approved": 1
+    "approved": 1,
+    "grades": {
+      "grade": "D",
+      "first": 61,
+      "last": 68,
+      "rose": [
+        {
+          "name": "Naming",
+          "before": 40,
+          "after": 72
+        }
+      ]
+    },
+    "filesWithNaN": [
+      "shapes-sdr-2026-03.json"
+    ]
   }
 }

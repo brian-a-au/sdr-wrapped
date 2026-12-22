@@ -2,10 +2,13 @@
  * The cards on fixtures/shapes/, a small year with the shapes that real files showed. Every count
  * is the one the fixture script planted.
  */
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { buildCards } from "../../src/cards/index.ts";
 import { cardWords, summaryWords } from "../../src/cards/text.ts";
-import { expectedCounts, loadFixtureFiles, loadFixtures, modelOf } from "./helpers/fixtures.ts";
+import { NOT_A_NUMBER_NOTE } from "../../src/read/not-a-number.ts";
+import { readFile } from "../../src/read/read-file.ts";
+import { committedFixtures, expectedCounts, loadFixtureFiles, loadFixtures, modelOf } from "./helpers/fixtures.ts";
 
 const { shapes } = expectedCounts();
 const model = modelOf(loadFixtures("shapes"));
@@ -15,6 +18,28 @@ describe("the cards on the shapes of real files", () => {
   it("is one data view with every file read", () => {
     expect(model.implementation).toEqual(shapes.implementation);
     expect(model.snapshots).toHaveLength(shapes.snapshots);
+    expect(model.grades).toHaveLength(2);
+  });
+
+  it("reads the file with NaN values, and says so on it alone", () => {
+    const noted = [...committedFixtures()]
+      .filter(([file]) => file.startsWith("shapes/"))
+      .map(([file, text]) => readFile(path.basename(file), text))
+      .filter((reading) => reading.status === "read" && reading.notes.includes(NOT_A_NUMBER_NOTE));
+    expect(noted.map((reading) => reading.name)).toEqual(shapes.filesWithNaN);
+  });
+
+  it("shows the percents, and no letter, for a glow-up within one letter", () => {
+    const { first, last, rose } = shapes.grades;
+    const words = cardWords(cards).find((card) => card.key === "glow-up");
+    expect(words).toMatchObject({
+      before: `${first}%`,
+      after: `${last}%`,
+      detail: `${last - first} points higher in December than in March.`,
+      categories: rose.map(({ name }: { name: string }) => ({ name })),
+    });
+    const tiles = summaryWords(cards, { implementationName: "Ours", sample: false })?.tiles;
+    expect(tiles).toContainEqual({ label: "GLOW-UP", big: `${first}% to ${last}%`, small: `${last - first} points higher` });
   });
 
   it("counts calculated metrics with no created dates on their own, as the busiest month does", () => {

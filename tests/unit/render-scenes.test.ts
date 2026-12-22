@@ -2082,6 +2082,34 @@ const rankedScene = (name: string) =>
     measure,
   );
 
+/** An approved card of segments, with the count of each family when it is given. */
+const approvedScene = (big: string, split: Array<{ big: string; label: string }> = []) =>
+  cardScene(
+    { key: "approved", name: "Approved", big, label: "segments approved", split, thisYear: "", footnote: "Segments, by approval." },
+    { year: YEAR, implementation: "Ours", shape: "square" },
+    measure,
+  );
+const sealsOf = (scene: Scene) => shapes(scene).filter((item) => item.fill === COLORS.lime);
+
+describe("the seal of the approved card", () => {
+  it("is beside a count that leaves it room, and never on one with a count for each family", () => {
+    for (const big of ["1", "12", "999"]) {
+      const scene = approvedScene(big);
+      const [seal] = sealsOf(scene);
+      const number = texts(scene).find((item) => item.text === big);
+      if (!seal || !number) throw new Error(`No seal or no number for ${big}.`);
+      expect(seal.x + seal.width).toBe(SIZE - 88);
+      expect(number.x + number.width + 48).toBeLessThanOrEqual(seal.x);
+    }
+    expect(sealsOf(approvedScene("1,234,567"))).toEqual([]);
+    const two = [
+      { big: "1", label: "segment" },
+      { big: "1", label: "calculated metric" },
+    ];
+    expect(sealsOf(approvedScene("2", two))).toEqual([]);
+  });
+});
+
 describe("a long name in a ranked list", () => {
   it("is set smaller before it is cut, and keeps its row where it was", () => {
     const sizes = new Set<number>();

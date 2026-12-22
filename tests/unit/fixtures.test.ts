@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { EXPECTED_FILE, makeFixtures } from "../../scripts/fixtures/index.ts";
 import type { BuiltComponent, Component, Model, Snapshot } from "../../src/read/model.ts";
+import { NOT_A_NUMBER_NOTE } from "../../src/read/not-a-number.ts";
 import { readFile } from "../../src/read/read-file.ts";
 import { committedFixtures, dated, type Expected, expectedCounts, loadFixtures, modelOf } from "./helpers/fixtures.ts";
 
@@ -210,10 +211,11 @@ describe("the fixture files", () => {
     for (const [file, content] of written) expect(committed.get(file) === content, file).toBe(true);
   });
 
-  it("are all read with no notes", () => {
+  it("are all read with no notes, but for the one planted with NaN values", () => {
+    const withNaN = expected.shapes.filesWithNaN.map((name: string) => `shapes/${name}`);
     for (const [file, content] of committedFixtures()) {
       if (file === EXPECTED_FILE) continue;
-      expect(readFile(file, content), file).toMatchObject({ status: "read", notes: [] });
+      expect(readFile(file, content), file).toMatchObject({ status: "read", notes: withNaN.includes(file) ? [NOT_A_NUMBER_NOTE] : [] });
     }
   });
 

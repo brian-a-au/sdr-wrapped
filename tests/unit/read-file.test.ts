@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MAX_FILE_BYTES } from "../../src/read/limits.ts";
-import { NOT_A_NUMBER_MESSAGE, readFile } from "../../src/read/read-file.ts";
+import { NOT_A_NUMBER_NOTE } from "../../src/read/not-a-number.ts";
+import { readFile } from "../../src/read/read-file.ts";
 import { aaOutput, aaSnapshot, cjaOutput, cjaSnapshot, graderOutput, text } from "./helpers/samples.ts";
 
 const KINDS = "It reads aa_auto_sdr or cja_auto_sdr JSON output or snapshots, and sdr-grader JSON output.";
@@ -20,12 +21,23 @@ describe("readFile", () => {
     expect(readFile("a.json", '{"metadata": {')).toEqual({ name: "a.json", status: "bad", message: "This is not a JSON file." });
   });
 
-  it("says so when a file has NaN or Infinity, which older cja_auto_sdr versions write", () => {
-    for (const content of ['{"metadata": {}, "a": NaN}', '{"a": [1, -Infinity]}', '{"a": [NaN]}']) {
-      expect(readFile("old.json", content)).toEqual({ name: "old.json", status: "bad", message: NOT_A_NUMBER_MESSAGE });
+  it("reads NaN and Infinity as empty, and says so, since older cja_auto_sdr versions write them", () => {
+    const data = cjaOutput();
+    const good = readFile("a.json", JSON.stringify(data));
+    const older = `{"a": NaN, "b": [-Infinity, Infinity], "c": "NaN \\" NaN", ${JSON.stringify(data).slice(1)}`;
+    expect(() => JSON.parse(older)).toThrow("JSON");
+    if (good.status !== "read") throw new Error("The sample was not read.");
+    expect(readFile("a.json", older)).toEqual({ ...good, notes: [...good.notes, NOT_A_NUMBER_NOTE] });
+    // An ID cannot be empty, so its own message says what is missing.
+    const noId = older.replace(/"segment_id":"[^"]*"/, '"segment_id":NaN');
+    expect(readFile("a.json", noId)).toMatchObject({
+      status: "bad",
+      message: "This looks like cja_auto_sdr output, but segments.segments[0].segment_id is missing.",
+    });
+    // A file that is broken in another way is still not JSON.
+    for (const broken of ['{"name": "NaN" ', '{"a": NaN', '{"a": NaN, "b', '{"a": NaNa}']) {
+      expect(readFile("a.json", broken)).toMatchObject({ message: "This is not a JSON file." });
     }
-    // The words inside a text are not values.
-    expect(readFile("a.json", '{"name": "NaN" ')).toMatchObject({ message: "This is not a JSON file." });
   });
 
   it("turns JSON of a kind it does not know into a plain message", () => {

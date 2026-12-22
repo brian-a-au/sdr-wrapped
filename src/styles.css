@@ -327,6 +327,9 @@ h1 {
   color: var(--ink);
   font: 500 15px var(--body);
   cursor: pointer;
+  /* A long press on a touch screen would select the text of the page up to the button. */
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .button:hover:not(:disabled, [aria-disabled="true"], .button-link) {
@@ -592,6 +595,13 @@ h1 {
   background: var(--paper);
   color: var(--ink);
   font: 400 14px var(--body);
+}
+
+/* Safari on an iPhone zooms the page in on a tapped field with text under 16 pixels, and leaves it there. */
+@media (pointer: coarse) {
+  .field {
+    font-size: 16px;
+  }
 }
 
 /* The line about the time zone, under a hairline in the panel. After the one note rule, so its margin wins. */

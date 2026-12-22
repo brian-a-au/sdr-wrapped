@@ -31,9 +31,9 @@ const MOVED =
  * 8 combinations × 2 measures, so 16 for each card of a sample and year. The summary counts twice,
  * as the sample and as a person's own files (summary-own):
  * CJA 2026, 16: 256. CJA 2025, 14: 224. AA 2026, 11: 176. AA 2025, 10: 160.
- * The shapes of real files 2026, 13: 208. 2025, 6: 96.
+ * The shapes of real files 2026, 14: 224. 2025, 6: 96.
  */
-const LOCK_ENTRIES = 1120;
+const LOCK_ENTRIES = 1136;
 
 const NARROW = new Set(["i", "l", ".", ",", ":", ";", "'", "|", " "]);
 const WIDE = new Set(["m", "w", "M", "W", "@"]);
