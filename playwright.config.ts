@@ -6,6 +6,9 @@ import { defineConfig, devices } from "@playwright/test";
  */
 const PORT = 4183;
 
+/** The tests for a phone and a tablet. */
+const PHONE = /phone\.spec\.ts$/;
+
 export default defineConfig({
   testDir: "tests/e2e",
   fullyParallel: true,
@@ -24,9 +27,17 @@ export default defineConfig({
     url: `http://localhost:${PORT}/`,
     reuseExistingServer: false,
   },
+  // The desktop browsers run every file but one. That one, phone.spec.ts, runs on copies of a phone
+  // and a tablet, with touch: Safari's engine for the iPhone and the iPad, and Chromium for the
+  // Android phone, whose window on its side is the least high of all.
   projects: [
-    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
-    { name: "firefox", use: { ...devices["Desktop Firefox"] } },
-    { name: "webkit", use: { ...devices["Desktop Safari"] } },
+    { name: "chromium", testIgnore: PHONE, use: { ...devices["Desktop Chrome"] } },
+    { name: "firefox", testIgnore: PHONE, use: { ...devices["Desktop Firefox"] } },
+    { name: "webkit", testIgnore: PHONE, use: { ...devices["Desktop Safari"] } },
+    { name: "iphone", testMatch: PHONE, use: { ...devices["iPhone 17"] } },
+    { name: "iphone-side", testMatch: PHONE, use: { ...devices["iPhone 17 landscape"] } },
+    { name: "ipad", testMatch: PHONE, use: { ...devices["iPad Pro 11"] } },
+    { name: "android", testMatch: PHONE, use: { ...devices["Pixel 9"] } },
+    { name: "android-side", testMatch: PHONE, use: { ...devices["Pixel 9 landscape"] } },
   ],
 });

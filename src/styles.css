@@ -935,8 +935,8 @@ html.is-playing {
   user-select: none;
 }
 
-/* In a window with little height, e.g., a phone held sideways, the row is one line, so the image keeps its room. */
-@media (max-height: 500px) {
+/* In a narrow window with little height, the row is one line, so the image keeps its room. */
+@media (max-height: 500px) and (max-width: 639px) {
   .player-stage .card-bar {
     display: flex;
   }
@@ -976,6 +976,56 @@ html.is-playing {
 
 .player-end .button {
   min-width: 0;
+}
+
+/*
+ * A phone held sideways: the image is at the left, as high as the window, and everything else is
+ * beside it. Under it, each row would take its height from the image, and a card would be a
+ * thumbnail. The image leaves the rest 300 pixels or more. A story is in the middle of the same room.
+ */
+@media (max-height: 500px) and (min-width: 640px) {
+  .player {
+    --image-room: min(100dvh - 48px, 100vw - 372px);
+  }
+
+  .player-frame {
+    position: relative;
+    gap: 8px;
+    min-height: calc(var(--image-room) + 32px);
+    padding-left: calc(var(--image-room) + 36px);
+  }
+
+  .player-stage .card {
+    grid-template-rows: auto;
+    align-content: center;
+  }
+
+  .player-stage .card-image {
+    position: absolute;
+    inset: 0 auto 0 16px;
+    height: var(--image-room);
+    margin: auto 0;
+    border-radius: 16px;
+  }
+
+  /* A story, 9 by 16, by the shape the SVG says. */
+  .player-stage .card-image[viewBox$="1920"] {
+    left: calc(16px + var(--image-room) * 7 / 32);
+  }
+
+  /* "Replay" and "Download all as PNG" have a line of their own, so the four fit beside the image. */
+  .player-moves {
+    flex-wrap: wrap;
+  }
+
+  .player-end {
+    flex: 1 0 100%;
+    order: -1;
+  }
+
+  .player-end .button {
+    padding: 0 12px;
+  }
 }
 
 /* What was read: one line, folded shut, under a hairline. It opens by itself when a file was not read. */

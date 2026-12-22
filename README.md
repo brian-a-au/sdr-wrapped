@@ -51,6 +51,7 @@ Notes on the commands:
 - Only cja_auto_sdr files list the functions a component uses, so the favorite function card is for CJA only. The top tags card is for both.
 - Only cja_auto_sdr files say how many people or groups a component is shared with, and whether it is approved, so the most shared and approved cards are for CJA only.
 - The cards take days, months and years in the time zone you choose. A time the file gives no zone for stays as the file writes it, and a card that shows such a day says so. The archetype card gives the year one of five labels. The architect label is for CJA only, since it reads functions and complexity scores.
+- Older versions of cja_auto_sdr write `NaN` for a missing value, which JSON does not allow. The page reads such a file, with each one as empty.
 - For sdr-grader, `output.json` is the JSON output of aa_auto_sdr or cja_auto_sdr. Grades are optional. They give the glow-up card.
 
 ### One file or a whole year
@@ -58,13 +59,14 @@ Notes on the commands:
 One file is enough for most cards. Two cards compare files, so they need two or more files from the same year:
 
 - "The family grew" needs two files from aa_auto_sdr or cja_auto_sdr.
-- "Glow-up" needs two sdr-grader grades.
+- "Glow-up" needs two sdr-grader grades by the same rubric pack and version, with a new letter grade or a rise of 5 points or more.
 
 To build up a year, run the same command once a month, e.g., from a scheduled job, and keep every file. Grade each month's file with sdr-grader too.
 
 When you load files:
 
 - Load the files of one report suite or one data view at a time. If the files come from more than one, the page stops and shows the IDs it found. Files of your own take the place of the sample data.
+- Save the files the same way each time. When two files of one day differ by more than double, one of them was most likely saved in part, so the page leaves out a change over the year that could come from that, and says so next to the file.
 - You can name the files as you like. The kind and the date of each file are taken from inside the file.
 
 ## Privacy
@@ -107,7 +109,7 @@ npm run check:all    # every check, in order
 npm run fixtures     # write the sample data again
 ```
 
-- `npm run check:all` runs the formatter, the type check, the linter, the unused code check, the unit tests, the build, the bundle size check, and the browser tests in Chromium, Firefox and WebKit. Before the first run, install the browsers with `npx playwright install`.
+- `npm run check:all` runs the formatter, the type check, the linter, the unused code check, the unit tests, the build, the bundle size check, and the browser tests in Chromium, Firefox and WebKit, and on copies of an iPhone, an iPad and an Android phone. Before the first run, install the browsers with `npx playwright install`.
 - A pre-push hook runs the same checks, and CI runs them on every pull request.
 - All data in `fixtures/` is made up. `npm run fixtures` writes it, along with `fixtures/expected.json`. That file holds the counts the tests check the page against.
 
