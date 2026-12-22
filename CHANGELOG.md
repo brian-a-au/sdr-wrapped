@@ -4,6 +4,20 @@ All notable changes to sdr-wrapped are listed here. The project follows [semanti
 
 ## Unreleased
 
+## 0.8.1 (2026-12-21)
+
+### Fixed
+
+- The family grew has no card, and the summary has no "HELD STEADY AT" tile, for snapshots of one day that hold the same dimensions and metrics. JSON output and a snapshot saved together no longer read as a year in which nothing was added.
+- The two counts on the family grew card share one size, so the words under them are in one line, e.g., for 100 and 1,268.
+- The newest names on the family grew card take up to 50 letters, not 60, so names in capitals are shown whole with the page's own font.
+
+### Added
+
+- `fixtures/shapes/`, a small made-up year with the shapes that real files showed: calculated metrics with modified dates only, JSON output and a snapshot of one day, an owner whose name is an ID, a long tag, and a name two components share. The scene lock and the browser tests read it. The page does not.
+
+On the samples, only the 2026 family grew card moved, for AA.
+
 ## 0.8.0 (2026-12-21)
 
 ### Changed

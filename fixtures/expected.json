@@ -608,5 +608,49 @@
       "activeDays": 115,
       "changes": 131
     }
+  },
+  "shapes": {
+    "implementation": {
+      "platform": "cja",
+      "id": "dv_sdrwrapped_shapes_cja",
+      "name": "Shapes Market - Test"
+    },
+    "year": 2026,
+    "snapshots": 3,
+    "segmentsCreated": 3,
+    "calculatedMetricsChanged": 2,
+    "busiestMonth": {
+      "name": "April",
+      "count": 3,
+      "total": 5
+    },
+    "functionsInUse": 3,
+    "owners": [
+      {
+        "name": "00000000-0000-4000-8000-000000000001",
+        "created": 2,
+        "shown": "Builder 1"
+      },
+      {
+        "name": "Ana P.",
+        "created": 1,
+        "shown": "Ana P."
+      }
+    ],
+    "tag": {
+      "name": "Reviewed by the analytics team",
+      "components": 2
+    },
+    "fields": {
+      "march": 3,
+      "december": 6,
+      "added": 3,
+      "removed": 0,
+      "newest": [
+        "CAMPAIGN TRACKING CODE",
+        "PAGE DETAIL"
+      ]
+    },
+    "approved": 1
   }
 }

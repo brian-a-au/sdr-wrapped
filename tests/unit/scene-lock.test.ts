@@ -1,6 +1,6 @@
 /**
- * The lock: a hash of the scene of every card and of the summary, on both samples, in every year
- * the page offers for them. A change to one of these scenes, by even a pixel, fails here.
+ * The lock: a hash of the scene of every card and of the summary, on both samples and on the
+ * small set of the shapes that real files showed, in every year the page offers for them. A change to one of these scenes, by even a pixel, fails here.
  *
  * The lock holds scenes, so it does not see what only svg.ts, canvas.ts, a font file or the alt text
  * carries.
@@ -31,8 +31,9 @@ const MOVED =
  * 8 combinations × 2 measures, so 16 for each card of a sample and year. The summary counts twice,
  * as the sample and as a person's own files (summary-own):
  * CJA 2026, 16: 256. CJA 2025, 14: 224. AA 2026, 11: 176. AA 2025, 10: 160.
+ * The shapes of real files 2026, 13: 208. 2025, 6: 96.
  */
-const LOCK_ENTRIES = 816;
+const LOCK_ENTRIES = 1120;
 
 const NARROW = new Set(["i", "l", ".", ",", ":", ";", "'", "|", " "]);
 const WIDE = new Set(["m", "w", "M", "W", "@"]);
@@ -51,11 +52,12 @@ const varied: Measure = (text, font) => {
   return width;
 };
 
-const { cja, aa } = expectedCounts();
+const { cja, aa, shapes } = expectedCounts();
 /** The years the page offers for each sample, newest first. A test checks them against the page's own list. */
 const SAMPLES = [
   { name: "cja", folders: ["cja", "grader"], implementation: cja.implementation.name as string, years: [2026, 2025] },
   { name: "aa", folders: ["aa"], implementation: aa.implementation.name as string, years: [2026, 2025] },
+  { name: "shapes", folders: ["shapes"], implementation: shapes.implementation.name as string, years: [2026, 2025] },
 ];
 const ZONES = ["UTC", "Asia/Tokyo"];
 /** "names": people's names on, and every component name and tag hidden. */

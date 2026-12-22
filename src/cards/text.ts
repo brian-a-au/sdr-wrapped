@@ -743,8 +743,8 @@ function familyGrewWords(card: FamilyGrewCard, zone: string, options: TextOption
   };
 }
 
-/** The most letters of the newest names on the family grew card, so its box shows them whole. */
-const MOST_NEWEST_LETTERS = 60;
+/** The most letters of the newest names on the family grew card, so its box shows them whole, also in capitals. */
+const MOST_NEWEST_LETTERS = 50;
 /** The most letters of the one newest name that is too long for the box. */
 const MOST_NEWEST_NAME = 40;
 

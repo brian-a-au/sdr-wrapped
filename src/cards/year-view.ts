@@ -110,6 +110,11 @@ export function changedKeys(view: Pick<YearView, "created" | "edits">): Set<stri
   return new Set([...view.created, ...view.edits.map((edit) => edit.item)].map((item) => keyOf(item.family, item.component.id)));
 }
 
+/** True when two dates are one calendar day. */
+export function sameDate(a: LocalDate, b: LocalDate): boolean {
+  return a.year === b.year && a.month === b.month && a.day === b.day;
+}
+
 /**
  * Of the snapshots taken on the day of `chosen`, in the zone, the one that holds the most
  * families, or `chosen` when none holds more. JSON output and a snapshot are often saved together,
@@ -120,9 +125,7 @@ function fullestOnDay(snapshots: readonly Snapshot[], chosen: Snapshot, dateOf: 
   const day = dateOf(chosen.takenAt);
   let fullest = chosen;
   for (const snapshot of snapshots) {
-    const other = dateOf(snapshot.takenAt);
-    const sameDay = other.year === day.year && other.month === day.month && other.day === day.day;
-    if (sameDay && snapshot.holds.length > fullest.holds.length) fullest = snapshot;
+    if (sameDate(dateOf(snapshot.takenAt), day) && snapshot.holds.length > fullest.holds.length) fullest = snapshot;
   }
   return fullest;
 }

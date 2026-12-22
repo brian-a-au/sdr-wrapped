@@ -3,11 +3,12 @@
  * the year have, and how many were added and removed in between.
  *
  * Components are compared by ID. A dimension and a metric can share an ID, so the family is
- * part of the key. The card needs two snapshots taken in the year.
+ * part of the key. The card needs two snapshots taken in the year, and two snapshots of one day
+ * must show a change: JSON output and a snapshot saved together say nothing about the year.
  */
 import type { Component, Platform, Snapshot } from "../read/model.ts";
 import { isWritten } from "../read/time.ts";
-import type { YearView } from "./year-view.ts";
+import { sameDate, type YearView } from "./year-view.ts";
 
 export type PlainFamily = "dimension" | "metric";
 
@@ -58,6 +59,8 @@ export function familyGrew(view: YearView): FamilyGrewCard | null {
   const before = keysOf(first, counted);
   const after = keysOf(last, counted);
   const removed = [...before.keys()].filter((key) => !after.has(key)).length;
+  const added = [...after].filter(([key]) => !before.has(key));
+  if (added.length + removed === 0 && sameDate(view.dateOf(first.takenAt), view.dateOf(last.takenAt))) return null;
 
   // An added component is as new as the first snapshot of the year that has it.
   const firstSeen = new Map<string, number>();
@@ -66,7 +69,6 @@ export function familyGrew(view: YearView): FamilyGrewCard | null {
       if (!firstSeen.has(key)) firstSeen.set(key, index);
     }
   });
-  const added = [...after].filter(([key]) => !before.has(key));
   // The newest first. Components that came in one snapshot are in the order of their names, so the same files always give the same card.
   const newest = added
     .map(([key, component]) => ({ name: component.name, seen: firstSeen.get(key) ?? 0 }))
