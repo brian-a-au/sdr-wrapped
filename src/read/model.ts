@@ -88,6 +88,8 @@ export interface Grade {
   overallPct: number;
   categories: GradeCategory[];
   findings: GradeFinding[];
+  /** How many components the grade covers. Null when the file does not say. */
+  componentsEvaluated: number | null;
   /** The time of the snapshot that was graded. */
   generatedAt: string;
   /** Two grades can be compared only when the pack and its version match. */

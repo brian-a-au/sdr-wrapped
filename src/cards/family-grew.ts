@@ -8,7 +8,8 @@
  */
 import type { Component, Platform, Snapshot } from "../read/model.ts";
 import { isWritten } from "../read/time.ts";
-import { sameDate, type YearView } from "./year-view.ts";
+import { sameDate } from "../read/zone.ts";
+import type { YearView } from "./year-view.ts";
 
 export type PlainFamily = "dimension" | "metric";
 
@@ -50,7 +51,7 @@ function keysOf(snapshot: Snapshot, counted: readonly PlainFamily[]): Map<string
 export function familyGrew(view: YearView): FamilyGrewCard | null {
   const first = view.inYear[0];
   const last = view.inYear.at(-1);
-  if (!first || !last || first === last) return null;
+  if (!first || !last || first === last || view.changeIsFromFiles) return null;
 
   // An empty list is not a count of zero: the file may have been made without that family.
   const counted = FAMILIES.filter((family) => listOf(first, family).length > 0 && listOf(last, family).length > 0);

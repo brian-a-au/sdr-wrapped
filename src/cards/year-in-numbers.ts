@@ -13,7 +13,8 @@ export interface YearInNumbersCard {
   /**
    * The segments and calculated metrics in the last snapshot of the year, less those in the
    * first. sinceMonth is the month of the first snapshot, 0 for January. Null without snapshots
-   * from two months of the year, or when one of the two has a family that the other lacks.
+   * from two months of the year, when one of the two has a family that the other lacks, or when
+   * the change is most likely from files saved in part.
    */
   change: { count: number; sinceMonth: number } | null;
   /** The snapshots taken in the year. */
@@ -66,7 +67,7 @@ export function yearInNumbers(view: YearView): YearInNumbersCard | null {
   const last = view.inYear.at(-1);
   // Both are in the year, so two months are two months of one year.
   const monthOf = (snapshot: Snapshot) => view.dateOf(snapshot.takenAt).month - 1;
-  const twoMonths = first && last && monthOf(first) !== monthOf(last) && comparable(first, last);
+  const twoMonths = first && last && monthOf(first) !== monthOf(last) && comparable(first, last) && !view.changeIsFromFiles;
   const change = twoMonths ? { count: size(last) - size(first), sinceMonth: monthOf(first) } : null;
 
   const others = created === null ? [] : view.counted.filter((family) => !counted.includes(family));

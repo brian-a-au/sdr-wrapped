@@ -7,7 +7,8 @@
  */
 import type { BuiltComponent, Model, Snapshot } from "../read/model.ts";
 import { millisOf } from "../read/time.ts";
-import { byDate, cutIn, type LocalDate } from "../read/zone.ts";
+import { byDate, cutIn, type LocalDate, sameDate } from "../read/zone.ts";
+import { changeIsFromFiles, holdsMore, unevenSnapshots } from "./uneven.ts";
 
 export type DatedFamily = "segment" | "calculatedMetric";
 
@@ -60,6 +61,11 @@ export interface YearView {
    * the cards read, or of a later change they count. It is 11 once a snapshot was taken after the year.
    */
   knownThrough: number;
+  /**
+   * True when the change between the first and the last snapshot of the year is most likely from
+   * the files: one of them, or another of the same day, was saved in part.
+   */
+  changeIsFromFiles: boolean;
   /** True when a snapshot was taken after the year. Then the files know the whole year. */
   afterYear: boolean;
   /**
@@ -110,22 +116,20 @@ export function changedKeys(view: Pick<YearView, "created" | "edits">): Set<stri
   return new Set([...view.created, ...view.edits.map((edit) => edit.item)].map((item) => keyOf(item.family, item.component.id)));
 }
 
-/** True when two dates are one calendar day. */
-export function sameDate(a: LocalDate, b: LocalDate): boolean {
-  return a.year === b.year && a.month === b.month && a.day === b.day;
-}
-
 /**
  * Of the snapshots taken on the day of `chosen`, in the zone, the one that holds the most
  * families, or `chosen` when none holds more. JSON output and a snapshot are often saved together,
  * and a cja_auto_sdr snapshot holds no derived fields: its empty list must not take the place of
- * the JSON output's derived fields.
+ * the JSON output's derived fields. Nor must a file saved in part take the place of a whole one.
  */
 function fullestOnDay(snapshots: readonly Snapshot[], chosen: Snapshot, dateOf: (time: string) => LocalDate): Snapshot {
   const day = dateOf(chosen.takenAt);
   let fullest = chosen;
   for (const snapshot of snapshots) {
-    if (sameDate(dateOf(snapshot.takenAt), day) && snapshot.holds.length > fullest.holds.length) fullest = snapshot;
+    if (!sameDate(dateOf(snapshot.takenAt), day)) continue;
+    const more = snapshot.holds.length - fullest.holds.length;
+    // With the same families, a file with less than half of another's fields was most likely saved in part.
+    if (more > 0 || (more === 0 && holdsMore(snapshot, fullest))) fullest = snapshot;
   }
   return fullest;
 }
@@ -199,6 +203,7 @@ export function viewYear(model: Model, year: number, zone: string): YearView | n
     counted: FAMILIES.filter((family) => counted.has(family)),
     withCreated: FAMILIES.filter((family) => withCreated.has(family)),
     knownThrough,
+    changeIsFromFiles: changeIsFromFiles(taken, (snapshot) => dateOf(snapshot.takenAt), unevenSnapshots),
     afterYear,
     lastModified,
   };

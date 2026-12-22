@@ -32,6 +32,7 @@ describe("sdr-grader JSON output", () => {
           { id: "TEST-001", severity: "high", category: "Governance", title: "Components without an owner" },
           { id: "TEST-002", severity: "low", category: "Naming consistency", title: "Mixed separators" },
         ],
+        componentsEvaluated: 7,
         generatedAt: "2026-03-28T13:00:00.000Z",
         rubricPack: "default",
         rubricVersion: "2.0",

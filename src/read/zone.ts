@@ -114,3 +114,8 @@ export function cutIn(zone: string): (time: string) => LocalDate {
 export function byDate(cut: (time: string) => LocalDate): (a: string, b: string) => number {
   return (a, b) => byCodeUnit(cut(a).key, cut(b).key) || byCodeUnit(digitsOf(a), digitsOf(b));
 }
+
+/** True when two dates are one calendar day. */
+export function sameDate(a: LocalDate, b: LocalDate): boolean {
+  return a.year === b.year && a.month === b.month && a.day === b.day;
+}

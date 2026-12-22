@@ -540,7 +540,7 @@ function mostComplexWords(card: MostComplexCard, options: TextOptions): MostComp
     outOf: `/ ${MAX_SCORE} complexity`,
     share: score / MAX_SCORE,
     chips,
-    footnote: "Highest score created or edited this year, from cja_auto_sdr.",
+    footnote: `Highest score created or edited this year, from cja_auto_sdr.${laterSnapshot(card.fromLaterSnapshot)}`,
   };
 }
 

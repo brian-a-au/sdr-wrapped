@@ -541,7 +541,7 @@ describe("the words for other numbers", () => {
           counted: ["calculatedMetric"],
           fromLaterSnapshot: false,
         },
-        mostComplex: { family: "segment", name: "One", score: 41.5, functionsUsed: [], metricReferences: 1 },
+        mostComplex: { family: "segment", name: "One", score: 41.5, functionsUsed: [], metricReferences: 1, fromLaterSnapshot: false },
         namingStyle: {
           names: 9,
           described: 1,
@@ -1079,6 +1079,7 @@ describe("the words for other numbers", () => {
           score: 70,
           functionsUsed: ["URL Parse", "ISO Date", "Case When", "Conditional (If)"],
           metricReferences: null,
+          fromLaterSnapshot: false,
         },
       }),
     )["most-complex"]?.lines;
@@ -1119,6 +1120,7 @@ describe("the words for other numbers", () => {
           score: 70,
           functionsUsed: ["Case When", "Conditional (If)", "Column Sum", "Lowercase", "Trim", "Concatenate"],
           metricReferences: null,
+          fromLaterSnapshot: false,
         },
       }),
     )["most-complex"]?.lines;

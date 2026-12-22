@@ -100,6 +100,7 @@ describe("the cards on the CJA year", () => {
       score: cja.mostComplex.score,
       functionsUsed: cja.mostComplex.functions,
       metricReferences: cja.mostComplex.metricReferences,
+      fromLaterSnapshot: false,
     });
     expect(cja.mostComplex.higherScoreNotTouchedThisYear).toBeGreaterThan(cja.mostComplex.score);
   });

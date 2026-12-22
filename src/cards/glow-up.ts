@@ -9,7 +9,8 @@
 import { byCodeUnit } from "../read/compare.ts";
 import type { Grade, Model } from "../read/model.ts";
 import { isWritten } from "../read/time.ts";
-import { byDate, cutIn } from "../read/zone.ts";
+import { byDate, cutIn, type LocalDate } from "../read/zone.ts";
+import { changeIsFromFiles, unevenGrades } from "./uneven.ts";
 
 /** The most categories the card has room for. */
 const MOST_CATEGORIES = 5;
@@ -55,10 +56,11 @@ function rubricOf(grade: Grade): string | null {
 /**
  * The first and the last grade of the year by one rubric, when the score rose. With more than
  * one rubric, the one with the latest grade is taken, and the first by name when two are level,
- * so the order of the files never changes the card. `order` compares two times by their days in
- * the zone, so the first grade is never on a later day than the last.
+ * so the order of the files never changes the card. Two times are compared by their days in the
+ * zone, so the first grade is never on a later day than the last.
  */
-function compared(grades: readonly Grade[], order: (a: string, b: string) => number): { first: Grade; last: Grade; count: number } | null {
+function compared(grades: readonly Grade[], dateOf: (time: string) => LocalDate): { first: Grade; last: Grade; count: number } | null {
+  const order = byDate(dateOf);
   const byRubric = new Map<string, Grade[]>();
   for (const grade of grades.toSorted((a, b) => order(a.generatedAt, b.generatedAt))) {
     const key = rubricOf(grade);
@@ -69,6 +71,8 @@ function compared(grades: readonly Grade[], order: (a: string, b: string) => num
     const last = list.at(-1);
     // The card shows whole percents, so the rise must show in them.
     if (!first || !last || first === last) return [];
+    // A grade of a file saved in part and one of the whole file are not two grades of one thing.
+    if (changeIsFromFiles(list, (grade) => dateOf(grade.generatedAt), unevenGrades)) return [];
     const rise = Math.round(last.overallPct) - Math.round(first.overallPct);
     // Within one letter, a small rise is no glow-up: "F to F" says nothing.
     if (rise <= 0 || (sameLetter(first, last) && rise < LEAST_RISE_IN_LETTER)) return [];
@@ -82,7 +86,7 @@ function compared(grades: readonly Grade[], order: (a: string, b: string) => num
 export function glowUp(model: Model, year: number, zone: string): GlowUpCard | null {
   const dateOf = cutIn(zone);
   const inYear = model.grades.filter((grade) => dateOf(grade.generatedAt).year === year);
-  const pair = compared(inYear, byDate(dateOf));
+  const pair = compared(inYear, dateOf);
   if (!pair) return null;
   const { first, last, count } = pair;
 

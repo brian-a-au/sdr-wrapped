@@ -506,7 +506,25 @@ describe("most complex", () => {
       ),
       YEAR,
     );
-    expect(cards.mostComplex).toEqual({ family: "segment", name: "Edited", score: 61.4, functionsUsed: ["And"], metricReferences: null });
+    expect(cards.mostComplex).toEqual({
+      family: "segment",
+      name: "Edited",
+      score: 61.4,
+      functionsUsed: ["And"],
+      metricReferences: null,
+      fromLaterSnapshot: false,
+    });
+  });
+
+  it("says when the year is read from a later snapshot", () => {
+    const later = modelOf(
+      snapshot("2026-06-30", { segments: [built("s", { name: "Built", created: at("2025-03-01"), complexityScore: 40 })] }),
+    );
+    const cards = buildCards(later, YEAR - 1);
+    expect(cards.mostComplex).toMatchObject({ name: "Built", fromLaterSnapshot: true });
+    expect(cardWords(cards).find((card) => card.key === "most-complex")?.footnote).toBe(
+      "Highest score created or edited this year, from cja_auto_sdr. From a later snapshot.",
+    );
   });
 
   it("counts a derived field as made this year when it is new since the first snapshot of the year", () => {
@@ -523,6 +541,7 @@ describe("most complex", () => {
       score: 70,
       functionsUsed: ["Case When"],
       metricReferences: null,
+      fromLaterSnapshot: false,
     });
     // One snapshot cannot tell when a derived field was made.
     expect(buildCards(modelOf(june), YEAR).mostComplex).toBeNull();
