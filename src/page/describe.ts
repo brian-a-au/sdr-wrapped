@@ -5,7 +5,8 @@
 import { type Shape, SIZE, STORY_HEIGHT } from "../render/scene.ts";
 import type { FileReading, Grade, Model, Snapshot } from "../read/model.ts";
 import { type CardWords, linesOf, type SummaryWords } from "../cards/text.ts";
-import { byDate, cutIn, type LocalDate, localDate } from "../read/zone.ts";
+import { byDate, cutIn, type LocalDate, localDate, sameDate } from "../read/zone.ts";
+import { unevenGrades, unevenSnapshots } from "../cards/uneven.ts";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -88,6 +89,49 @@ function timeOf(file: FileReading): string | null {
   return file.item.kind === "snapshot" ? file.item.takenAt : file.item.generatedAt;
 }
 
+/** The largest of a list, or 0 for an empty one. */
+function most(sizes: readonly number[]): number {
+  return sizes.reduce((largest, size) => Math.max(largest, size), 0);
+}
+
+function sizeOf(snapshot: Snapshot): number {
+  return snapshot.dimensions.length + snapshot.metrics.length;
+}
+
+function covers(grade: Grade): number {
+  return grade.componentsEvaluated ?? 0;
+}
+
+const FROM_FILES = "The cards leave out a change over the year that is most likely from such a difference.";
+
+/**
+ * What to say about a file when a larger one of the same day in the zone has more than double of
+ * what it holds, or null. The larger one has no note: the smaller one is most likely saved in part.
+ */
+function unevenNote(item: Snapshot | Grade, items: ReadonlyArray<Snapshot | Grade>, dateOf: (time: string) => LocalDate): string | null {
+  if (item.kind === "snapshot") {
+    const larger = items.filter(
+      (other): other is Snapshot =>
+        other.kind === "snapshot" &&
+        sizeOf(other) > sizeOf(item) &&
+        unevenSnapshots(item, other) &&
+        sameDate(dateOf(other.takenAt), dateOf(item.takenAt)),
+    );
+    if (larger.length === 0) return null;
+    return `Another file of this day has ${count(most(larger.map(sizeOf)), "dimension or metric", "dimensions and metrics")}, and this one ${sizeOf(item).toLocaleString("en-US")}. ${FROM_FILES}`;
+  }
+  const larger = items.filter(
+    (other): other is Grade =>
+      other.kind === "grade" &&
+      rubricOf(other) === rubricOf(item) &&
+      covers(other) > covers(item) &&
+      unevenGrades(item, other) &&
+      sameDate(dateOf(other.generatedAt), dateOf(item.generatedAt)),
+  );
+  if (larger.length === 0) return null;
+  return `Another grade of this day covers ${count(most(larger.map(covers)), "component")}, and this one ${covers(item).toLocaleString("en-US")}. ${FROM_FILES}`;
+}
+
 const ORDER = { read: 0, skipped: 1, bad: 2 } as const;
 
 /**
@@ -95,7 +139,9 @@ const ORDER = { read: 0, skipped: 1, bad: 2 } as const;
  * their times, as the chip and the cards take them, then the rest. Each day is in the zone the cards use.
  */
 export function fileRows(files: readonly FileReading[], zone: string): FileRow[] {
-  const order = byDate(cutIn(zone));
+  const dateOf = cutIn(zone);
+  const order = byDate(dateOf);
+  const items = files.flatMap((file) => (file.status === "read" ? [file.item] : []));
   const byTime = (a: FileReading, b: FileReading) => {
     const [first, second] = [timeOf(a), timeOf(b)];
     return first === null || second === null ? 0 : order(first, second);
@@ -104,7 +150,8 @@ export function fileRows(files: readonly FileReading[], zone: string): FileRow[]
   return sorted.map((file): FileRow => {
     if (file.status === "read") {
       const detail = file.item.kind === "snapshot" ? describeSnapshot(file.item, zone) : describeGrade(file.item, zone);
-      return { name: file.name, status: "read", label: "Read", detail, notes: file.notes };
+      const uneven = unevenNote(file.item, items, dateOf);
+      return { name: file.name, status: "read", label: "Read", detail, notes: uneven === null ? file.notes : [...file.notes, uneven] };
     }
     return {
       name: file.name,

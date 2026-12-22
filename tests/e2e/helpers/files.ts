@@ -5,9 +5,8 @@ import type { Locator, Page } from "@playwright/test";
 const FIXTURES = path.join(import.meta.dirname, "..", "..", "..", "fixtures");
 
 // oxlint-disable-next-line typescript/no-explicit-any -- expected.json is read as loose data, and each test names the count it checks.
-export const expected: { cja: Record<string, any>; aa: Record<string, any>; shapes: Record<string, any> } = JSON.parse(
-  readFileSync(path.join(FIXTURES, "expected.json"), "utf8"),
-);
+export const expected: { cja: Record<string, any>; aa: Record<string, any>; shapes: Record<string, any>; uneven: Record<string, any> } =
+  JSON.parse(readFileSync(path.join(FIXTURES, "expected.json"), "utf8"));
 
 export function fixture(...parts: string[]): string {
   return path.join(FIXTURES, ...parts);

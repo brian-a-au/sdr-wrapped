@@ -247,3 +247,21 @@ test("text from a file is shown as text, never run as HTML", async ({ page }) =>
   await expect(page.locator("#files-toggle svg")).toHaveCount(1);
   await expect(page).toHaveTitle("sdr-wrapped");
 });
+
+test("a file of one day that is far smaller than another says so, and the cards show no growth from it", async ({ page }) => {
+  const { uneven } = expected;
+  await page.goto("./");
+  await chooseFiles(
+    page,
+    readdirSync(fixture("uneven")).map((file) => fixture("uneven", file)),
+  );
+  await expect(page.locator("#files .file")).toHaveCount(5);
+  await expect(page.locator("#files .file", { hasText: "uneven-sdr-2026-12-part.json" })).toContainText(
+    `Another file of this day has ${uneven.whole} dimensions and metrics, and this one ${uneven.inPart}.`,
+  );
+  await expect(page.locator("#card-list article h3").first()).toBeVisible();
+  const names = await page.locator("#card-list article h3").allTextContents();
+  expect(names).toContain("Your year in numbers");
+  expect(names).not.toContain("The family grew");
+  expect(names).not.toContain("Glow-up");
+});

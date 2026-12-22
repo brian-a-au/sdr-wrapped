@@ -78,6 +78,7 @@ export function grade(day: string, parts: Partial<Grade> = {}): Grade {
     platform: "cja",
     grade: letterOf(parts.overallPct ?? 60),
     overallPct: 60,
+    componentsEvaluated: null,
     categories: [],
     findings: [],
     generatedAt: `${day}T12:00:00.000Z`,

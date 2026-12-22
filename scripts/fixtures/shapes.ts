@@ -88,14 +88,14 @@ const DERIVED_FIELDS = [
 ];
 
 /** The JSON output of cja_auto_sdr, at a local time in UTC. */
-function output(time: string, dimensions: object[], segments: object[], calculatedMetrics: object[]) {
+function output(time: string, dimensions: object[], segments: object[], calculatedMetrics: object[], dataView = SHAPES_DATA_VIEW) {
   return {
     metadata: {
       "Generated Date & timestamp and timezone": time,
-      "Data View Name": SHAPES_DATA_VIEW.name,
-      "Data View ID": SHAPES_DATA_VIEW.id,
+      "Data View Name": dataView.name,
+      "Data View ID": dataView.id,
     },
-    data_view: SHAPES_DATA_VIEW,
+    data_view: dataView,
     metrics: METRICS,
     dimensions,
     data_quality: [],
@@ -126,6 +126,41 @@ const grade = (month: string, percent: number, naming: number) => ({
 
 /** Stands for a NaN until the file is text, since JSON.stringify writes a NaN as null. */
 const NAN = "<NaN>";
+
+/** A field of a file that is whole, or of one that was saved in part. */
+const field = (number: number) => plain(`variables/field_${number}`, `Field ${number}`);
+const fields = (count: number) => Array.from({ length: count }, (_, index) => field(index + 1));
+
+const UNEVEN_DATA_VIEW = { id: "dv_sdrwrapped_uneven_cja", name: "Uneven files" };
+const IN_PART = 12;
+const WHOLE = 60;
+
+/**
+ * One data view, saved in part in July, and both in part and whole on one day in December, a few
+ * minutes apart, with a grade of each December file. Nothing inside the files says which is whole.
+ */
+export function unevenFiles() {
+  const file = (time: string, count: number) => ({
+    ...output(time, fields(count), SEGMENTS, CALCULATED_METRICS, UNEVEN_DATA_VIEW),
+  });
+  const gradeOf = (letter: string, percent: number, time: string, components: number) => ({
+    ...grade("12", percent, percent),
+    instance_name: UNEVEN_DATA_VIEW.name,
+    instance_id: UNEVEN_DATA_VIEW.id,
+    grade: letter,
+    generated_at: time,
+    components_evaluated: components,
+  });
+  const files: Array<[string, string]> = [
+    ["uneven/uneven-sdr-2026-07.json", file("2026-07-28 14:00:00 UTC", IN_PART)],
+    ["uneven/uneven-sdr-2026-12-part.json", file("2026-12-02 17:04:00 UTC", IN_PART)],
+    ["uneven/uneven-sdr-2026-12-whole.json", file("2026-12-02 17:19:00 UTC", WHOLE)],
+    ["uneven/uneven-grade-2026-12-part.json", gradeOf("C", 74, "2026-12-02T17:04:00Z", IN_PART + 8)],
+    ["uneven/uneven-grade-2026-12-whole.json", gradeOf("B", 81, "2026-12-02T17:19:00Z", WHOLE + 8)],
+  ].map(([name, content]) => [name as string, `${JSON.stringify(content)}\n`]);
+  // METRICS has one metric.
+  return { files, expected: { year: 2026, inPart: IN_PART + 1, whole: WHOLE + 1, gradeInPart: IN_PART + 8, gradeWhole: WHOLE + 8 } };
+}
 
 export function shapeFiles() {
   const [oldRate] = CALCULATED_METRICS.slice(-1);

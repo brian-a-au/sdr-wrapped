@@ -4,6 +4,17 @@ All notable changes to sdr-wrapped are listed here. The project follows [semanti
 
 ## Unreleased
 
+## 0.9.1 (2026-12-21)
+
+### Fixed
+
+- The cards no longer show a growth that comes from the files and not from the team. One report suite can be saved whole and in part on one day, e.g., 102 components and 1,268 a few minutes apart, and the files do not say which is which. When the first and the last file of the year differ by more than double, and so do two files of one day, the family grew is left out, and your year in numbers shows no change since the first month. The glow-up does the same for grades that cover more than double the components of another of the same day.
+- "What was read" says so on the smaller file, with both sizes.
+- The cards read the whole file of a day also when the one saved in part is the last of it.
+- Most complex says "From a later snapshot." for a year with no snapshot of its own, as the other cards that read one snapshot do.
+
+On the samples, only the 2025 most complex card moved, for CJA.
+
 ## 0.9.0 (2026-12-21)
 
 ### Added

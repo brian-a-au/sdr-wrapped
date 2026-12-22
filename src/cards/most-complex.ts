@@ -17,6 +17,8 @@ export interface MostComplexCard {
   functionsUsed: string[];
   /** How many metrics a calculated metric is made of. */
   metricReferences: number | null;
+  /** True when no snapshot was taken in the year, so the scores come from the first snapshot after it. */
+  fromLaterSnapshot: boolean;
 }
 
 /** cja_auto_sdr scores from 0 to 100. A number outside that is not a score the card can show as "of 100". */
@@ -28,11 +30,12 @@ export function mostComplex(view: YearView): MostComplexCard | null {
   if (view.reference.platform !== "cja") return null;
   const touched = new Set([...view.created, ...view.edits.map((edit) => edit.item)].map((item) => keyOf(item.family, item.component.id)));
 
+  const fromLaterSnapshot = view.inYear.length === 0;
   const candidates: MostComplexCard[] = [];
   for (const [family, component] of datedOf(view.reference)) {
     if (!isScore(component.complexityScore) || !touched.has(keyOf(family, component.id))) continue;
     const { name, complexityScore: score, functionsUsed, metricReferences } = component;
-    candidates.push({ family, name, score, functionsUsed, metricReferences });
+    candidates.push({ family, name, score, functionsUsed, metricReferences, fromLaterSnapshot });
   }
 
   const first = view.inYear[0];
@@ -48,6 +51,7 @@ export function mostComplex(view: YearView): MostComplexCard | null {
         score: field.complexityScore,
         functionsUsed: field.functionsUsed,
         metricReferences: null,
+        fromLaterSnapshot,
       });
     }
   }
