@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { NO_CUSTOM_NOTE } from "../../src/read/aa.ts";
 import type { Snapshot } from "../../src/read/model.ts";
 import { readFile } from "../../src/read/read-file.ts";
 import { aaOutput, aaSnapshot, text } from "./helpers/samples.ts";
@@ -202,5 +203,52 @@ describe("aa_auto_sdr JSON output", () => {
     const data = aaOutput();
     data.report_suite = { rsid: "testsuiteone" };
     expect(readSnapshot(data).snapshot.implementationName).toBe("Report suite");
+  });
+});
+
+/** A dimension or a metric with this ID. */
+const row = (id: string) => ({ id, name: id, description: null, tags: [] });
+
+/** The JSON output of a report suite with these dimensions and metrics, as it is read. */
+const withIds = (dimensions: string[], metrics: string[]) => {
+  const data = aaOutput();
+  data.dimensions = dimensions.map(row);
+  data.metrics = metrics.map(row);
+  return readSnapshot(data);
+};
+
+describe("an AA file with no eVars, props or custom events", () => {
+  it("is read, with a note that the login may not see the rest", () => {
+    const { snapshot, notes } = withIds(["variables/daterangeday", "variables/browser"], ["metrics/occurrences"]);
+    expect(snapshot.dimensions).toHaveLength(2);
+    expect(notes).toEqual([NO_CUSTOM_NOTE]);
+    const saved = aaSnapshot();
+    components(saved).dimensions = [row("variables/daterangeday")];
+    components(saved).metrics = [row("metrics/occurrences")];
+    expect(readSnapshot(saved).notes).toEqual([NO_CUSTOM_NOTE]);
+  });
+
+  it("has no note with one eVar, prop or custom event, or what comes with one", () => {
+    for (const id of [
+      "variables/evar7",
+      "variables/prop12",
+      "variables/entryprop1",
+      "variables/evar3.campaign-name",
+      "variables/exitprop2",
+    ])
+      expect(withIds(["variables/daterangeday", id], ["metrics/occurrences"]).notes, id).toEqual([]);
+    for (const id of ["metrics/event20", "metrics/evar1instances"])
+      expect(withIds(["variables/daterangeday"], ["metrics/occurrences", id]).notes, id).toEqual([]);
+  });
+
+  it("has a note when only a built-in ID looks like a custom one", () => {
+    expect(withIds(["variables/daterangeday"], ["metrics/occurrences", "metrics/events", "variables/properties"]).notes).toEqual([
+      NO_CUSTOM_NOTE,
+    ]);
+  });
+
+  it("has no note when its IDs are not Adobe's own, or it has no dimensions and metrics", () => {
+    expect(withIds(["variables/sampledimension1"], ["metrics/samplemetric1"]).notes).toEqual([]);
+    expect(withIds([], []).notes).toEqual([]);
   });
 });

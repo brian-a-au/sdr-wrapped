@@ -4,6 +4,13 @@ All notable changes to sdr-wrapped are listed here. The project follows [semanti
 
 ## Unreleased
 
+## 1.0.1 (2026-12-21)
+
+### Added
+
+- "What was read" says so when an AA file has no eVars, props or custom events. Adobe leaves out what a login may not see, and aa_auto_sdr writes the file as if it were whole. The file is still read, and the cards are the same.
+- The README says what access the login for aa_auto_sdr needs, and how to put a card in Photos on an iPhone or an iPad.
+
 ## 1.0.0 (2026-12-21)
 
 The first version meant to stay as it is: the cards, the files the page reads, and what it keeps private. New cards come in a later version.
