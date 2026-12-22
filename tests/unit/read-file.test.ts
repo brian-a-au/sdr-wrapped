@@ -24,7 +24,7 @@ describe("readFile", () => {
   it("reads NaN and Infinity as empty, and says so, since older cja_auto_sdr versions write them", () => {
     const data = cjaOutput();
     const good = readFile("a.json", JSON.stringify(data));
-    const older = JSON.stringify(data).replace("{", '{"a": NaN, "b": [-Infinity, Infinity], "c": "NaN \\" NaN", ');
+    const older = `{"a": NaN, "b": [-Infinity, Infinity], "c": "NaN \\" NaN", ${JSON.stringify(data).slice(1)}`;
     expect(() => JSON.parse(older)).toThrow("JSON");
     if (good.status !== "read") throw new Error("The sample was not read.");
     expect(readFile("a.json", older)).toEqual({ ...good, notes: [...good.notes, NOT_A_NUMBER_NOTE] });
