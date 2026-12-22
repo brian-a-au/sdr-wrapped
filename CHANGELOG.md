@@ -15,6 +15,7 @@ All notable changes to sdr-wrapped are listed here. The project follows [semanti
 
 - The approved card has a seal with a check mark beside its number when only one family has an approved one, so a small count no longer stands on an almost empty card.
 - The two grades of the glow-up share one size, e.g., for "C" and "B+", as its two percents do.
+- On a touch screen, the text of "Year", "Time zone", "Shape" and "Name on the cards" is 16 pixels, so Safari on an iPhone does not zoom in when one is tapped. A long press on a button no longer selects the text of the page.
 
 No card of the samples moved.
 

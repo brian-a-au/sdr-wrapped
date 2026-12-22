@@ -1137,3 +1137,32 @@ test('"Your cards" and "What was read" are two separate landmarks', async ({ pag
   await expect(files.locator("#card-list")).toHaveCount(0);
   await expect(cards.locator("#files-toggle")).toHaveCount(0);
 });
+
+test.describe("on a touch screen", () => {
+  // Firefox has no mobile mode in Playwright.
+  test.skip(({ browserName }) => browserName === "firefox", "Playwright's Firefox has no touch screen to look like.");
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+  test("a field's text is 16 pixels, so a phone does not zoom in on it, and it fits its field", async ({ page }) => {
+    await page.goto("./");
+    await page.locator("#try-sample-cja").click();
+    await expect(page.locator("#card-list article")).not.toHaveCount(0);
+    expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
+    const sizes = await page.locator(".field").evaluateAll((fields) => fields.map((field) => getComputedStyle(field).fontSize));
+    expect(sizes).toHaveLength(4);
+    expect(new Set(sizes)).toEqual(new Set(["16px"]));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  });
+});
+
+test("no button's text can be selected by a long press", async ({ page }) => {
+  await page.goto("./");
+  const selectable = await page.locator(".button").evaluateAll(
+    (buttons) =>
+      buttons.filter((button) => {
+        const style = getComputedStyle(button);
+        return (style.userSelect || style.webkitUserSelect) !== "none";
+      }).length,
+  );
+  expect(selectable).toBe(0);
+});
