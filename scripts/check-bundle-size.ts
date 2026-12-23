@@ -25,7 +25,8 @@ const BUDGETS: Budget[] = [
   // Raised from 25 kB to 30 kB for 0.2.0, which adds six cards and three ways to share a card.
   // Raised from 30 kB to 40 kB for 0.3.1, which fixes twelve defects, with room left for the next version.
   { what: "Script", matches: (file) => file.endsWith(".js"), measure: "gzip", limit: 40 * KB },
-  { what: "Styles", matches: (file) => file.endsWith(".css"), measure: "gzip", limit: 4 * KB },
+  // Raised from 4 kB to 5 kB for the "How it works" section and the mark on the place a header link goes to.
+  { what: "Styles", matches: (file) => file.endsWith(".css"), measure: "gzip", limit: 5 * KB },
   { what: "Page", matches: (file) => file.endsWith(".html"), measure: "gzip", limit: 4 * KB },
   { what: "Fonts", matches: (file) => file.endsWith(".woff2"), measure: "raw", limit: 80 * KB },
   // Two samples, a CJA year and an AA year. The page fetches one of them, and only when asked.

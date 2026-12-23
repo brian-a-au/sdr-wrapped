@@ -332,7 +332,7 @@ test("every note has the one size and the one color", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await loadSample(page);
   await page.getByRole("button", { name: "What was read" }).click();
-  const notes = ["#status", "#zone-note", "#cards-note", "#post-links > span", "#files-summary", ".file-detail", "#how"];
+  const notes = ["#status", "#zone-note", "#cards-note", "#post-links > span", "#files-summary", ".file-detail", "main > .footnote"];
   const styles = await page.evaluate(
     (selectors) =>
       selectors.map((selector) => {

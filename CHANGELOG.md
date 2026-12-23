@@ -4,6 +4,11 @@ All notable changes to sdr-wrapped are listed here. The project follows [semanti
 
 ## Unreleased
 
+### Fixed
+
+- "How it works" and "Privacy" at the top of the page mark the place they go to. Before, a click seemed to do nothing on a window as high as the page, since there was nothing to scroll.
+- "How it works" goes to a new section that says so in three steps. Before, it went to the note about trademarks at the foot of the page.
+
 ## 1.0.1 (2026-12-21)
 
 ### Added
