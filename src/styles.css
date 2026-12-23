@@ -475,6 +475,32 @@ h1 {
   background: var(--lime);
 }
 
+/* Three steps, side by side, or under each other on a narrow window. */
+.how-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px 40px;
+  margin: 16px 0 0;
+  padding-left: 20px;
+  font-size: 14px;
+  color: var(--text-soft);
+}
+
+.how-steps strong {
+  color: var(--ink);
+}
+
+/*
+ * The place a header link goes to is marked. On a window as high as the page nothing scrolls, so
+ * without the mark a click on the link seems to do nothing.
+ */
+:target {
+  scroll-margin-top: 24px;
+  border-radius: 16px;
+  outline: 3px solid var(--ink);
+  outline-offset: 8px;
+}
+
 .loaded {
   display: flex;
   flex-direction: column;
@@ -1054,6 +1080,7 @@ html.is-playing {
   margin-right: 10px;
 }
 
+.how-title,
 .files-title {
   margin: 0;
   font: 500 20px var(--heading);
@@ -1263,6 +1290,7 @@ html.is-playing {
     flex: 1;
   }
 
+  .how-steps,
   .card-list {
     grid-template-columns: minmax(0, 1fr);
   }

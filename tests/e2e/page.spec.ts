@@ -26,13 +26,46 @@ test("shows the heading, the drop zone, the privacy notes and the footer", async
     "People's names off by default. No IDs on any card.",
   ]);
 
-  await expect(page.locator("#how")).toHaveText(
+  await expect(page.locator("main > .footnote")).toHaveText(
     "Made from files that aa_auto_sdr, cja_auto_sdr and sdr-grader write. sdr-wrapped is a personal project and is not affiliated with Adobe. Adobe, Adobe Analytics and Customer Journey Analytics are trademarks of Adobe Inc.",
   );
   await expect(page.getByRole("navigation").getByRole("link")).toHaveText(["How it works", "Privacy", "GitHub"]);
   // The link goes to the repository, not to the owner's profile.
   await expect(page.getByRole("link", { name: "GitHub" })).toHaveAttribute("href", "https://github.com/brian-a-au/sdr-wrapped");
 });
+
+test("says how it works in three steps", async ({ page }) => {
+  await page.goto("./");
+  const how = page.getByRole("region", { name: "How it works" });
+  await expect(how.getByRole("listitem")).toHaveText([
+    /^Save your SDR\. .*aa_auto_sdr or cja_auto_sdr/,
+    /^Drop the files here\. .*in this browser tab/,
+    /^Share your cards\. .*PNG/,
+  ]);
+});
+
+// On a window as high as the page, nothing can scroll, so the link has to mark the place it goes to.
+for (const [size, viewport] of [
+  ["a window higher than the page", { width: 1920, height: 1600 }],
+  ["a small window", { width: 1280, height: 600 }],
+] as const) {
+  test(`a link in the header shows and marks its place, in ${size}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto("./");
+    const places = [
+      { link: "How it works", place: page.getByRole("region", { name: "How it works" }) },
+      { link: "Privacy", place: page.getByRole("complementary", { name: "Your files stay here" }) },
+    ];
+    for (const { place } of places) await expect(place).toHaveCSS("outline-style", "none");
+    for (const { link, place } of places) {
+      await page.getByRole("navigation").getByRole("link", { name: link }).click();
+      await expect(place).toBeInViewport({ ratio: 1 });
+      await expect(place).toHaveCSS("outline-style", "solid");
+      // Only the place of the last link is marked.
+      for (const other of places) if (other.link !== link) await expect(other.place).toHaveCSS("outline-style", "none");
+    }
+  });
+}
 
 test("shows nothing about files, and no cards, before a file is loaded", async ({ page }) => {
   await page.goto("./");
