@@ -41,13 +41,13 @@ The look follows design direction 2, "calm and data-first", which the owner chos
 | `npm run check` | TypeScript, strict, with `noUncheckedIndexedAccess` and `erasableSyntaxOnly`. |
 | `npm run lint` | Oxlint with type-aware rules (`.oxlintrc.json`). An unused disable comment fails. |
 | `npm run check:unused` | knip: unused exports, files and dependencies. |
-| `npm test` | Vitest unit tests in `tests/unit`, run three times: in UTC, in America/Los_Angeles and in Pacific/Kiritimati, so no card can depend on the zone it runs in. The three zones are the same on every computer. |
+| `npm test` | Vitest unit tests in `tests/unit`, each run three times: in UTC, in America/Los_Angeles and in Pacific/Kiritimati, so no card can depend on the zone it runs in. The three zones are the same on every computer. They are three projects in `vitest.config.ts` and run at once. Each is in processes of its own (`pool: "forks"`), since `TZ` does nothing in a worker thread, and `tests/unit/test-zone.test.ts` checks that each zone is in force. |
 | `npm run check:size` | Size budgets for the built page (`scripts/check-bundle-size.ts`). Build first. |
 | `npm run test:e2e` | Playwright in Chromium, Firefox and WebKit, and on copies of an iPhone, an iPad and an Android phone, against a fresh build. The copies run `tests/e2e/phone.spec.ts` alone, and the desktop browsers every other file. The browsers run in UTC, since the sample's planted counts are in UTC. A test that needs another zone sets its own. |
 | `npm run check:all` | All of the checks above, in order. |
 | `npm run fixtures` | Writes `fixtures/` again. The result is the same bytes every time. |
 
-Run `npm run check:all` before each push. The pre-push hook (`.githooks/pre-push`) runs the same eight checks in the same order and stops the push on the first failure. `npm install` sets the hook up. CI runs them again on every pull request and on `main`.
+Run `npm run check:all` before each push. The pre-push hook (`.githooks/pre-push`) runs the same eight checks in the same order and stops the push on the first failure. `npm install` sets the hook up. CI runs them again on every pull request and on `main`, with the browser tests split over six computers (`E2E_SHARD` in `playwright.config.ts`). `main` asks for two jobs by name, `check` and `dependency-review`, so keep both names. `check` passes only when `static` and every part of `e2e` passed. Keep its `always()`.
 
 ## Layout
 
@@ -76,7 +76,7 @@ Run `npm run check:all` before each push. The pre-push hook (`.githooks/pre-push
 
 ### Cards
 
-- **A card is a pure function of the model, the year and the zone.** The same files, year and zone give the same card on every computer, so break a tie by name. A card with no input is null, and the page leaves it out. Every card cuts days, months and years with `localDate` in the zone it is given. A time the file gives no zone for stays on its own day in every zone. Only the page reads the computer's zone, once, to put it second in the "Time zone" select's list, and it gives the cards only a zone from that list. A card that shows a day ends its footnote "Days in <zone>.", or "Days in <zone> or as written." when a time behind a day it shows is as written. A footnote takes up to four lines, so this sentence is whole with a zone of 30 characters. The card works that out, not `text.ts`.
+- **A card is a pure function of the model, the year and the zone.** The same files, year and zone give the same card on every computer, so break a tie by name. A card with no input is null, and the page leaves it out. The page takes its cards from `cardsOf` in `src/cards/index.ts`, which keeps the cards of one zone for each model, so a letter typed in the name field builds no card again. `year-view.ts` keeps what does not depend on the year the same way (`timelineOf`). So never change a model once `buildModel` made it, nor the cards `cardsOf` gives. Every card cuts days, months and years with `localDate` in the zone it is given. A time the file gives no zone for stays on its own day in every zone. Only the page reads the computer's zone, once, to put it second in the "Time zone" select's list, and it gives the cards only a zone from that list. A card that shows a day ends its footnote "Days in <zone>.", or "Days in <zone> or as written." when a time behind a day it shows is as written. A footnote takes up to four lines, so this sentence is whole with a zone of 30 characters. The card works that out, not `text.ts`.
 - **Celebrate, never shame.** Say what a number counts. Never call a component unused: the files cannot show that. A count of none is no row of your year in numbers and no tile of the summary, and a year whose every row would be none has no card.
 - **Only segments and calculated metrics carry dates**, and in AA files only segments do. The words of a card name the families it counted.
 - **A family with no created dates cannot tell a creation from an edit.** aa_auto_sdr files often give only modified dates. Your year in numbers then shows one number, "created or edited", and says the files give no created dates. When one family has created dates and another has modified dates only, e.g., CJA calculated metrics beside segments, the other family gets a row of its own, "created or edited", with each change counted once as the busiest month counts it (`undated` in `year-in-numbers.ts`), so the two cards never disagree, and the footnote names that family.
@@ -100,6 +100,7 @@ Run `npm run check:all` before each push. The pre-push hook (`.githooks/pre-push
 
 ### Card images
 
+- **A measure is taken new for each draw.** `canvasMeasure` keeps each width it measured, and a width kept from one draw to the next could be that of a stand-in font.
 - **One scene, drawn twice.** The SVG on the page and the PNG file come from the same list of shapes and text, so the download is the image that was shown. Change a card's look in `scenes.ts`, never in `svg.ts` or `canvas.ts`.
 - **A card is 1080 by 1080, or, in the story shape, 1080 by 1920, from one layout.** A story is the same card set 420 pixels lower on a taller ground in the card's own color. The layout takes its top from the shape in `scene` in `scenes.ts`, and `svg.ts` and `canvas.ts` take the size from the scene. No item is added above or below the card.
 - **A scene chooses no word and works out no number.** It takes the words from `src/cards/text.ts` as they are.

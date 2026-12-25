@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { column, fit, flow, row, spread, text, textWidth, wrap } from "../../src/render/layout.ts";
+import { column, fit, flow, letters, row, spread, text, textWidth, wrap } from "../../src/render/layout.ts";
 import type { Font, TextItem } from "../../src/render/scene.ts";
 import { measure } from "./helpers/measure.ts";
 
@@ -160,5 +160,15 @@ describe("column, row, spread and flow", () => {
       ["dd", 16, 16],
     ]);
     expect(block.height).toBe(26);
+  });
+});
+
+describe("letters", () => {
+  it("gives the letters of plain text one by one, and keeps a letter of more than one character whole", () => {
+    expect(letters("")).toEqual([]);
+    expect(letters("A - b~")).toEqual(["A", " ", "-", " ", "b", "~"]);
+    expect(letters("Cafe\u0301 \u{1F469}\u200D\u{1F4BB}")).toEqual(["C", "a", "f", "e\u0301", " ", "\u{1F469}\u200D\u{1F4BB}"]);
+    // A line break of two characters is one letter, so a control character never takes the short way.
+    expect(letters("a\r\nb")).toEqual(["a", "\r\n", "b"]);
   });
 });

@@ -93,8 +93,22 @@ function offsetMinutes(match: RegExpExecArray): number | null {
   return sign * (hours * 60 + minutes);
 }
 
+/**
+ * The shape most files write: UTC, to the second or the millisecond, on a day that every month has.
+ * Such a time needs no check of its month's length and no zone, so it is read from its digits alone.
+ */
+const USUAL = /^(?:199\d|20\d\d)-(?:0[1-9]|1[0-2])-(?:0[1-9]|1\d|2[0-8])T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{3})?(?:Z|\+00:00)$/;
+const TO_SECOND = "2026-03-28T13:00:00".length;
+const TO_MILLISECOND = "2026-03-28T13:00:00.000".length;
+
 export function parseTimestamp(text: string): ParsedTime | null {
-  const match = TIME.exec(text.trim());
+  const trimmed = text.trim();
+  if (USUAL.test(trimmed)) {
+    // join gives one flat text. A sum of texts would keep its parts in memory, for every date of the model.
+    const parts = trimmed[TO_SECOND] === "." ? [trimmed.slice(0, TO_MILLISECOND), "Z"] : [trimmed.slice(0, TO_SECOND), ".000Z"];
+    return { iso: parts.join(""), zoneGuessed: null };
+  }
+  const match = TIME.exec(trimmed);
   if (!match) return null;
   const part = (group: number) => Number(match[group] ?? 0);
   const [year, month, day, hour, minute, second] = [part(1), part(2), part(3), part(4), part(5), part(6)];

@@ -2,10 +2,10 @@
  * The PNG holds each line of text to the width the layout measured, as the SVG does with
  * textLength. A font that comes after the layout was measured cannot then draw a line wider.
  */
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { buildCards } from "../../src/cards/index.ts";
 import { cardWords, type CardWords, summaryWords, type SummaryWords } from "../../src/cards/text.ts";
-import { drawScene, MAX_WIDTH_SLACK } from "../../src/render/canvas.ts";
+import { canvasMeasure, drawScene, MAX_WIDTH_SLACK } from "../../src/render/canvas.ts";
 import type { Scene, TextItem } from "../../src/render/scene.ts";
 import { cardScene } from "../../src/render/scenes.ts";
 import { expectedCounts, loadFixtures, modelOf } from "./helpers/fixtures.ts";
@@ -148,5 +148,38 @@ describe("drawScene", () => {
       { text: "B", x: 112, maxWidth: 10 },
       { text: "C", x: 124, maxWidth: 10 },
     ]);
+  });
+});
+
+describe("canvasMeasure", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("measures each text once for each font, and a new measure asks the canvas again", () => {
+    const asked: string[] = [];
+    let factor = 1;
+    const pen = {
+      font: "",
+      measureText(content: string) {
+        asked.push(`${this.font} ${content}`);
+        return { width: content.length * Number.parseInt(/(\d+)px/.exec(this.font)?.[1] ?? "0", 10) * factor };
+      },
+    };
+    vi.stubGlobal("document", { createElement: () => ({ getContext: () => pen }) });
+    const small = { family: "body", size: 10, weight: 400 } as const;
+    const large = { family: "body", size: 20, weight: 400 } as const;
+
+    const first = canvasMeasure();
+    // The font goes back and forth, so a width kept for one font is never given for the other.
+    expect([first("ab", small), first("ab", large), first("abc", small), first("ab", small), first("ab", large)]).toEqual([
+      20, 40, 30, 20, 40,
+    ]);
+    expect(first("", small)).toBe(0);
+    expect(asked).toHaveLength(4);
+
+    // The page's own font came in between, and each draw takes a new measure.
+    factor = 2;
+    expect(canvasMeasure()("ab", small)).toBe(40);
   });
 });

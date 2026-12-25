@@ -4,6 +4,10 @@ All notable changes to sdr-wrapped are listed here. The project follows [semanti
 
 ## Unreleased
 
+### Changed
+
+- The page is faster, with the same cards. With twelve large files, a load takes about half the time, and a letter typed in "Name on the cards" about a tenth. The files of a sample are fetched at once and not one after another, which counts most on a slow connection.
+
 ### Fixed
 
 - "How it works" and "Privacy" at the top of the page mark the place they go to. Before, a click seemed to do nothing on a window as high as the page, since there was nothing to scroll.

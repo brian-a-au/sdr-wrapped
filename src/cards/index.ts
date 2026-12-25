@@ -93,3 +93,25 @@ export function buildCards(model: Model, year: number, zone = "UTC"): Cards {
     archetype: archetype(view),
   };
 }
+
+/** The cards built from each model, by year, in the zone they were last built in. */
+const built = new WeakMap<Model, { zone: string; byYear: Map<number, Cards> }>();
+
+/**
+ * The cards of a year, built once. The page draws the cards again on each letter typed in the name
+ * field and on each switch, and none of those changes a card. The cards of one zone are kept, and
+ * they are let go with the model, e.g., on "Start over". Nothing may change what this gives.
+ */
+export function cardsOf(model: Model, year: number, zone: string): Cards {
+  let kept = built.get(model);
+  if (kept?.zone !== zone) {
+    kept = { zone, byYear: new Map() };
+    built.set(model, kept);
+  }
+  let cards = kept.byYear.get(year);
+  if (!cards) {
+    cards = buildCards(model, year, zone);
+    kept.byYear.set(year, cards);
+  }
+  return cards;
+}

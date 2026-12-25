@@ -113,12 +113,28 @@ function context(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
   return found;
 }
 
-/** Measures text with a canvas. Call loadFonts first. */
+/**
+ * Measures text with a canvas. Call loadFonts first. The layout asks for the same width many times,
+ * so each is kept, by font and text. Take a new measure for each draw: a width kept from one draw to
+ * the next could be that of a stand-in font.
+ */
 export function canvasMeasure(): Measure {
   const pen = context(document.createElement("canvas"));
+  const byFont = new Map<string, Map<string, number>>();
   return (text, font) => {
-    pen.font = fontCss(font);
-    return pen.measureText(text).width;
+    const css = fontCss(font);
+    let widths = byFont.get(css);
+    if (!widths) {
+      widths = new Map();
+      byFont.set(css, widths);
+    }
+    let width = widths.get(text);
+    if (width === undefined) {
+      pen.font = css;
+      width = pen.measureText(text).width;
+      widths.set(text, width);
+    }
+    return width;
   };
 }
 

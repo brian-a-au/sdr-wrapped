@@ -8,7 +8,7 @@ export interface ZipFile {
   data: Uint8Array;
 }
 
-const TABLE = Array.from({ length: 256 }, (_, index) => {
+const TABLE = Uint32Array.from({ length: 256 }, (_, index) => {
   let value = index;
   for (let bit = 0; bit < 8; bit += 1) value = value & 1 ? 0xed_b8_83_20 ^ (value >>> 1) : value >>> 1;
   return value >>> 0;
@@ -17,7 +17,8 @@ const TABLE = Array.from({ length: 256 }, (_, index) => {
 /** The CRC-32 checksum that a zip archive keeps for each file. */
 export function crc32(data: Uint8Array): number {
   let crc = 0xff_ff_ff_ff;
-  for (const byte of data) crc = (TABLE[(crc ^ byte) & 0xff] ?? 0) ^ (crc >>> 8);
+  // By index, which is about twice as fast as "of" over the bytes of a large image.
+  for (let at = 0; at < data.length; at += 1) crc = (TABLE[(crc ^ (data[at] ?? 0)) & 0xff] ?? 0) ^ (crc >>> 8);
   return (crc ^ 0xff_ff_ff_ff) >>> 0;
 }
 

@@ -17,8 +17,12 @@ export interface Block {
 const ELLIPSIS = "…";
 const SEGMENTER = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
+/** Printable ASCII, where every character is one letter, so the slow segmenter is not needed. */
+const PLAIN = /^[ -~]*$/;
+
 /** The letters of a text as a reader sees them: an emoji or a letter with an accent is one. */
 export function letters(content: string): string[] {
+  if (PLAIN.test(content)) return content.split("");
   return Array.from(SEGMENTER.segment(content), (part) => part.segment);
 }
 

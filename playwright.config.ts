@@ -9,7 +9,12 @@ const PORT = 4183;
 /** The tests for a phone and a tablet. */
 const PHONE = /phone\.spec\.ts$/;
 
+/** CI splits the tests over computers, e.g., E2E_SHARD=2/6. With no E2E_SHARD, every test runs here. */
+const [current, total] = (process.env.E2E_SHARD ?? "1/1").split("/").map(Number);
+if (!current || !total || current > total) throw new Error("E2E_SHARD must be, e.g., 2/6.");
+
 export default defineConfig({
+  shard: { current, total },
   testDir: "tests/e2e",
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),

@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { archetype } from "../../src/cards/archetype.ts";
 import { ARCHETYPE_LABELS, ARCHETYPE_RULES } from "../../src/cards/archetype-rules.ts";
-import { buildCards } from "../../src/cards/index.ts";
+import { buildCards, cardsOf } from "../../src/cards/index.ts";
 import { cardWords, summaryWords } from "../../src/cards/text.ts";
 import { viewYear } from "../../src/cards/year-view.ts";
 import { at, built, derived, field, modelOf, snapshot } from "./helpers/model.ts";
@@ -1569,5 +1569,31 @@ describe("your year in numbers on real files", () => {
     );
     const words = cardWords(buildCards(grown, YEAR)).find((card) => card.key === "year-in-numbers");
     expect(words).toMatchObject({ rows: [{ big: "+1", label: "more segment or calculated metric than in January" }] });
+  });
+});
+
+describe("the cards that are kept", () => {
+  // Created on New Year's Eve in Los Angeles, which is January 1 in UTC.
+  const late = built("s1", { owner: "Ana P.", created: "2026-01-01T03:00:00.000Z", modified: "2026-05-01T09:00:00.000Z" });
+  const model = () =>
+    modelOf(snapshot("2025-12-20"), snapshot("2026-12-01", { segments: [late, built("s2", { created: at("2026-02-01") })] }));
+
+  it("are the cards buildCards gives, for each year and zone, in any order", () => {
+    const one = model();
+    for (const zone of ["UTC", "America/Los_Angeles", "UTC", "Asia/Tokyo"]) {
+      for (const year of [2026, 2025, 2024, 2027, 2026]) {
+        // A fresh model has nothing kept, so these are built from the start.
+        expect(cardsOf(one, year, zone), `${year} in ${zone}`).toEqual(buildCards(model(), year, zone));
+      }
+    }
+    expect(cardsOf(one, 2025, "America/Los_Angeles")).not.toEqual(cardsOf(one, 2025, "UTC"));
+  });
+
+  it("are built once for a model, a year and a zone, and never taken for another model", () => {
+    const [one, other] = [model(), modelOf(snapshot("2026-12-01", { segments: [late] }))];
+    const kept = cardsOf(one, 2026, "UTC");
+    expect(cardsOf(one, 2026, "UTC")).toBe(kept);
+    expect(cardsOf(other, 2026, "UTC")).toEqual(buildCards(other, 2026, "UTC"));
+    expect(cardsOf(other, 2026, "UTC")).not.toEqual(kept);
   });
 });
