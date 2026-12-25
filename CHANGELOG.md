@@ -4,6 +4,8 @@ All notable changes to sdr-wrapped are listed here. The project follows [semanti
 
 ## Unreleased
 
+## 1.0.2 (2026-12-25)
+
 ### Changed
 
 - The page is faster, with the same cards. With twelve large files, a load takes about half the time, and a letter typed in "Name on the cards" about a tenth. The files of a sample are fetched at once and not one after another, which counts most on a slow connection.
