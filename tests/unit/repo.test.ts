@@ -5,7 +5,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 const root = path.join(import.meta.dirname, "..", "..");
 const read = (...parts: string[]) => readFileSync(path.join(root, ...parts), "utf8");
@@ -72,6 +72,57 @@ describe("the workflows", () => {
     expectRising(
       inOrder(read(".github", "workflows", "ci.yml"), (name) => (name === "test" ? "run: npm test\n" : `run: npm run ${name}\n`)),
     );
+  });
+});
+
+/** The part of the browser tests that Playwright runs when CI asks for the one given. */
+async function shardFor(value: string | undefined) {
+  vi.resetModules();
+  vi.stubEnv("E2E_SHARD", value);
+  return (await import("../../playwright.config.ts")).default.shard;
+}
+
+describe("the check job, which main asks for by name", () => {
+  const text = read(".github", "workflows", "ci.yml");
+  const jobs = new Map(
+    text
+      .slice(text.indexOf("\njobs:"))
+      .split(/\n {2}(?=[\w-]+:\n)/)
+      .slice(1)
+      .map((job): [string, string] => [job.split(":")[0] ?? "", job]),
+  );
+
+  it("fails unless the static checks and every part of the browser tests went well, also when one was skipped or stopped", () => {
+    expect([...jobs.keys()]).toEqual(["static", "e2e", "check", "dependency-review"]);
+    const gate = jobs.get("check") ?? "";
+    // Without always(), a failed job would skip this one, and GitHub counts a skipped check as passed.
+    expect(gate).toContain("\n    if: ${{ always() }}\n    needs: [static, e2e]\n");
+    expect(gate).toContain('- run: test "$STATIC" = success && test "$E2E" = success\n');
+    expect(gate).toContain("STATIC: ${{ needs.static.result }}\n");
+    expect(gate).toContain("E2E: ${{ needs.e2e.result }}\n");
+    expect(text).not.toContain("continue-on-error");
+  });
+
+  it("runs every part of the browser tests: the parts are 1 to their count", () => {
+    const e2e = jobs.get("e2e") ?? "";
+    const parts = (/\n {8}shard: \[([\d, ]+)\]\n/.exec(e2e)?.[1] ?? "").split(", ").map(Number);
+    expect(parts.length).toBeGreaterThan(1);
+    expect(parts).toEqual(parts.map((_, index) => index + 1));
+    expect(e2e).toContain("E2E_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}\n");
+    // No part leaves out a step.
+    expect(e2e.match(/\bif: .*/g)).toEqual(["if: failure()"]);
+  });
+
+  it("has Playwright run the part that E2E_SHARD names, and every test with none", async () => {
+    try {
+      expect(await shardFor("2/6")).toEqual({ current: 2, total: 6 });
+      expect(await shardFor("6/6")).toEqual({ current: 6, total: 6 });
+      expect(await shardFor(undefined)).toEqual({ current: 1, total: 1 });
+      for (const wrong of ["", "7/6", "0/6", "2"]) await expect(shardFor(wrong), wrong).rejects.toThrow("E2E_SHARD");
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
   });
 });
 

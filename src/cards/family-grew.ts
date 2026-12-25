@@ -71,14 +71,13 @@ export function familyGrew(view: YearView): FamilyGrewCard | null {
     }
   });
   // The newest first. Components that came in one snapshot are in the order of their names, so the same files always give the same card.
-  const newest = added
+  const names = added
     .map(([key, component]) => ({ name: component.name, seen: firstSeen.get(key) ?? 0 }))
     .filter((entry): entry is { name: string; seen: number } => entry.name !== null)
     .toSorted((a, b) => b.seen - a.seen || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
-    .map((entry) => entry.name)
-    // Two components can share a name, e.g., a segment copied from another. A name is listed once.
-    .filter((name, index, all) => all.indexOf(name) === index)
-    .slice(0, MOST_NAMES);
+    .map((entry) => entry.name);
+  // Two components can share a name, e.g., a segment copied from another. A name is listed once.
+  const newest = [...new Set(names)].slice(0, MOST_NAMES);
 
   return {
     platform: last.platform,

@@ -134,55 +134,121 @@ function fullestOnDay(snapshots: readonly Snapshot[], chosen: Snapshot, dateOf: 
   return fullest;
 }
 
-export function viewYear(model: Model, year: number, zone: string): YearView | null {
+/** A segment or a calculated metric with its modified dates, by their minutes, in the order the snapshots give them. */
+interface Seen {
+  item: Dated;
+  modified: Map<string, string>;
+  /** The modified date read last. Most snapshots repeat it, and it is kept already. */
+  last: string | null;
+}
+
+/** What the model says in one zone, whatever the year. */
+interface Timeline {
+  zone: string;
+  dateOf: (time: string) => LocalDate;
+  /** By their days in the zone, so the first and the last never run backwards. */
+  snapshots: Snapshot[];
+  seen: Seen[];
+  counted: DatedFamily[];
+  withCreated: DatedFamily[];
+  lastModified: Map<string, string>;
+}
+
+/**
+ * The timeline of each model in the zone it was last read in, since making one walks every component
+ * of every snapshot, and the page tries every year. It is let go with the model, e.g., on "Start over".
+ * Nothing changes a model once buildModel has made it.
+ */
+const timelines = new WeakMap<Model, Timeline>();
+
+function timelineOf(model: Model, zone: string): Timeline {
+  let timeline = timelines.get(model);
+  if (timeline?.zone !== zone) {
+    timeline = makeTimeline(model, zone);
+    timelines.set(model, timeline);
+  }
+  return timeline;
+}
+
+const TO_MINUTE = "2026-01-31T09:00".length;
+
+function makeTimeline(model: Model, zone: string): Timeline {
   const dateOf = cutIn(zone);
-  const yearOf = (time: string) => dateOf(time).year;
-  const inYear = (time: string | null) => time !== null && yearOf(time) === year;
-  // The snapshots by their days in the zone, so the first and the last never run backwards.
   const order = byDate(dateOf);
   const snapshots = model.snapshots.toSorted((a, b) => order(a.takenAt, b.takenAt));
+
+  // Every snapshot is read, also those of other years: a later snapshot can show a component
+  // that was created at the end of a year. In the same order, so a component is as the
+  // newest snapshot by day shows it, as the snapshot the cards read does.
+  // The modified dates of a component are kept once for each minute, since one file can give a
+  // time to the second and the next file the same time to the minute.
+  // A segment and a calculated metric can share an ID, so each family has a map of its own.
+  const byFamily = { segment: new Map<string, Seen>(), calculatedMetric: new Map<string, Seen>() };
+  const seen: Seen[] = [];
+  for (const snapshot of snapshots) {
+    for (const [family, components] of [
+      ["segment", snapshot.segments],
+      ["calculatedMetric", snapshot.calculatedMetrics],
+    ] as const) {
+      const byId = byFamily[family];
+      for (const component of components) {
+        let entry = byId.get(component.id);
+        if (!entry) {
+          entry = { item: { family, component, created: null }, modified: new Map(), last: null };
+          byId.set(component.id, entry);
+          seen.push(entry);
+        }
+        entry.item.component = component;
+        entry.item.created ??= component.created;
+        const { modified } = component;
+        if (modified === null || modified === entry.last) continue;
+        entry.last = modified;
+        const minute = modified.slice(0, TO_MINUTE);
+        if (!entry.modified.has(minute)) entry.modified.set(minute, modified);
+      }
+    }
+  }
+
+  const lastModified = new Map<string, string>();
+  const counted = new Set<DatedFamily>();
+  const withCreated = new Set<DatedFamily>();
+  for (const { item, modified } of seen) {
+    let newest: string | null = null;
+    for (const time of modified.values()) if (newest === null || order(newest, time) < 0) newest = time;
+    if (newest !== null) lastModified.set(keyOf(item.family, item.component.id), newest);
+    if (item.created !== null || newest !== null) counted.add(item.family);
+    if (item.created !== null) withCreated.add(item.family);
+  }
+  return {
+    zone,
+    dateOf,
+    snapshots,
+    seen,
+    counted: FAMILIES.filter((family) => counted.has(family)),
+    withCreated: FAMILIES.filter((family) => withCreated.has(family)),
+    lastModified,
+  };
+}
+
+export function viewYear(model: Model, year: number, zone: string): YearView | null {
+  const { dateOf, snapshots, seen, counted, withCreated, lastModified } = timelineOf(model, zone);
+  const yearOf = (time: string) => dateOf(time).year;
+  const inYear = (time: string | null) => time !== null && yearOf(time) === year;
   const taken = snapshots.filter((snapshot) => inYear(snapshot.takenAt));
   const chosen = taken.at(-1) ?? snapshots.find((snapshot) => yearOf(snapshot.takenAt) > year);
   if (!chosen) return null;
   const reference = fullestOnDay(snapshots, chosen, dateOf);
 
-  // Every snapshot is read, also those of other years: a later snapshot can show a component
-  // that was created at the end of this year. In the same order, so a component is as the
-  // newest snapshot by day shows it, as the snapshot the cards read does.
-  // The modified dates of a component are kept once for each minute, since one file can give a
-  // time to the second and the next file the same time to the minute.
-  const seen = new Map<string, { item: Dated; modified: Map<string, string> }>();
-  for (const snapshot of snapshots) {
-    for (const [family, component] of datedOf(snapshot)) {
-      const key = keyOf(family, component.id);
-      const entry = seen.get(key) ?? { item: { family, component, created: null }, modified: new Map<string, string>() };
-      entry.item.component = component;
-      entry.item.created ??= component.created;
-      const minute = component.modified?.slice(0, "2026-01-31T09:00".length);
-      if (component.modified !== null && minute !== undefined && !entry.modified.has(minute))
-        entry.modified.set(minute, component.modified);
-      seen.set(key, entry);
-    }
-  }
-
   const created: Dated[] = [];
   const edits: Edit[] = [];
-  const lastModified = new Map<string, string>();
-  const counted = new Set<DatedFamily>();
-  const withCreated = new Set<DatedFamily>();
-  for (const [key, { item, modified }] of seen) {
-    for (const time of modified.values()) {
-      const newest = lastModified.get(key);
-      if (newest === undefined || order(newest, time) < 0) lastModified.set(key, time);
-    }
-    if (item.created !== null || modified.size > 0) counted.add(item.family);
-    if (item.created !== null) withCreated.add(item.family);
+  for (const { item, modified } of seen) {
     const createdThisYear = inYear(item.created);
     if (createdThisYear) created.push(item);
     for (const time of modified.values()) {
+      if (!inYear(time)) continue;
       // A component is "modified" when it is created. That is not an edit.
       const isCreation = item.created !== null && sameMoment(time, item.created);
-      if (inYear(time) && !isCreation) edits.push({ item, time, existedBefore: !createdThisYear });
+      if (!isCreation) edits.push({ item, time, existedBefore: !createdThisYear });
     }
   }
   const afterYear = snapshots.some((snapshot) => yearOf(snapshot.takenAt) > year);
@@ -200,8 +266,8 @@ export function viewYear(model: Model, year: number, zone: string): YearView | n
     reference,
     created,
     edits,
-    counted: FAMILIES.filter((family) => counted.has(family)),
-    withCreated: FAMILIES.filter((family) => withCreated.has(family)),
+    counted,
+    withCreated,
     knownThrough,
     changeIsFromFiles: changeIsFromFiles(taken, (snapshot) => dateOf(snapshot.takenAt), unevenSnapshots),
     afterYear,

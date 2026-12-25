@@ -9,6 +9,20 @@ describe("parseTimestamp", () => {
     expect(parseTimestamp("2026-03-28T13:00:00+0000")?.iso).toBe("2026-03-28T13:00:00.000Z");
   });
 
+  it("reads a time in the usual shape as it reads the same time in a rarer one", () => {
+    // The usual shape is read from its digits alone. "+0000" and a space are read the long way, to the same moment.
+    const days = ["1989-12-31", "1990-01-01", "2026-02-28", "2026-02-29", "2028-02-29", "2026-04-30", "2026-04-31", "2099-12-28"];
+    const times = ["00:00:00", "23:59:59", "24:00:00", "09:60:00", "09:00:60", "09:00:00.120", "09:00:00.999"];
+    for (const day of [...days, "2100-06-01", "2101-01-01", "2026-13-01", "2026-00-10", "2026-01-00"]) {
+      for (const time of times) {
+        const rare = parseTimestamp(`${day} ${time}+0000`);
+        for (const zone of ["Z", "+00:00"]) expect(parseTimestamp(` ${day}T${time}${zone}`), `${day}T${time}${zone}`).toEqual(rare);
+      }
+    }
+    expect(parseTimestamp("2026-03-28T09:00:00.120Z")).toEqual({ iso: "2026-03-28T09:00:00.120Z", zoneGuessed: null });
+    expect(parseTimestamp("2026-03-28T09:00:00Z")).toEqual({ iso: "2026-03-28T09:00:00.000Z", zoneGuessed: null });
+  });
+
   it("reads a lowercase z as UTC, with no note about the zone", () => {
     expect(parseTimestamp("2026-03-28T06:00:00z")).toEqual({ iso: "2026-03-28T06:00:00.000Z", zoneGuessed: null });
   });

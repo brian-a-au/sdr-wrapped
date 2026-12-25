@@ -58,6 +58,65 @@ function dateOf(year: number, month: number, day: number, weekday: number): Loca
   return { year, month, day, weekday, key };
 }
 
+const MS_IN_DAY = 86_400_000;
+/** The moments whose date is worked out from the zone's offset. The readers take no time from outside these years. */
+const FIRST_BY_OFFSET = Date.UTC(1990, 0, 1);
+const END_BY_OFFSET = Date.UTC(2101, 0, 1);
+
+/** For each zone, what it adds to UTC at the start of a UTC day, in milliseconds. A day is counted from 1970. */
+const offsets = new Map<string, (day: number) => number>();
+
+/** Asks the formatter once for each day, since asking it is the slow part. */
+function offsetsOf(zone: string): (day: number) => number {
+  const kept = offsets.get(zone);
+  if (kept) return kept;
+  const formatter = new Intl.DateTimeFormat("en-US", {
+    // The name from formatterOf, so a zone the browser does not know counts as "UTC" here too.
+    timeZone: formatterOf(zone).resolvedOptions().timeZone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    hour: "numeric",
+    minute: "numeric",
+    second: "numeric",
+  });
+  const byDay = new Map<number, number>();
+  const offsetAt = (day: number): number => {
+    let offset = byDay.get(day);
+    if (offset === undefined) {
+      const start = day * MS_IN_DAY;
+      const parts = new Map(formatter.formatToParts(start).map((part) => [part.type, Number(part.value)]));
+      const part = (type: Intl.DateTimeFormatPartTypes) => parts.get(type) ?? Number.NaN;
+      offset = Date.UTC(part("year"), part("month") - 1, part("day"), part("hour"), part("minute"), part("second")) - start;
+      byDay.set(day, offset);
+    }
+    return offset;
+  };
+  offsets.set(zone, offsetAt);
+  return offsetAt;
+}
+
+/**
+ * The date of a moment from the zone's offset, or null when the formatter must say. With one offset
+ * at both ends of a UTC day, the zone changed nothing inside it: no zone changes twice in one day.
+ */
+function dateByOffset(moment: number, zone: string): LocalDate | null {
+  if (moment < FIRST_BY_OFFSET || moment >= END_BY_OFFSET) return null;
+  const offsetAt = offsetsOf(zone);
+  const day = Math.floor(moment / MS_IN_DAY);
+  const offset = offsetAt(day);
+  // An offset that is not a number equals nothing, so the formatter then says.
+  if (offset !== offsetAt(day + 1)) return null;
+  const local = new Date(moment + offset);
+  return dateOf(local.getUTCFullYear(), local.getUTCMonth() + 1, local.getUTCDate(), fromMonday(local.getUTCDay()));
+}
+
+/** A weekday counted from Sunday, as getUTCDay does, counted from Monday. */
+function fromMonday(sundayFirst: number): number {
+  return (sundayFirst - MONDAY + DAYS_IN_WEEK) % DAYS_IN_WEEK;
+}
+
 /**
  * The date of a time as written, from its own digits. A text that is not a time gives January 1,
  * 1970, so that localDate never throws. No reader lets such a text into the model.
@@ -65,8 +124,7 @@ function dateOf(year: number, month: number, day: number, weekday: number): Loca
 function writtenDate(time: string): LocalDate {
   const match = DATE.exec(time);
   const [year, month, day] = match ? [Number(match[1]), Number(match[2]), Number(match[3])] : [1970, 1, 1];
-  const sundayFirst = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
-  return dateOf(year, month, day, (sundayFirst - MONDAY + DAYS_IN_WEEK) % DAYS_IN_WEEK);
+  return dateOf(year, month, day, fromMonday(new Date(Date.UTC(year, month - 1, day)).getUTCDay()));
 }
 
 /**
@@ -77,6 +135,8 @@ export function localDate(time: string, zone: string): LocalDate {
   if (!time.endsWith("Z")) return writtenDate(time);
   const moment = new Date(time);
   if (Number.isNaN(moment.getTime())) return writtenDate(time);
+  const byOffset = dateByOffset(moment.getTime(), zone);
+  if (byOffset) return byOffset;
   const parts = new Map(
     formatterOf(zone)
       .formatToParts(moment)

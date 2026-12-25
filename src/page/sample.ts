@@ -16,13 +16,14 @@ const urls: Record<Platform, Record<string, string>> = {
   aa: import.meta.glob<string>("../../fixtures/aa/*.json", { query: "?url", import: "default", eager: true }),
 };
 
-export async function sampleSources(platform: Platform): Promise<FileSource[]> {
-  const sources: FileSource[] = [];
-  for (const [path, url] of Object.entries(urls[platform])) {
-    const response = await fetch(url);
-    if (!response.ok) throw new Error(`The sample file ${path} did not load.`);
-    const text = await response.text();
-    sources.push({ name: path.split("/").at(-1) ?? path, size: text.length, text: () => Promise.resolve(text) });
-  }
-  return sources;
+/** Fetches the files of a sample all at once, in the order of their names. One that does not load stops the sample. */
+export function sampleSources(platform: Platform): Promise<FileSource[]> {
+  return Promise.all(
+    Object.entries(urls[platform]).map(async ([path, url]): Promise<FileSource> => {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`The sample file ${path} did not load.`);
+      const text = await response.text();
+      return { name: path.split("/").at(-1) ?? path, size: text.length, text: () => Promise.resolve(text) };
+    }),
+  );
 }

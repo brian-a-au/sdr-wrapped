@@ -8,7 +8,7 @@
  * the computer's zone only when the person chooses it. The image on the page is the image that is
  * downloaded. None of these choices is stored or sent anywhere.
  */
-import { buildCards, type Cards } from "../cards/index.ts";
+import { type Cards, cardsOf } from "../cards/index.ts";
 import { type CardKey, CARDS_WITH_NAMES, cardWords, type CardWords, linesOf, summaryWords, type SummaryWords } from "../cards/text.ts";
 import type { Implementation, Model } from "../read/model.ts";
 import { canvasMeasure, sceneToPng } from "../render/canvas.ts";
@@ -307,7 +307,7 @@ function render(): void {
   if (shown) {
     const { model, sample, onError } = shown;
     const { year, shape } = choices;
-    const cards = buildCards(model, year, choices.zone);
+    const cards = cardsOf(model, year, choices.zone);
     const implementationName = choices.name.trim() || model.implementation.name;
     const context = { year, implementation: implementationName, shape };
     const options = { showNames: choices.showNames, hideNames: choices.hideNames };
@@ -367,7 +367,7 @@ export function redrawCards(): void {
  */
 function chooseYear(model: Model | null): void {
   const tried = model ? yearsToTry(model, choices.zone) : [];
-  const years = model ? tried.filter((year) => cardWords(buildCards(model, year, choices.zone)).length > 0) : [];
+  const years = model ? tried.filter((year) => cardWords(cardsOf(model, year, choices.zone)).length > 0) : [];
   if (!(choices.yearPicked && years.includes(choices.year))) choices = { ...choices, year: years[0] ?? tried[0] ?? 0, yearPicked: false };
   const select = element("year-select");
   select.replaceChildren(
