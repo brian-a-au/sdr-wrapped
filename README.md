@@ -40,7 +40,7 @@ For AA and for CJA, the page reads the JSON output of the tool and its snapshots
 | Platform | Tool | JSON output | Snapshot | Docs |
 |---|---|---|---|---|
 | AA | [aa_auto_sdr](https://github.com/brian-a-au/aa_auto_sdr) | `aa_auto_sdr <report suite ID> --format json` | `aa_auto_sdr <report suite ID> --snapshot` | [Output formats](https://github.com/brian-a-au/aa_auto_sdr/blob/main/docs/OUTPUT_FORMATS.md), [snapshots](https://github.com/brian-a-au/aa_auto_sdr/blob/main/docs/SNAPSHOT_DIFF.md#capturing-snapshots) |
-| CJA | [cja_auto_sdr](https://github.com/brian-a-au/cja_auto_sdr) | `cja_auto_sdr <data view ID> --include-all-inventory --format json` | `cja_auto_sdr <data view ID> --include-segments --include-calculated --snapshot <file>` | [JSON format](https://github.com/brian-a-au/cja_auto_sdr/blob/main/docs/OUTPUT_FORMATS.md#3-json-format), [snapshots](https://github.com/brian-a-au/cja_auto_sdr/blob/main/docs/DIFF_COMPARISON.md) |
+| CJA | [cja_auto_sdr](https://github.com/brian-a-au/cja_auto_sdr) | `cja_auto_sdr <data view ID> --include-all-inventory --format json` | `cja_auto_sdr <data view ID> --include-segments --include-calculated --snapshot <file>` | [JSON format](https://github.com/brian-a-au/cja_auto_sdr/blob/main/docs/OUTPUT_FORMATS.md#json), [snapshots](https://github.com/brian-a-au/cja_auto_sdr/blob/main/docs/DIFF_COMPARISON.md) |
 | Grades, for AA or CJA | [sdr-grader](https://github.com/brian-a-au/sdr-grader) | `sdr-grader output.json --json grade.json` | | [Using sdr-grader](https://github.com/brian-a-au/sdr-grader#using-sdr-grader) |
 
 Notes on the commands:
